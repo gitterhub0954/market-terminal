@@ -1,12 +1,10 @@
-"""New York Fed official Markets API documentation."""
-import json,urllib.request
-for path in ('markets','markets/docs','markets/markets-api.json','markets/api/markets-api.json','markets/docs/swagger.json','markets/api/swagger.json','markets/swagger.json'):
+"""Confirm the schema and date limits of the official NY Fed APIs."""
+import json,urllib.request,time
+from sources import NY, NY_PATHS, allowed
+assert all(allowed('ny',a) for a in ('fetch','process','publish'))
+for path in NY_PATHS:
+    time.sleep(1)
     try:
-        raw=urllib.request.urlopen('https://markets.newyorkfed.org/'+path,timeout=10).read()
-        if raw[:1]==b'{':
-            data=json.loads(raw)
-            print('::notice::'+path+' '+str([k for k in data.get("paths",{}) if 'repo' in k or 'effr' in k])[:1200])
-            break
-        import re
-        print('::notice::'+path+' '+str(re.findall(r'.{0,30}(?:\.js|\.yaml|\.json).{0,20}',raw.decode('utf8','ignore'))[-10:]))
-    except Exception as e:print('::notice::'+path+' '+str(e))
+        data=json.load(urllib.request.urlopen(NY+path+'?startDate=2026-11-02&endDate=2026-11-04',timeout=15))
+        print('::notice::'+path+' '+str(list(data))+' '+str(next(iter(data.values()))[0])[:950])
+    except Exception as e: print('::notice::'+path+' '+str(e))

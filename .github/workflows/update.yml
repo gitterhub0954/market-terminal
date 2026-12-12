@@ -9,4 +9,4 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - run: python3 tests/rights_review.py
+      - run: python3 -m tests.rights_review
