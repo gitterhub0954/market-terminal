@@ -435,22 +435,24 @@ spec.push(
 );
 const DAY = 86400000;
 const frequency = (id) =>
-  id === "profits"
-    ? "Quartal"
-    : ["sahm", "pce", "unemp"].includes(id)
-      ? "Monat"
-      : [
-            "cot",
-            "ma200",
-            "nfci",
-            "nfcicredit",
-            "liq",
-            "fedassets",
-            "tga",
-            "claims",
-          ].includes(id)
-        ? "Woche"
-        : "Tag";
+  cotCodes[id]
+    ? "Woche"
+    : id === "profits"
+      ? "Quartal"
+      : ["sahm", "pce", "unemp"].includes(id)
+        ? "Monat"
+        : [
+              "cot",
+              "ma200",
+              "nfci",
+              "nfcicredit",
+              "liq",
+              "fedassets",
+              "tga",
+              "claims",
+            ].includes(id)
+          ? "Woche"
+          : "Tag";
 function validDate(d) {
   return (
     typeof d === "string" &&
@@ -489,6 +491,9 @@ function changeAt(rows, id, days) {
   const prev = days ? priorAt(rows, target) : rows.at(-2);
   if (
     !prev ||
+    (cotCodes[id] &&
+      Math.abs(target - Date.parse(prev.date) - (days ? 0 : 7 * DAY)) >
+        3 * DAY) ||
     (days &&
       target - Date.parse(prev.date) >
         { Tag: 5, Woche: 7, Monat: 32, Quartal: 93 }[frequency(id)] * DAY)

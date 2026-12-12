@@ -35,7 +35,9 @@ def feed():
     return dict(series=dict(us10=daily, real=daily, liq=weekly, nfcicredit=weekly,
                             curve=daily, fed=daily, brent=daily, btc=daily, nfci=weekly,
                             pce=daily[::30], claims=weekly, usd=daily, be5=daily,
-                            profits=weekly[::13], ratevol=daily),
+                            profits=weekly[::13], ratevol=daily, cotGap=weekly, cotManagers=weekly,
+                            cotSmall=weekly, vixFunds=weekly, tech=weekly, btcManagers=weekly,
+                            posAbove40=weekly, cpRisk=daily, rateBasket=daily),
                 errors=[], updated=ago(0))
 
 
@@ -50,7 +52,7 @@ def cot():
 def check_model(page):
     # Check display units independently of the values in the mocked feed.
     expected = {
-        ("Tag", "%"): "DFF DGS2 DGS10 DGS30 DFII10 T5YIE T10YIE",
+        ("Tag", "%"): "DFF DGS2 DGS5 DCPN30 RIFSPPNA2P2D30NB DGS10 DGS30 DFII10 T5YIE T10YIE",
         ("Tag", "PP"): "T10Y2Y",
         ("Tag", "USD"): "DEXUSEU",
         ("Tag", "USD/bbl"): "DCOILBRENTEU",
@@ -130,6 +132,15 @@ def test(browser, engine, w, h, url):
         page.click(f'nav [data-tab="{tab}"]')
         assert page.inner_text('nav .active') == tab
         fits()
+        for key in {'Internals':['cotGap','posAbove40'], 'Rotation':['tech'],
+                    'Credit':['cpRisk','rateBasket'], 'Crypto':['btcManagers']}.get(tab, []):
+            page.click(f'[data-id="{key}"]')
+            page.click('dialog [data-range="5Y"]')
+            assert page.is_visible('dialog .chart')
+            assert page.is_visible('dialog .pct')
+            assert ('FRED' if tab=='Credit' else 'CFTC') in page.inner_text('dialog details')
+            assert page.evaluate('document.querySelector("dialog").scrollWidth<=document.querySelector("dialog").clientWidth+1')
+            page.click('dialog form button')
         if tab == 'Overview':
             shot('overview')
             page.click('[data-id=us10]')
@@ -168,7 +179,8 @@ def test(browser, engine, w, h, url):
             assert page.evaluate('cotRows.at(-1).a') == 28
             assert 'P0' in page.inner_text('#cot-chart')
         if tab == 'Rotation':
-            for i in range(7):
+            assert page.locator('[data-rotation]').count() >= 7
+            for i in range(page.locator('[data-rotation]').count()):
                 page.click(f'[data-rotation="{i}"]')
                 assert page.inner_text('#rotation-chart h2') == page.inner_text('[data-rotation].active')
                 fits()

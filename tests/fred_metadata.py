@@ -6,7 +6,7 @@ from urllib.parse import urlencode
 
 from build import FRED, fetch
 
-REFERENCE_ONLY = ('DGS5', 'RIFSPPNA2P2D30NB', 'DCPN30', 'VIXCLS', 'BAMLH0A0HYM2', 'BAMLC0A0CM', 'BAMLH0A3HYC', 'BAMLH0A2HYB')
+REFERENCE_ONLY = ('VIXCLS', 'BAMLH0A0HYM2', 'BAMLC0A0CM', 'BAMLH0A3HYC', 'BAMLH0A2HYB')
 
 
 def metadata(sid):
