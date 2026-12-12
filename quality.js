@@ -29,6 +29,10 @@ function browserAllowed(key) {
 }
 // Independent client allowlist. A legacy registry cannot authorize itself.
 const directJobs = {
+  dts: ["tga"],
+  eta: ["claims", "continued"],
+  failures: ["fdFail"],
+  qbp: ["fdNC", "fdNCO", "fdCover", "fdShort", "fdCRE", "fdLoans", "fdBanks"],
   nominal: ["us2", "us5", "us10", "us30"],
   real: ["real", "real5"],
   monthly: ["pce"],
@@ -58,6 +62,10 @@ const directJobs = {
   coin: ["btc", "ratio", "realized", "ma200", "drawdown", "mvrv"],
 };
 const jobProviders = {
+  dts: "dts",
+  eta: "labor",
+  qbp: "qbp",
+  failures: "failures",
   nominal: "treasury",
   real: "treasury",
   monthly: "bea",
@@ -153,7 +161,7 @@ function verifiedSnapshot(data) {
               (k) =>
                 k === "date" ||
                 k === "value" ||
-                (id === "fear"
+                (["fear", "fdStress"].includes(id)
                   ? ["parts", "ranks", "readings", "available"]
                   : id === "positioning"
                     ? ["parts", "managers", "small", "vix"]
@@ -167,6 +175,11 @@ function verifiedSnapshot(data) {
   );
 }
 const derived = {
+  claims4: ["claims"],
+  continued4: ["continued"],
+  tga4: ["tga"],
+  fdGrowth: ["fdLoans"],
+  fdStress: ["fdNCO", "fdCover"],
   liq: ["fedassets", "tga", "rrp"],
   ratevol: ["us10"],
   rateBasket: ["us2", "us5", "us10", "us30"],
@@ -217,6 +230,17 @@ const blockedIndicators = {
   ],
 };
 const openIndicators = [
+  ...[
+    "Gesamtindex",
+    "Credit",
+    "Funding",
+    "Equity Valuation",
+    "Safe Assets",
+    "Volatility",
+    "USA",
+    "Sonstige Industrieländer",
+    "Schwellenländer",
+  ].map((n) => ["Credit", "OFR FSI · " + n, "ofr"]),
   ...[
     "High Yield OAS",
     "Investment Grade OAS",
@@ -308,7 +332,9 @@ function directory() {
       jobs = attempts.filter((a) =>
         a.ids.some((k) => (derived[id] || [id]).includes(k)),
       );
-    const type = ["positioning", "fear", "creditStress"].includes(id)
+    const type = ["positioning", "fear", "fdStress", "creditStress"].includes(
+      id,
+    )
       ? "Composite"
       : [
             "liq",
@@ -330,9 +356,7 @@ function directory() {
           ? "Berechnung"
           : "Original";
     const state = disabled(id)
-      ? id === "claims"
-        ? OPEN
-        : OFF
+      ? OFF
       : jobs.some((a) => a.error)
         ? FAIL
         : !last
@@ -340,7 +364,7 @@ function directory() {
           : stale(id, last)
             ? OLD
             : (id === "positioning" && !currentPositioning(last, series)) ||
-                (["creditStress", "fear"].includes(id) &&
+                (["creditStress", "fdStress", "fear"].includes(id) &&
                   !completePair(id, last))
               ? PART
               : OK;
@@ -468,7 +492,14 @@ function directory() {
         { freq: "Jahr" },
       );
   for (const [area, name, k] of openIndicators)
-    row("open" + name, name, area, [k], OPEN, k === "ice" ? OFF : OPEN);
+    row(
+      "open" + name,
+      name,
+      area,
+      [k],
+      OPEN,
+      ["ice", "ofr"].includes(k) ? OFF : OPEN,
+    );
   for (const name of ["Bitcoin Ende 2027", "S&P 500 Ende 2027"])
     row(name, name, "Research", [], STATIC, STATIC, { back: "Ausgeschlossen" });
   const m = regimeModel();

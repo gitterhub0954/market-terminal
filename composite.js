@@ -204,13 +204,13 @@ function mountComposite() {
 function mountHistory(root, rows, id, zoneFor, breakdown) {
   const last = rows.at(-1),
     independent = id !== "positioning",
-    credit = id === "creditStress";
+    credit = id === "fdStress";
   const palette = credit ? [...positioningZones].reverse() : positioningZones;
   const display = (value) =>
     independent ? fmt(Math.round(value * 10) / 10, "Punkte") : points(value);
   const floor = independent ? 0 : -100,
     step = independent ? 20 : 40;
-  let years = independent ? 3 : compositeYears;
+  let years = credit ? 5 : independent ? 3 : compositeYears;
   const plot = root.querySelector(".score-plot");
   const slider = root.querySelector("input");
   let selected = last;
@@ -325,25 +325,25 @@ function completePair(id, row, data = series) {
         (k) => data[k]?.at(-1)?.date === row.date,
       ) && !Object.keys(cotCodes).some((k) => data[k]?.at(-1)?.date > row.date)
     );
-  // A new SLOOS survey alone does not close the next loan performance quarter.
   return (
-    ["tight", "late"].every((k) => data[k]?.some((r) => r.date === row.date)) &&
-    data.late.at(-1).date === row.date &&
-    !stale("tight", data.tight.at(-1))
+    id === "fdStress" &&
+    ["fdNCO", "fdCover"].every(
+      (k) => data[k]?.at(-1)?.date === row.date && !stale(k, row),
+    )
   );
 }
 function mountIndependent() {
   independentObserver?.disconnect();
-  const id = tab === "Credit" ? "creditStress" : "fear",
+  const id = tab === "Credit" ? "fdStress" : "fear",
     root = document.getElementById(id);
   if (!root) return;
-  const credit = id === "creditStress";
+  const credit = id === "fdStress";
   if (credit && disabled(id)) {
-    root.innerHTML = `<div class="tag">Experimentell · deaktiviert</div><h2>${find(id)[1]}</h2><p>Für Kreditvergabestandards und Zahlungsverzug fehlen freigegebene Erstveröffentlichungen. Kein Score und keine rekonstruierte Historie. Der Quartalsindikator misst keinen kurzfristigen Marktstress und zählt nicht zum Market Regime Score.</p>`;
+    root.innerHTML = `<div class="tag">Experimentell · deaktiviert</div><h2>${find(id)[1]}</h2><p>Die FDIC-Quelle ist gesperrt. Kein Score und keine rekonstruierte Historie. Der Quartalsindikator misst keinen kurzfristigen Marktstress und zählt nicht zum Market Regime Score.</p>`;
     return;
   }
   const names = credit
-    ? ["Straffere Standards", "Zahlungsverzug"]
+    ? ["Nettoabschreibungen", "Deckungsquote"]
     : ["S&P 500 · Asset Manager", "VIX · Leveraged Funds"];
   const labels = credit
     ? [
@@ -368,7 +368,7 @@ function mountIndependent() {
     last = rows.at(-1),
     current = completePair(id, last);
   const title = `<div class="proxy-head"><div><div class="tag">Experimentell · ${credit ? "Bankkredite · Quartal" : "CFTC · Woche"}</div><h2>${find(id)[1]}</h2></div>
-  <small>${last ? "Stand " + last.date : "Daten fehlen"} · ${current ? "2/2 Komponenten" : "Abdeckung unzureichend"}</small></div>`;
+  <small>${last ? (credit ? "Quartal ab " : "Stand ") + last.date : "Daten fehlen"} · ${current ? "2/2 Komponenten" : "Abdeckung unzureichend"}</small></div>`;
   if (!last) {
     root.innerHTML =
       title + '<p class="warn">Keine vollständigen Vergleichspaare.</p>';
@@ -388,7 +388,7 @@ function mountIndependent() {
     <small>Δ ${credit ? "Quartal" : "Woche"} ${delta === null ? "—" : points(delta)} · ${ref ? "P" + Math.round(ref.p) + " / 5J" : "Rang offen"}</small></div>`
     : '<p class="warn">Kein aktueller Score. Daten veraltet oder unvollständig. Nur historische Paare.</p>';
   const note = credit
-    ? "Erster archivierter Nettosaldo strengerer Kreditstandards für mittlere und große Firmen (DRTSCILM) und erste Verzugsquote für Geschäftskredite (DRBLACBS). Je höher, desto mehr Stress. Mindestens 32 gemeinsame Vorquartale innerhalb von zehn Jahren. Stand ist der Quartalsbeginn. Verfügbar frühestens am späteren der beiden Veröffentlichungstage. Keine Anleihe-Spreads."
+    ? "Alle FDIC-versicherten Institute. Höhere annualisierte Nettoabschreibungen und geringere Deckung problematischer Kredite erhöhen den Stress. Ränge gegen genau 40 vorherige gemeinsame Quartale. Der Zeitstempel bezeichnet den Quartalsbeginn. Veröffentlichung erst Wochen nach Quartalsende. Historie revidierbar, wechselnde Bankpopulation. Kein kurzfristiger Marktstress oder Anleihe-Spread."
     : "Nettoquote am Open Interest für E-mini S&P 500 (13874A) und VIX-Futures (1170E1). Mehr Aktienpositionierung erhöht den Wert. Die VIX-Quote wird als Absicherungsneigung interpretiert und ihr Rang invertiert. Mindestens 250 gemeinsame frühere Wochen in fünf Jahren. Veröffentlichung nach dem Positionsstichtag. Arbitrage kann die Richtung verzerren. Beide Komponenten sind bereits im Positioning Composite enthalten.";
   root.innerHTML =
     title +
@@ -400,18 +400,18 @@ function mountIndependent() {
     <p class="model-warning">${credit ? "Quartalsweise, strukturell." : "Beide Komponenten stammen aus dem Positioning Composite. Der Wert beschreibt nur die Futures-Positionierung und erfasst keine umfassende Marktstimmung."} Kein Einfluss auf den Market Regime Score. Unvalidierte Gewichtung und Signalrichtungen. Extreme beschreiben den Zustand. Eine spätere Gegenbewegung bleibt eine Hypothese. Kein Handelssignal.</p>
     <details><summary>Quelle, Berechnung und Grenzen</summary><p>${note}</p>
     <p>Score = Mittel der beiden gerichteten Perzentilränge. Gleichstände zählen halb. Fünf gleich breite Zonen von 0 bis 100. Der zusätzliche Rang P vergleicht den Score mit den vorigen fünf Jahren. Fehlende Beiträge bleiben offen.</p>
-    <a href="${credit ? "https://www.federalreserve.gov/data.htm" : "https://publicreporting.cftc.gov/d/gpe5-46if"}">${credit ? "Federal Reserve Board" : "CFTC TFF Futures Only"}</a></details>`;
+    <a href="${credit ? "https://www.fdic.gov/quarterly-banking-profile" : "https://publicreporting.cftc.gov/d/gpe5-46if"}">${credit ? "FDIC · Quarterly Banking Profile" : "CFTC TFF Futures Only"}</a></details>`;
   function breakdown(row) {
     const bars = roundedParts(row)
       .map(
         (part, i) => `<div class="driver" style="--part:var(--blue)">
      <span>${names[i]} · ${fmt(row.readings[i], "%")}<br><small>${row.available ? "Bekannt ab " + row.available[i] : row.date}</small></span>
-     <small>${!credit && i ? "100 − " : ""}P${Math.round(!credit && i ? 100 - row.ranks[i] : row.ranks[i])}</small>
+     <small>${i ? "100 − " : ""}P${Math.round(i ? 100 - row.ranks[i] : row.ranks[i])}</small>
      <div class="driver-track"><i style="left:0;width:${part * 2}%"></i></div><strong>${fmt(part, "Punkte")}</strong></div>`,
       )
       .join("");
     const verbs = credit
-      ? ["Die Kreditstandards", "Die Verzugsquoten"]
+      ? ["Die Nettoabschreibungen", "Die invers gewerteten Deckungsquoten"]
       : ["Die Aktienpositionen", "Die invers gewerteten VIX-Positionen"];
     const reading =
       row.ranks

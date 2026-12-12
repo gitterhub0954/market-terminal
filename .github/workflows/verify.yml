@@ -1,28 +1,72 @@
-name: V082 source verification
+name: V0.8.2 verification
 on:
   push:
     branches: [feature/monetary-v0.8.2]
 permissions:
   contents: read
+
 jobs:
-  validation:
+  test:
     runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright/python:v1.56.0-noble
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - run: pip install -r requirements-fundamentals.txt
-      - run: |
-          python - <<'PY'
-          import build,traceback
-          for job in ['eta','dts','qbp','failures']:
-              try:
-                  import sources
-                  for other in list(sources.JOBS):
-                      if other!=job: sources.JOBS.pop(other)
-                  build.report(build.collect())
-              except Exception:
-                  print('::error::'+traceback.format_exc().replace('\n',' '))
-              import importlib
-              importlib.reload(sources)
-          PY
+      - run: python3 -m pip install playwright==1.56.0 -r requirements-fundamentals.txt
+      - run: python3 -m unittest discover -s tests -v
+      - name: Browser regressions (simulated responses)
+        run: BROWSERS=chromium,webkit python3 tests/browser.py
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: simulated-screenshots
+          path: test-results/
+          retention-days: 5
+
+  build:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright/python:v1.56.0-noble
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install playwright==1.56.0 -r requirements-fundamentals.txt
+      - name: Read registered direct sources and validate lineage
+        run: python3 build.py
+      - name: Test real snapshot in Chromium and WebKit with external embeds isolated
+        run: |
+          python3 tests/browser.py --built
+      - uses: actions/upload-artifact@v6
+        with:
+          name: snapshot-screenshots
+          path: test-results/
+          retention-days: 5
+  review-images:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with:
+          name: snapshot-screenshots
+          path: test-results
+      - name: Include only direct-source documentation for the verified run
+        run: |
+          mkdir -p docs/v082
+          for size in 390 820 1180; do
+            for view in labour liquidity fdStress; do
+              cp "test-results/build-chromium-$size-$view.png" "docs/v082/$size-$view.png"
+            done
+          done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/v082
+          git commit -m 'Document direct-source panels from verified run ${{ github.run_id }}'
+          git push origin HEAD:refs/heads/feature/monetary-v0.8.2

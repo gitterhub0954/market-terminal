@@ -33,7 +33,7 @@ function regimeView(full = false) {
 }
 
 function percentileView(a, full = false, id) {
-  const minimum = id === "profits" ? 16 : 30;
+  const minimum = frequency(id) === "Quartal" ? 16 : 30;
   const q = percentile(a, minimum);
   if (!q)
     return full
@@ -239,7 +239,9 @@ function render() {
     .join("");
   const group = spec.filter(
     ([k, , area]) =>
-      area === tab && !["fear", "creditStress"].includes(k) && !disabled(k),
+      area === tab &&
+      !["fear", "creditStress", "fdStress"].includes(k) &&
+      !disabled(k),
   );
   updateStrip();
   switch (tab) {
@@ -277,10 +279,18 @@ function render() {
         grid(group) +
         widgetShell("markets");
       break;
+    case "Macro":
+      c.innerHTML =
+        labourView() +
+        "<h2>Makroökonomie</h2>" +
+        grid(group.filter(([id]) => !labourIds.includes(id)));
+      break;
+    case "Liquidity":
+      c.innerHTML = liquidityView(group);
+      break;
     case "Credit":
       c.innerHTML =
-        '<section id="creditStress" class="panel independent"></section><h2>Kreditbedingungen &amp; Zinsrisiko</h2>' +
-        grid(group) +
+        creditView(group) +
         "<p class='muted'>Die Zinsvolatilität beruht auf Treasury-Renditen. Commercial-Paper-Spreads und OAS sind deaktiviert.</p><h2>Implizite Volatilität</h2>" +
         providerPanel(tab) +
         `<button data-tab="Rotation" data-credit-pair="1">HYG und LQD vergleichen →</button>`;
@@ -304,6 +314,7 @@ function render() {
 const dialog = document.querySelector("#detail");
 function detail(id) {
   selected = id;
+  if (frequency(id) === "Quartal" && ["1M", "3M"].includes(range)) range = "5Y";
   document.querySelector("#detailContent").innerHTML = chart(find(id), true);
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
@@ -358,7 +369,7 @@ async function load() {
     const ts = Number.isFinite(+stamp)
       ? stamp.toISOString().slice(0, 16).replace("T", " ") + " UTC"
       : "unbekannt";
-    if (data.version !== "0.8.1" || !data.ids || !data.sources)
+    if (data.version !== "0.8.2" || !data.ids || !data.sources)
       throw Error("Falscher Snapshot");
     const accepted = Object.fromEntries(
       Object.entries(clean).filter(
@@ -405,4 +416,49 @@ if (document.querySelector("#refresh")) {
   };
   render();
   load();
+}
+
+function labourView() {
+  const trend = (id, label) => {
+    const rows = series[id] || [],
+      last = rows.at(-1),
+      base = rows.find(
+        (r) => Date.parse(r.date) === Date.parse(last.date) - 28 * DAY,
+      );
+    if (
+      stale(id, last) ||
+      !base ||
+      last.date !== series[derived[id][0]]?.at(-1)?.date
+    )
+      return label + " · Kein aktueller Vierwochenvergleich.";
+    const delta = last.value - base.value;
+    return (
+      label +
+      (delta === 0
+        ? " bleiben unverändert."
+        : ` ${delta > 0 ? "steigen" : "sinken"} im Vierwochenschnitt um ${fmt(Math.abs(delta), "Anträge")} gegenüber vier Wochen zuvor.`)
+    );
+  };
+  return `<section id="labour"><h2>Labour Market Monitor</h2>
+ <div class="panel"><div class="tag">US Department of Labor · national · saisonbereinigt</div>
+ <p>${trend("claims4", "Erstanträge")} ${trend("continued4", "Fortlaufende Anträge")}</p>
+ <small>Woche bis Samstag · Fortlaufende Anträge erscheinen eine Woche später. Vorläufige Angaben können sich ändern. Die Zahlen erfassen nur die Arbeitslosenversicherung.</small></div>
+ ${grid(labourIds.filter((id) => !disabled(id)).map(find))}
+ <details class="panel"><summary>BLS und Sahm-Näherung · deaktiviert</summary><p>Die API-Bedingungen sind ungeklärt. Ohne U3, U6, Arbeitslosenzahl, Erwerbsquote und Payrolls entfallen die monatlichen Auswertungen. Eine Sahm-Näherung aus revidierten Daten wäre kein historisches Echtzeitsignal.</p></details></section>`;
+}
+function liquidityView(group) {
+  return `<section id="liquidity"><h2>Liquidität · Einzelkomponenten</h2>
+ <p class="muted">TGA am Geschäftsschluss und ON RRP am Operationstag. Der Mittwochsbestand der Fed-Bilanz fehlt. Damit entfällt der Net Liquidity Proxy.</p>
+ ${grid(group)}
+ <details class="panel" open><summary>Monetary Liquidity · M2 deaktiviert</summary>
+ <p>Die H.6-Reihe ist nicht freigegeben. Nominales und reales Wachstum bleiben offen. M2 misst die breite Geldmenge und ersetzt keine Zentralbankliquidität.</p></details></section>`;
+}
+function creditView(group) {
+  return `<h2>Financial Market Stress</h2>
+ <p class="muted">Kurzfristiger Marktstress · OFR-Index und Beiträge deaktiviert. Die Weiterveröffentlichung ist ungeklärt.</p>
+ <section class="panel independent" id="fdStress"></section>
+ <details class="panel"><summary>Kreditqualität · FDIC</summary><p>Quartalsbeginn als Periodenschlüssel. Die jeweils meldenden Institute können sich durch Fusionen, Neuzugänge und Schließungen ändern. Problemquote, Wachstum und Ausfälle dienen der Einordnung und fließen nicht zusätzlich in den Score ein.</p>
+ ${grid(group.filter(([id]) => id.startsWith("fd")))}</details>
+ <details class="panel" id="creditStress"><summary>Standards und Zahlungsverzug · quartalsweise · deaktiviert</summary>Keine geprüften Erstveröffentlichungen der bisherigen Reihen.</details>
+ <h2>Interest Rate Volatility</h2>${grid(group.filter(([id]) => !id.startsWith("fd")))}`;
 }

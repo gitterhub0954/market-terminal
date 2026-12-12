@@ -59,6 +59,7 @@ def feed():
     import sources
     data['attempts']={job:dict(ids=ids,attempt=ago(0),success=ago(0),error=None) for job,ids in sources.JOBS.items()}
     data['series'].update(us2=daily,us30=daily,real5=daily)
+    data['series'].update(claims=weekly,continued=weekly,claims4=weekly,continued4=weekly,tga=daily,tga4=daily,rrp=daily,fdStress=fear[::13],**{k:weekly[::13] for k in sources.JOBS['qbp']+['fdFail','fdGrowth']})
     data['series']={k:v for k,v in data['series'].items() if sources.permitted(k)}
     data['origins']={k:sources.ORIGINS[k] for k in data['series']}
     return data
@@ -361,9 +362,9 @@ def check_model(page):
 
         ("Tag", "Index"): "DTWEXBGS",
         ("Woche", "Index"): "NFCI NFCICREDIT",
-        ("Woche", "Anträge"): "ICSA",
-        ("Woche", "Bio. USD"): "WALCL",
-        ("Woche", "Mrd. USD"): "WTREGEN",
+        ("Woche", "Anträge"): "InitialClaims/SA",
+        ("Woche", "Bio. USD"): "H.4.1",
+        ("Tag", "Mrd. USD"): "DTS-I",
         ("Monat", "%"): "DPCCRG LNS14000000",
         ("Monat", "PP"): "SAHMREALTIME",
         ("Quartal", "%"): "A055RC DRTSCILM DRBLACBS",
@@ -494,6 +495,19 @@ def test(browser, engine, w, h, url):
             page.click('dialog form button')
             check_composite(page,engine,w,h)
             check_proxy(page)
+        if tab in ("Macro","Liquidity","Credit"):
+            view={"Macro":"labour","Liquidity":"liquidity","Credit":"fdStress"}[tab]
+            root=page.locator("#"+view)
+            if LIVE:root.screenshot(path=OUTPUT/f"build-{engine}-{w}-{view}.png")
+            if tab=="Credit":
+                assert root.locator(".driver").count()==2
+                root.locator("input").press("Home")
+                assert root.locator("time").inner_text() in root.locator(".score-drivers").inner_text()
+            else:
+                root.locator(".metric").first.click()
+                page.locator("dialog input").press("Home")
+                assert page.locator("dialog .chart").count()==1
+                page.click("dialog form button")
         if tab=="Credit":
             assert "quartalsweise" in page.inner_text("#creditStress")
             assert "deaktiviert" in page.inner_text("#creditStress").lower() and not page.locator("#creditStress svg").count()

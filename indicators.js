@@ -184,6 +184,14 @@ spec.push(
   ]),
 );
 function newSource(id) {
+  if (
+    labourIds.includes(id) ||
+    id.startsWith("fd") ||
+    ["tga", "tga4"].includes(id)
+  ) {
+    const provider = snapshot.sources[snapshot.ids[id][0]];
+    return `<a href="${esc(provider.url)}">${esc(provider.provider)}</a> · ${esc(snapshot.definitions[id]?.code || "Eigene Berechnung")} · Revidierbar. Abruf ${stamp(snapshot.attempts[jobFor(derived[id]?.[0] || id)]?.success)}`;
+  }
   if (["fed", "rrp"].includes(id))
     return (
       '<a href="https://markets.newyorkfed.org/static/docs/markets-api.html">New York Fed · ' +
@@ -319,4 +327,124 @@ spec.push(
     "Experiment",
     "Quartalsindikator für strukturellen Kreditstress. Keine kurzfristige Marktstressmessung.",
   ],
+);
+
+const labourIds = ["claims", "claims4", "continued", "continued4"];
+spec.push(
+  [
+    "continued",
+    "Fortlaufende Anträge",
+    "Macro",
+    "Anträge",
+    null,
+    "Arbeitsmarkt",
+    "Versicherte Arbeitslosigkeit in regulären Programmen der US-Bundesstaaten. Nationale saisonbereinigte Wochenzahl, eine Berichtswoche hinter den Erstanträgen.",
+  ],
+  ...[
+    ["claims4", "Erstanträge"],
+    ["continued4", "Fortlaufende Anträge"],
+  ].map(([id, name]) => [
+    id,
+    name + " · Ø 4 Wochen",
+    "Macro",
+    "Anträge",
+    null,
+    "Arbeitsmarkt",
+    "Eigener Durchschnitt der letzten vier lückenlosen saisonbereinigten Wochen einschließlich des jeweiligen Samstags.",
+  ]),
+  [
+    "tga4",
+    "TGA · Veränderung in 4 Wochen",
+    "Liquidity",
+    "Mrd. USD",
+    null,
+    "Staatskonto",
+    "Differenz der TGA-Schlussbestände im Abstand von exakt 28 Tagen. Ohne passenden Handelstag bleibt eine Lücke.",
+  ],
+  ...[
+    [
+      "fdStress",
+      "Structural Credit Stress",
+      "Punkte",
+      "Experimenteller Quartalswert.",
+    ],
+    [
+      "fdNCO",
+      "Nettoabschreibungen",
+      "%",
+      "Annualisierte Nettoabschreibungen des Quartals in Prozent des durchschnittlichen Kredit- und Leasingbestands.",
+    ],
+    [
+      "fdCover",
+      "Deckungsquote",
+      "%",
+      "Verlustreserven in Prozent der problematischen Kredite und Leasingforderungen. Ein kleineres Polster erhöht den Stresswert.",
+    ],
+    [
+      "fdNC",
+      "Noncurrent Loan Rate",
+      "%",
+      "Mindestens 90 Tage überfällig oder ohne laufende Zinsvereinnahmung, bezogen auf alle Kredite und Leasingforderungen.",
+    ],
+    [
+      "fdShort",
+      "30–89 Tage überfällig",
+      "%",
+      "Anteil am Kredit- und Leasingbestand mit frühem Zahlungsverzug und laufender Zinsvereinnahmung.",
+    ],
+    [
+      "fdCRE",
+      "Problemkredite · Gewerbeobjekte",
+      "%",
+      "Noncurrent-Anteil bei Krediten auf nicht landwirtschaftlich genutzte Nichtwohnimmobilien. Nur ein Teil des Gewerbeimmobilienmarkts. FDIC-Bruchteil × 100.",
+    ],
+    [
+      "fdLoans",
+      "Kredite und Leasing",
+      "Mrd. USD",
+      "Bestand der versicherten Institute vor Abzug der Risikovorsorge, aus Millionen USD umgerechnet.",
+    ],
+    [
+      "fdGrowth",
+      "Kreditwachstum zum Vorjahr",
+      "%",
+      "100 × (Bestand / Vorjahresquartal − 1). Änderungen der Berichtspopulation können die Rate beeinflussen.",
+    ],
+    [
+      "fdBanks",
+      "Meldende Institute",
+      "Banken",
+      "Alle im jeweiligen Quartal meldenden FDIC-versicherten Institute. Fusionen und Schließungen verändern die Population.",
+    ],
+    [
+      "fdFail",
+      "Bankausfälle",
+      "Fälle",
+      "BankFind · gezählte FAILURE-Ereignisse je abgeschlossenem Kalenderquartal. Ohne Assistance. Absolute Fallzahl, keine Ausfallquote.",
+    ],
+  ].map(([id, name, u, note]) => [
+    id,
+    name,
+    "Credit",
+    u,
+    null,
+    "FDIC · Quartalsbeginn",
+    note +
+      " Das Datum bezeichnet den Periodenbeginn. Veröffentlichung später, Werte revidierbar.",
+  ]),
+  ...[
+    ["payrolls", "Nonfarm Payrolls", "Tsd."],
+    ["unemployed", "Arbeitslose", "Tsd."],
+    ["participation", "Erwerbsquote", "%"],
+    ["u6", "Unterbeschäftigung U6", "%"],
+    ["m2", "M2 · saisonbereinigt", "Mrd. USD"],
+  ].map(([id, name, u]) => [
+    id,
+    name,
+    id === "m2" ? "Liquidity" : "Macro",
+    u,
+    null,
+    "Gesperrt",
+    "Keine direkte Freigabe.",
+  ]),
 );

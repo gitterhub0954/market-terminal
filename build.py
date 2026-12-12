@@ -40,12 +40,26 @@ def fetch(url):
     for attempt in range(2):
         if host in blocked:
             raise OSError("Throttled")
-        time.sleep(1.05 if host in ("markets.newyorkfed.org","www.fdic.gov") else 0.75)
+        time.sleep(1.05 if host in ("markets.newyorkfed.org", "www.fdic.gov") else 0.75)
         try:
             with urllib.request.build_opener(NoRedirect).open(
-                url, data=urllib.parse.urlencode(dict(level="us",strtdate="2000",enddate=str(TODAY.year),final_yr=str(TODAY.year+1),filetype="xml",submit="Submit")).encode() if url==registry.ETA else None, timeout=40
+                url,
+                data=urllib.parse.urlencode(
+                    dict(
+                        level="us",
+                        strtdate="2000",
+                        enddate=str(TODAY.year),
+                        final_yr=str(TODAY.year + 1),
+                        filetype="xml",
+                        submit="Submit",
+                    )
+                ).encode()
+                if url == registry.ETA
+                else None,
+                timeout=40,
             ) as response:
-                if url.endswith((".xlsx",".pdf")):return response.read()
+                if url.endswith((".xlsx", ".pdf")):
+                    return response.read()
                 return response.read().decode("utf-8")
         except HTTPError as e:
             if e.code == 429:
@@ -399,10 +413,14 @@ def permissions():
 
 def calculate(name, series):
     inputs = [series[k] for k in registry.DERIVED[name]]
-    if name=="fdStress":return economy.structural(*inputs,TODAY)
-    if name in ("claims4","continued4"):return economy.weekly_average(*inputs,TODAY)
-    if name=="tga4":return economy.four_weeks(*inputs,TODAY)
-    if name=="fdGrowth":return analytics.annual_change(*inputs)
+    if name == "fdStress":
+        return economy.structural(*inputs, TODAY)
+    if name in ("claims4", "continued4"):
+        return economy.weekly_average(*inputs, TODAY)
+    if name == "tga4":
+        return economy.four_weeks(*inputs, TODAY)
+    if name == "fdGrowth":
+        return analytics.annual_change(*inputs)
     if name == "fear":
         return analytics.fear(*inputs)
     if name == "adjustedGrowth":
@@ -420,11 +438,24 @@ def collect():
     series, attempts = {}, {}
 
     def load(job):
-        if job=="dts":
-            return {"tga":[r for band in registry.CASH for r in economy.treasury_balance(json.loads(fetch(registry.cash_url(band[0]))),*band,TODAY)]}
-        if job=="eta":return feeds.claims(fetch,TODAY)
-        if job=="qbp":return feeds.qbp(fetch,TODAY)
-        if job=="failures":return {"fdFail":feeds.failures(json.loads(fetch(registry.FAILURES)),TODAY)}
+        if job == "dts":
+            return {
+                "tga": [
+                    r
+                    for band in registry.CASH
+                    for r in economy.treasury_balance(
+                        json.loads(fetch(registry.cash_url(band[0]))), *band, TODAY
+                    )
+                ]
+            }
+        if job == "eta":
+            return feeds.claims(fetch, TODAY)
+        if job == "qbp":
+            return feeds.qbp(fetch, TODAY)
+        if job == "failures":
+            return {
+                "fdFail": feeds.failures(json.loads(fetch(registry.FAILURES)), TODAY)
+            }
         if job in registry.CURVES:
             return treasury(job)
         if job in registry.NIPA:
@@ -466,7 +497,6 @@ def collect():
             csv.Error,
         ) as e:
             info["error"] = type(e).__name__
-            import traceback;print("::warning::"+traceback.format_exc().replace("\n"," "))
             print(
                 "::warning::"
                 + job
@@ -491,7 +521,25 @@ def collect():
 
 
 def report(data):
-    print("::notice::Official observations "+" | ".join(f"{k} {len(v)} {v[0]['date']} {v[-1]['date']} {v[-1]['value']:.5f}" for k,v in data["series"].items() if k.startswith("fd") or k in ("tga","tga4","claims","claims4","continued","continued4","fed","rrp")))
+    print(
+        "::notice::Official observations "
+        + " | ".join(
+            f"{k} {len(v)} {v[0]['date']} {v[-1]['date']} {v[-1]['value']:.5f}"
+            for k, v in data["series"].items()
+            if k.startswith("fd")
+            or k
+            in (
+                "tga",
+                "tga4",
+                "claims",
+                "claims4",
+                "continued",
+                "continued4",
+                "fed",
+                "rrp",
+            )
+        )
+    )
     lines = [
         f"{k} {len(rows)} {rows[0]['date']} {rows[-1]['date']}"
         for k, rows in data["series"].items()
@@ -566,7 +614,7 @@ def write_site(data, site=Path("_site_direct")):
         extra = {
             "cotGap": {"managers", "small", "funds"},
             "positioning": {"parts", "managers", "small", "vix"},
-            "fdStress":{"ranks","parts","readings","available"},
+            "fdStress": {"ranks", "parts", "readings", "available"},
             "fear": {"ranks", "parts", "readings", "available"},
         }
         keys = {"date", "value"} | extra.get(k, set())
