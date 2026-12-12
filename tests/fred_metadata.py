@@ -34,5 +34,8 @@ if __name__ == '__main__':
     for i in range(0, len(descriptions), 4):
         block = '\n'.join(descriptions[i:i + 4])
         print('::notice::' + block.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'))
+    query = urlencode(dict(search_text='commercial paper nonfinancial', api_key=os.environ['FRED_API_KEY'], file_type='json',limit=60))
+    results = json.loads(fetch('https://api.stlouisfed.org/fred/series/search?' + query))
+    print('::notice::' + str([(r['id'],r['title']) for r in results['seriess'] if r['frequency_short']=='D'])[:2200])
     if errors:
         raise SystemExit('Missing metadata for ' + ', '.join(errors))
