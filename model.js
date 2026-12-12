@@ -25,7 +25,7 @@ const spec = [
     "Index",
     null,
     "Finanzbedingungen",
-    "Positiv bedeutet straffer als historischer Durchschnitt.",
+    "Der National Financial Conditions Index der Chicago Fed erfasst die Finanzbedingungen bis Freitag. Positive Werte zeigen straffere Bedingungen als im historischen Durchschnitt.",
     "NFCI",
   ],
   [
@@ -35,7 +35,7 @@ const spec = [
     "Index",
     null,
     "Kreditbedingungen",
-    "Positive Werte: straffer als langfristiger Durchschnitt; kein High Yield Spread.",
+    "Der Kredit-Teilindex des NFCI misst die Kreditbedingungen bis Freitag. Positive Werte zeigen straffere Bedingungen als im langfristigen Durchschnitt.",
     "NFCICREDIT",
   ],
   [
@@ -75,7 +75,7 @@ const spec = [
     "PP",
     null,
     "Arbeitsmarkt",
-    "Ab 0,50 PP historisches Rezessionssignal, keine Gewissheit.",
+    "Anstieg des Dreimonatsmittels der US-Arbeitslosenquote gegenüber seinem Tief der vorangegangenen zwölf Monate. Ab 0,50 Prozentpunkten gilt die Rezessionsschwelle als erreicht.",
     "SAHMREALTIME",
   ],
   [
@@ -135,12 +135,12 @@ const spec = [
     "%",
     null,
     "Inflation",
-    "Veränderung des saisonbereinigten US-Konsumpreisindex für persönliche Konsumausgaben ohne Lebensmittel und Energie gegenüber dem Vorjahresmonat.",
+    "Veränderung des saisonbereinigten US-Preisindex für persönliche Konsumausgaben ohne Lebensmittel und Energie gegenüber dem Vorjahresmonat.",
     "PCEPILFE",
   ],
   [
     "claims",
-    "Initial Jobless Claims",
+    "US-Erstanträge auf Arbeitslosenhilfe",
     "Macro",
     "Anträge",
     null,
@@ -165,7 +165,7 @@ const spec = [
     "Bio. USD",
     null,
     "Liquidität",
-    "Fed-Bilanz abzüglich TGA und ON RRP, jeweils letzter Stand am oder vor dem Stichtag (max. 6 Tage alt).",
+    "Fed-Bilanz am Mittwoch abzüglich TGA-Wochendurchschnitt und ON RRP. Je Abzug zählt die letzte Beobachtung am oder vor dem Stichtag (maximal sechs Tage alt).",
   ],
   [
     "fedassets",
@@ -184,7 +184,7 @@ const spec = [
     "Mrd. USD",
     null,
     "Staatskonto",
-    "Wöchentlicher TGA-Bestand.",
+    "Durchschnittlicher Kontostand des US-Finanzministeriums bei der Fed für die Woche bis einschließlich Mittwoch.",
     "WTREGEN",
   ],
   [
@@ -194,7 +194,7 @@ const spec = [
     "Mrd. USD",
     null,
     "Geldmarkt",
-    "Tägliche ON-RRP-Nutzung.",
+    "Volumen der Übernacht-Reverse-Repos der Fed mit US-Staatsanleihen, in Milliarden US-Dollar.",
     "RRPONTSYD",
   ],
   [
@@ -204,7 +204,7 @@ const spec = [
     "Index",
     null,
     "Dollar",
-    "Breiter handelsgewichteter Dollar, nicht DXY.",
+    "Nominaler, breit handelsgewichteter US-Dollar-Index der Fed. Januar 2006 entspricht 100 Punkten.",
     "DTWEXBGS",
   ],
   [
@@ -373,7 +373,7 @@ spec.push(
     "USD/bbl",
     null,
     "Energie",
-    "Europäischer Spotpreis pro Barrel, zeitverzögert. Steigende Preise können die Inflation erhöhen.",
+    "Europäischer Brent-Rohölpreis am Spotmarkt in US-Dollar je Barrel, zeitverzögert. Steigende Preise können die Inflation erhöhen.",
     "DCOILBRENTEU",
   ],
   [
@@ -383,7 +383,7 @@ spec.push(
     "%",
     null,
     "Unternehmen",
-    "US-Unternehmensgewinne nach Steuern ohne Anpassungen für Vorratsbewertung (IVA) und Kapitalverzehr (CCAdj). Veränderung gegenüber dem Vorjahresquartal laut BEA-Daten. Die Werte sind revidierbar und messen keine EPS-Revisionen.",
+    "US-Unternehmensgewinne nach Steuern ohne Anpassungen für Vorratsbewertung (IVA) und Kapitalverzehr (CCAdj). Prozentuale Veränderung gegenüber dem Vorjahresquartal. Die BEA-Ausgangswerte in Milliarden US-Dollar sind saisonbereinigt und auf Jahresrate hochgerechnet.",
     "CP",
   ],
   [

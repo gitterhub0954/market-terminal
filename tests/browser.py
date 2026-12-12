@@ -48,6 +48,27 @@ def cot():
 
 
 def check_model(page):
+    # Check display units independently of the values in the mocked feed.
+    expected = {
+        ("Tag", "%"): "DFF DGS2 DGS10 DGS30 DFII10 T5YIE T10YIE",
+        ("Tag", "PP"): "T10Y2Y",
+        ("Tag", "USD"): "DEXUSEU",
+        ("Tag", "USD/bbl"): "DCOILBRENTEU",
+        ("Tag", "Mrd. USD"): "RRPONTSYD",
+        ("Tag", "Index"): "DTWEXBGS",
+        ("Woche", "Index"): "NFCI NFCICREDIT",
+        ("Woche", "Anträge"): "ICSA",
+        ("Woche", "Bio. USD"): "WALCL",
+        ("Woche", "Mrd. USD"): "WTREGEN",
+        ("Monat", "%"): "PCEPILFE UNRATE",
+        ("Monat", "PP"): "SAHMREALTIME",
+        ("Quartal", "%"): "CP",
+    }
+    displayed = page.evaluate("""spec.filter(s=>s[7] && s[0]!=='ratevol')
+        .map(s=>[s[7],frequency(s[0]),s[3]])""")
+    assert sorted(displayed) == sorted([sid, freq, unit] for (freq, unit), ids in expected.items()
+                                       for sid in ids.split())
+    assert page.evaluate("find('ratevol')[3] === 'BP' && find('ratevol')[7] === 'DGS10'")
     assert page.evaluate('regimeDims.map(d=>d[2])') == [25, 20, 20, 15, 10, 10]
     assert page.evaluate('percentile(Array(32).fill({date:"2025-01-01",value:1})).p') == 50
     assert page.evaluate('percentile(Array(30).fill({date:"2025-01-01",value:1}))') is None
@@ -130,6 +151,14 @@ def test(browser, engine, w, h, url):
                 page.wait_for_selector('#provider .warn')
                 fits()
         if tab == 'Internals':
+            page.click('[data-id=profits]')
+            description = page.inner_text('dialog details')
+            assert 'ohne Anpassungen für Vorratsbewertung (IVA) und Kapitalverzehr (CCAdj)' in description
+            assert 'Vorjahresquartal' in description
+            assert page.locator('dialog details a').get_attribute('href').endswith('/series/CP')
+            assert '%' in page.inner_text('dialog output')
+            assert 'PP' in page.inner_text('dialog .deltas')
+            page.click('dialog form button')
             page.wait_for_selector('#cot-chart svg')
             for yr in [1,3,5]:
                 page.click(f'[data-cot-years="{yr}"]')

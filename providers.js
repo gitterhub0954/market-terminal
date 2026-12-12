@@ -549,9 +549,9 @@ const panels = {
     ["VIX", "CBOE:VIX"],
     ["MOVE", "TVC:MOVE"],
     ["High Yield OAS", "FRED:BAMLH0A0HYM2"],
-    ["IG OAS", "FRED:BAMLC0A0CM"],
-    ["CCC & Lower", "FRED:BAMLH0A3HYC"],
-    ["B OAS", "FRED:BAMLH0A2HYB"],
+    ["US Corporate OAS (IG)", "FRED:BAMLC0A0CM"],
+    ["CCC & Lower OAS", "FRED:BAMLH0A3HYC"],
+    ["Single-B OAS", "FRED:BAMLH0A2HYB"],
   ],
   Internals: [
     ["S&P 500 über 200-Tage-Linie", "INDEX:S5TH"],
@@ -565,7 +565,7 @@ function providerPanel(name) {
  <div class="ranges">${panels[name].map(([label], j) => `<button data-provider="${j}" class="${i === j ? "active" : ""}">${label}</button>`).join("")}</div>
  <div id="provider"></div>
  <small>Anzeige durch TradingView, ggf. verzögert. Symbol, Region und Datenlizenz bestimmen die Verfügbarkeit. Keine Übernahme ins Modell.
- ${name === "Credit" ? "OAS in Prozentpunkten (1 PP = 100 BP). CCC und B nur einzeln, keine berechnete Differenz." : ""}
+ ${name === "Credit" ? "Die ICE-BofA-Reihen zeigen optionsbereinigte US-Kreditspreads in Prozentpunkten (1 PP = 100 BP). CCC und niedriger sowie Single-B werden einzeln angezeigt." : ""}
  ${name === "Internals" ? "S5TH misst den Anteil über dem 200-Tage-Mittel. Ein hohes Put/Call-Verhältnis deutet auf mehr Absicherung hin." : ""}</small></section>`;
 }
 function watchEmbed(script, host) {

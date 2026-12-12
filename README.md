@@ -25,7 +25,7 @@ BROWSERS=chromium,webkit python3 tests/browser.py
 python3 tests/browser.py --built
 ```
 
-Der erste Browserlauf simuliert alle Datenquellen. Der zweite setzt einen vollständigen Build voraus und liest dessen Daten. In beiden Läufen werden externe Widget-Aufrufe abgefangen. Ein manueller Workflow prüft zusätzlich in Chromium, ob CFTC und Alternative.me parsebare Daten liefern und ob TradingView einen Frame einbettet. Fehler dieser externen Zusatzdienste werden separat gemeldet. Eine geladene Einbettung belegt keinen bestimmten lizenzpflichtigen Kurs. Die Bildschirmgrößen sind CSS-Viewports, keine physischen Geräte.
+Der erste Browserlauf simuliert alle Datenquellen. Der zweite setzt einen vollständigen Build voraus und liest dessen Daten. In beiden Läufen werden externe Widget-Aufrufe abgefangen. Bei manuellem Start protokolliert der Workflow die offiziellen FRED-Titel, Einheiten, Frequenzen und Saisonbereinigungen für die 21 importierten Reihen und fünf Referenzen. Er prüft zusätzlich in Chromium, ob CFTC und Alternative.me parsebare Daten liefern und ob TradingView einen Frame einbettet. Fehler dieser externen Zusatzdienste werden separat gemeldet. Eine geladene Einbettung belegt keinen bestimmten lizenzpflichtigen Kurs. Die Bildschirmgrößen sind CSS-Viewports, keine physischen Geräte.
 
 ## Quellen und Grenzen
 
@@ -39,7 +39,34 @@ Der erste Browserlauf simuliert alle Datenquellen. Der zweite setzt einen vollst
 
 **Unternehmensgewinne.** CP misst die US-Unternehmensgewinne nach Steuern ohne Anpassungen für Vorratsbewertung (IVA) und Kapitalverzehr (CCAdj). Die Kennzahl beschreibt vergangene Gewinne und fließt nicht als Gewinnrevision in das Regime-Modell ein.
 
-**Berechnungen.** WALCL in Mio. USD wird in Bio. USD umgerechnet. WTREGEN in Mio. und RRPONTSYD in Mrd. USD werden zuerst in Mrd. vereinheitlicht und dann in Bio. abgezogen. Nur Eingaben vom Stichtag oder maximal sechs Tage davor zählen. Die realisierte Zinsvolatilität ist die Stichproben-Standardabweichung von 20 täglichen Renditedifferenzen in Basispunkten mal √252. Sie misst andere Risiken als MOVE.
+Die BEA meldet CP in Milliarden US-Dollar als saisonbereinigte Jahresrate. Das Dashboard zeigt die Vorjahresänderung in Prozent. Eine Änderung dieser Wachstumsrate wird in Prozentpunkten (PP) angegeben.
+
+### FRED-Einheiten und Zeitbezug
+
+| FRED-ID | Ausgangsreihe | Anzeige und Umrechnung |
+| --- | --- | --- |
+| CP | Nachsteuergewinne ohne IVA und CCAdj, quartalsweise | Vorjahresänderung in % über `pc1` |
+| PCEPILFE | Saisonbereinigter PCE-Preisindex ohne Lebensmittel und Energie, monatlich, 2017 = 100 | Vorjahresänderung in % über `pc1` |
+| DEXUSEU | Kassakurs, täglich | USD je EUR |
+| DFF | Effektiver US-Tagesgeldsatz (Federal Funds Rate), täglich einschließlich Wochenenden | % |
+| DGS2, DGS10, DGS30 | Nominale Treasury-Renditen für konstante Laufzeiten von 2, 10 und 30 Jahren, täglich | % |
+| DFII10 | Rendite inflationsindexierter Treasuries mit zehn Jahren konstanter Laufzeit, täglich | % |
+| T10Y2Y | Renditedifferenz 10 Jahre minus 2 Jahre, täglich | FRED gibt den Spread in Prozent an. Der Zahlenwert entspricht PP. |
+| T5YIE, T10YIE | Breakeven-Inflation für 5 und 10 Jahre, täglich | % |
+| ICSA | Saisonbereinigte Erstanträge auf US-Arbeitslosenhilfe, Woche bis Samstag | Anzahl der Anträge |
+| UNRATE, SAHMREALTIME | Saisonbereinigte Arbeitslosenquote und Sahm-Indikator, monatlich | Quote in %, Sahm-Indikator in PP |
+| NFCI, NFCICREDIT | Chicago Fed National Financial Conditions Index und Kredit-Teilindex, Woche bis Freitag | Indexwerte |
+| DTWEXBGS | Nominaler breiter US-Dollar-Index, täglich | Januar 2006 = 100 |
+| WALCL | Konsolidierte Fed-Bilanzsumme am Mittwoch | Mio. USD ÷ 1.000.000 = Bio. USD |
+| WTREGEN | Treasury General Account, Wochendurchschnitt bis Mittwoch | Mio. USD ÷ 1.000 = Mrd. USD |
+| RRPONTSYD | Übernacht-Reverse-Repos der Fed mit Treasuries, täglich | Mrd. USD |
+| DCOILBRENTEU | Brent-Spotpreis Europa, täglich | USD je Barrel |
+
+Die weiteren FRED-Referenzen liefern keine lokal gespeicherten Beobachtungen. VIXCLS bezeichnet den VIX in Indexpunkten. BAMLH0A0HYM2, BAMLC0A0CM, BAMLH0A3HYC und BAMLH0A2HYB bezeichnen die täglichen ICE-BofA-Spreads für US High Yield, US Corporate (Investment Grade), CCC und niedriger sowie Single-B. Ein Prozentpunkt Spread entspricht 100 Basispunkten.
+
+### Abgeleitete Kennzahlen und Modell
+
+Der Liquiditätsproxy kombiniert den Mittwochswert der Fed-Bilanz mit dem TGA-Wochendurchschnitt und dem jüngsten ON-RRP-Wert. In Anzeigeeinheiten gilt `Bio. USD = Fed-Bilanz − (TGA + ON RRP) / 1.000`. Beide Abzüge dürfen höchstens sechs Tage vor dem Stichtag liegen. Die realisierte Zinsvolatilität ist die Stichproben-Standardabweichung von 20 täglichen Renditedifferenzen in Basispunkten mal √252. Sie misst andere Risiken als MOVE.
 
 BTC-Drawdown bezieht sich auf das laufende Hoch der Tagesschlusswerte. Die 200-Wochen-Linie erfordert 200 aufeinanderfolgende Sonntage. Realized Price ≈ PriceUSD / CapMVRVCur. MVRV Z ≈ (CapMrktCurUSD − CapMrktCurUSD / CapMVRVCur) / laufende Populations-Standardabweichung der Marktkapitalisierung ab Beginn der Kurshistorie. Keine nachträgliche Normierung mit künftigen Werten.
 

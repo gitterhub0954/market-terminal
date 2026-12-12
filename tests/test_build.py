@@ -28,6 +28,29 @@ class Calculations(unittest.TestCase):
                 self.assertEqual(len(rows), 31)
                 self.assertEqual(rows[0]['value'], {'fedassets': 1, 'tga': 1000}.get(name, 1000000))
 
+    def test_profit_growth(self):
+        # FRED already returns growth rates for pc1, including negative values.
+        response = json.dumps({'observations': [sample(i, '-3.25') for i in range(31)]})
+        with patch.object(build, 'fetch', return_value=response) as request:
+            rows = build.fred('profits', 'test')
+        params = parse_qs(urlparse(request.call_args.args[0]).query)
+        self.assertEqual(params['series_id'], ['CP'])
+        self.assertEqual(params['units'], ['pc1'])
+        self.assertEqual(rows[-1]['value'], -3.25)
+
+    def test_liquidity_source_units(self):
+        amounts = {'WALCL': 7_000_000, 'WTREGEN': 600_000, 'RRPONTSYD': 100}
+
+        def fake(url):
+            params = parse_qs(urlparse(url).query)
+            value = amounts[params['series_id'][0]]
+            return json.dumps({'observations': [sample(i * 7, str(value)) for i in range(31)]})
+
+        with patch.object(build, 'fetch', fake):
+            inputs = [build.fred(name, 'test') for name in ('fedassets', 'tga', 'rrp')]
+        self.assertEqual([a[-1]['value'] for a in inputs], [7, 600, 100])
+        self.assertAlmostEqual(build.liquidity(*inputs)[-1]['value'], 6.3)
+
     def test_bad_api(self):
         for response in ['<html>', '{"observations":[]}', '{}']:
             with patch.object(build, 'fetch', return_value=response):
