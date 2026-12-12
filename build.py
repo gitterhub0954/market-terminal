@@ -317,3 +317,50 @@ def report(data):
         rows=data['series'].get(k,[])
         print('::notice::'+k+' '+json.dumps(rows[-1:]))
     print('::notice::Editions '+str({k:len(v) for k,v in data['editions'].items()}))
+
+
+ASSETS = ('index.html','model.js','indicators.js','providers.js','quality.js','app.js','style.css',
+          'proxy.js','composite.js','local.html','local.js')
+
+
+def write_site(data, site=Path('_site')):
+    if set(data) != {'series','attempts','editions','updated','errors',*permissions()}:
+        raise ValueError('Unregistered payload')
+    if any(data[k] != v for k,v in permissions().items()):
+        raise PermissionError('Registry changed')
+    if any(k not in registry.VINTAGES or not registry.permitted(k) for k in data['editions']):
+        raise PermissionError('Invalid vintage')
+    for k, rows in data['series'].items():
+        if not registry.permitted(k):
+            raise PermissionError('Series blocked')
+        analytics.validate(rows,TODAY)
+    site.mkdir(exist_ok=True)
+    if any(p.is_symlink() or p.name not in (*ASSETS,'data.json') for p in site.iterdir()):
+        raise PermissionError('Unexpected public file')
+    for name in ASSETS:
+        shutil.copyfile(name,site/name)
+    payload = json.dumps(data,allow_nan=False,separators=(',',':'),ensure_ascii=False)
+    if os.getenv('FRED_API_KEY') and os.environ['FRED_API_KEY'] in payload:
+        raise PermissionError('Unexpected credential')
+    (site/'data.json').write_text(payload)
+    print('::notice::Site bytes '+str(sum(p.stat().st_size for p in site.iterdir()))+
+          ' / data.json '+str((site/'data.json').stat().st_size))
+
+
+def build():
+    key=os.getenv('FRED_API_KEY')
+    if not key:
+        raise SystemExit('Missing FRED_API_KEY')
+    cache_path=Path('.observations/state.json')
+    cache=json.loads(cache_path.read_text()) if cache_path.exists() else {}
+    data=collect(key,cache)
+    report(data)
+    if not data['series']:
+        raise SystemExit('No usable inputs')
+    write_site(data)
+    cache_path.parent.mkdir(exist_ok=True)
+    cache_path.write_text(json.dumps(cache,allow_nan=False,separators=(',',':')))
+
+
+if __name__=='__main__':
+    build()

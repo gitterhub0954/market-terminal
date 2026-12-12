@@ -10,6 +10,4 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -m pip install -r requirements-fundamentals.txt
-      - run: python3 -c 'import build,os; build.report(build.collect(os.environ["FRED_API_KEY"]))'
-        env:
-          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+      - run: python3 -m tests.inspect81
