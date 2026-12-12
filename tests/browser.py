@@ -33,17 +33,20 @@ def feed():
              for i in reversed(range(750))]
     weekly = [dict(date=ago(7*i), value=5.9 + sin(i/20)*.4+sin(i/3)*.06) for i in reversed(range(280))]
     # UI fixture only. The --built run consumes real rank_history output.
-    pairs = []
+    pairs, scores = [], []
     for i, row in enumerate(weekly):
         a = 48 + 28*sin(i/4) + 10*sin(i*1.6)
         b = 53 + 30*sin(i/6+1) + 12*sin(i*1.1)
         pairs.append(dict(date=row['date'], managers=a, small=b, funds=52+40*sin(i/5), value=a-b))
+        v = 50 + 45*sin(i/9)
+        parts = [.8*(a-50), .8*(50-b), .2*(100-2*v)]
+        scores.append(dict(date=row['date'], managers=a, small=b, vix=v, parts=parts, value=sum(parts)))
     def positions(scale, offset=0):
         return [dict(date=r['date'],value=offset + scale * (i % 5)) for i,r in enumerate(weekly)]
     return dict(series=dict(us10=daily, real=daily, liq=weekly, nfcicredit=weekly,
                             curve=daily, fed=daily, brent=daily, btc=daily, nfci=weekly,
                             pce=daily[::30], claims=weekly, usd=daily, be5=daily,
-                            profits=weekly[::13], ratevol=daily, cotGap=pairs, cotManagers=weekly,
+                            profits=weekly[::13], ratevol=daily, cotGap=pairs, positioning=scores, cotManagers=weekly,
                             cotSmall=weekly, vixFunds=weekly, tech=weekly, btcManagers=weekly,
                             posAbove40=positions(25), posAbove10=positions(-25,100),
                             posNet=positions(2,-4), posExtremes=positions(-1,2),
@@ -51,9 +54,83 @@ def feed():
                 errors=[], updated=ago(0))
 
 
+def check_composite(page, engine, w, h):
+    root = page.locator('#positioning')
+    assert page.locator('#content > :first-child').get_attribute('id') == 'positioning'
+    assert page.locator('#positioning + #cot-proxy').count() == 1
+    assert root.locator('.score-plot rect').count() == 5
+    assert root.locator('.driver').count() == 3
+    assert root.locator('h3').inner_text() == 'Was treibt den Score?'
+    assert page.evaluate('''() => [-100,-60.001,-60,-20.001,-20,0,20,20.001,60,60.001,100]
+        .map(n=>positioningZones.indexOf(positioningZone(n)))''') == [0,0,1,1,2,2,2,3,3,4,4]
+    assert page.evaluate('''() => series.positioning.every(r=>
+        validComposite(r) && Math.abs(r.value-(.8*(r.managers-r.small)+.2*(100-2*r.vix)))<1e-9 &&
+        roundedParts(r).reduce((sum,x)=>sum+Math.round(x*10),0)===Math.round(Number(points(r.value).replace(',','.'))*10))''')
+    assert page.evaluate('''() => {
+        const a=series.positioning;
+        return document.querySelector('.current-score').textContent===points(a.at(-1).value)
+          && document.querySelector('.score-now b').textContent===points(a.at(-1).value-a.at(-2).value)
+    }''')
+    if LIVE:
+        root.screenshot(path=OUTPUT/f'build-{engine}-{w}-composite.png')
+    slider = root.locator('input')
+    lengths = []
+    for year in (1,3,5):
+        root.locator(f'[data-years="{year}"]').click()
+        lengths.append(int(slider.get_attribute('max')))
+    assert 0 < lengths[0] < lengths[1] < lengths[2]
+    current = root.locator('.current-score').text_content()
+    latest = root.locator('time').text_content()
+    svg = root.locator('.score-plot svg')
+    target = {'x': int(svg.bounding_box()['width']*.45), 'y':50}
+    if w < 1300:
+        svg.tap(position=target)
+    else:
+        svg.click(position=target)
+    picked = root.locator('time').text_content()
+    assert picked != latest and root.locator('.current-score').text_content() == current
+    assert .23 < int(slider.input_value())/lengths[-1] < .6
+    assert page.evaluate('''() => {
+        const root=document.querySelector('#positioning');
+        const row=series.positioning.find(r=>r.date===root.querySelector('time').textContent);
+        const parts=roundedParts(row);
+        return root.querySelector('output b').textContent===points(row.value)
+            && root.querySelector('.reading').textContent===explainPositioning(row)
+            && root.querySelector('.spread-note').textContent.includes(points(row.managers-row.small))
+            && [...root.querySelectorAll('.driver')].every((el,i)=>
+               el.querySelector('strong').textContent===points(parts[i]) &&
+               el.querySelector('small').textContent===rankLabel('rank',[row.managers,row.small,row.vix][i]));
+    }''')
+    if w < 1300:
+        for x,y in [(h,w),(w,h)]:
+            page.set_viewport_size(dict(width=x,height=y))
+            page.wait_for_function('''()=> {
+                const svg=document.querySelector('.score-plot svg');
+                return Math.abs(svg.getBoundingClientRect().width-svg.viewBox.baseVal.width)<1
+            }''')
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            assert root.locator('time').text_content() == picked
+    slider.press('End')
+    assert root.locator('time').text_content() == latest
+    if not LIVE:
+        page.evaluate('window.beforeTest=series; series={...series,vixFunds:series.vixFunds.slice(0,-1)};mountComposite()')
+        assert 'unvollständig' in root.locator('.warn').inner_text()
+        assert not root.locator('.current-score').count()
+        page.evaluate('series={...beforeTest,positioning:beforeTest.positioning.slice(0,-3)};mountComposite()')
+        assert 'veraltet' in root.locator('.warn').inner_text()
+        assert not root.locator('.current-score').count()
+        page.evaluate('''series={...beforeTest,positioning:beforeTest.positioning.filter((r,i,a)=>i!==a.length-2)};
+            mountComposite()''')
+        assert root.locator('.score-now b').text_content() == '—'
+        assert root.locator('.score-plot path').get_attribute('d').count('M') == 2
+        page.evaluate('''series={...beforeTest,positioning:beforeTest.positioning.map(r=>({...r,vix:null}))};
+            mountComposite()''')
+        assert not root.locator('svg').count()
+        page.evaluate('series=beforeTest;delete window.beforeTest;mountComposite()')
+
+
 def check_proxy(page):
     root = page.locator('#cot-proxy')
-    assert page.locator('#content > :first-child').get_attribute('id') == 'cot-proxy'
     assert root.locator('svg').count() == 2
     assert root.locator('.zone-high,.zone-low').count() == 2
     assert root.locator('path[data-trace=funds]').count() == 0
@@ -244,6 +321,7 @@ def test(browser, engine, w, h, url):
             assert '%' in page.inner_text('dialog output')
             assert 'PP' in page.inner_text('dialog .deltas')
             page.click('dialog form button')
+            check_composite(page,engine,w,h)
             check_proxy(page)
         if tab == 'Rotation':
             assert page.locator('[data-rotation]').count() >= 7
@@ -272,6 +350,7 @@ def test(browser, engine, w, h, url):
     page.click('[data-fng-retry]')
     page.wait_for_selector('#fng-chart svg')
     page.click('nav [data-tab="Internals"]')
+    page.wait_for_selector('#positioning .warn')
     page.wait_for_selector('#cot-proxy .warn')
     assert not page.locator('#cot-proxy svg').count()
     page.click('#cot-proxy .proxy-body button')
@@ -315,6 +394,9 @@ def test(browser, engine, w, h, url):
     page.click('#clear')
     assert page.evaluate('Object.keys(series).length') == 0
     assert not requests, requests
+    if errors:
+        message = ' '.join(errors[0].split())[:220].replace('%', '%25')
+        print(f'::error::{engine} {w}x{h} page error: {message}')
     assert not errors, errors
     page.close()
     print(engine,w,h,'OK',flush=True)

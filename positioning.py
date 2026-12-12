@@ -46,24 +46,47 @@ def rank(v, history):
     return 100 * sum(1 if x < v else .5 if x == v else 0 for x in history) / len(history)
 
 
-def rank_history(managers, small, funds):
-    """Emit the two ranks and their signed spread as one dated observation."""
-    dates = sorted(managers.keys() & small.keys())
-    result = []
+def common_windows(*inputs):
+    """Only earlier dates shared by all required inputs can enter a rank."""
+    dates = sorted(set.intersection(*(set(data) for data in inputs)))
     for i, d in enumerate(dates):
         try:
             cutoff = d.replace(year=d.year - 5)
         except ValueError:  # February 29
             cutoff = date(d.year - 5, 2, 28)
         past = [t for t in dates[:i] if t >= cutoff]
-        if len(past) < 250:
-            continue
+        if len(past) >= 250:
+            yield d, past
+
+
+def rank_history(managers, small, funds):
+    """E-mini proxy. Its optional funds line is independent of the VIX contract."""
+    result = []
+    for d, past in common_windows(managers, small):
         a = rank(managers[d], [managers[t] for t in past])
         b = rank(small[d], [small[t] for t in past])
         # Optional series may have holes. Never change the primary paired sample.
         fund_history = [funds[t] for t in past if t in funds]
         c = rank(funds[d], fund_history) if d in funds and len(fund_history) >= 250 else None
         result.append(dict(date=d.isoformat(), managers=a, small=b, funds=c, value=a-b))
+    return result
+
+
+def composite(a, b, v):
+    """The spread is fully represented by the first two contributions."""
+    if not all(isinstance(x, (int, float)) and not isinstance(x, bool) and 0 <= x <= 100
+               for x in (a, b, v)):
+        raise ValueError('Invalid positioning rank')
+    parts = [.8 * (a - 50), .8 * (50 - b), .2 * (100 - 2 * v)]
+    return dict(managers=a, small=b, vix=v, parts=parts, value=sum(parts))
+
+
+def composite_history(managers, small, vix):
+    inputs = (managers, small, vix)
+    result = []
+    for d, past in common_windows(*inputs):
+        ranks = [rank(data[d], [data[t] for t in past]) for data in inputs]
+        result.append(dict(date=d.isoformat(), **composite(*ranks)))
     return result
 
 
@@ -133,4 +156,7 @@ def calculate(rows, today):
             for key, data in result.items() if data}
     if paired:
         series['cotGap'] = paired
+    history = composite_history(am, small, groups[VIX, 'lev_money'])
+    if history:
+        series['positioning'] = history
     return series

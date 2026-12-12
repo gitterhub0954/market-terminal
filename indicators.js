@@ -2,6 +2,7 @@
 const cotCodes = {
   cotManagers: "13874A",
   cotSmall: "13874A",
+  positioning: "13874A, 1170E1",
   cotGap: "13874A",
   vixFunds: "1170E1",
   btcManagers: "133741",
@@ -77,6 +78,15 @@ spec.push(
     null,
     "MOVE-Proxy",
     "Mittel der realisierten, annualisierten Schwankungen der US-Renditen für 2, 5, 10 und 30 Jahre. Jeweils Stichprobenstreuung der letzten 20 Tagesänderungen in BP × √252 an gemeinsamen Beobachtungstagen. Höher bedeutet mehr realisierte Schwankung. MOVE verwendet Optionspreise und andere Gewichte.",
+  ],
+  [
+    "positioning",
+    "Positioning Composite",
+    "Internals",
+    "Punkte",
+    null,
+    "Experimentell",
+    "Fünfjahresränge der CFTC-Nettoanteile für E-mini S&P 500 und VIX-Futures. Kein Bestandteil des Regime-Scores.",
   ],
   [
     "cotGap",

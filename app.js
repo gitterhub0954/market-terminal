@@ -250,7 +250,7 @@ function render() {
  <h2>Krypto-Stimmung</h2>${fngShell()}${gaps}`;
       break;
     case "Internals":
-      c.innerHTML = `<div id="cot-proxy"></div><h2>Positionsbreite · vier Indexfutures</h2><p class="muted">Anteile der Asset Manager im S&amp;P 500, Nasdaq 100, DJIA und S&amp;P 400. Kein Maß für die Kursentwicklung der Indexmitglieder.</p>${grid(positionBasket.map(find))}<h2>Aktienbreite &amp; Optionen</h2>${providerPanel(tab)}<h2>VIX · Laufzeitstruktur</h2>${widgetShell("risk")}${grid([find("vixFunds"), find("profits")])}<h2>Krypto-Stimmung</h2>${fngShell()}${gaps}`;
+      c.innerHTML = `<section class="panel" id="positioning"></section><div id="cot-proxy"></div><h2>Positionsbreite · vier Indexfutures</h2><p class="muted">Anteile der Asset Manager im S&amp;P 500, Nasdaq 100, DJIA und S&amp;P 400. Kein Maß für die Kursentwicklung der Indexmitglieder.</p>${grid(positionBasket.map(find))}<h2>Aktienbreite &amp; Optionen</h2>${providerPanel(tab)}<h2>VIX · Laufzeitstruktur</h2>${widgetShell("risk")}${grid([find("vixFunds"), find("profits")])}<h2>Krypto-Stimmung</h2>${fngShell()}${gaps}`;
       break;
     case "Rotation":
       c.innerHTML =
@@ -296,6 +296,7 @@ function render() {
     c.insertAdjacentHTML("beforeend", fileLink);
   mountWidgets();
   mountPanel();
+  mountComposite();
   mountProxy();
   mountRotation();
   mountFng();
@@ -321,7 +322,9 @@ document.addEventListener("click", (e) => {
     document
       .querySelector("nav .active")
       .scrollIntoView({ block: "nearest", inline: "nearest" });
-    window.scrollTo(0, 0);
+    if (b.matches(".metric[data-tab=Internals]"))
+      document.querySelector("#cot-proxy").scrollIntoView();
+    else window.scrollTo(0, 0);
   }
   if (b.dataset.id) detail(b.dataset.id);
   if (b.dataset.range) {

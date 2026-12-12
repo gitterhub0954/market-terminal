@@ -1,6 +1,6 @@
-# V0.7.1 · Quellen, Berechnung und Abdeckung
+# V0.7.2 · Quellen, Berechnung und Abdeckung
 
-Die 21 neuen automatisch erzeugten Reihen bestehen aus 16 Auswertungen der CFTC-Berichte, drei neuen Fed-Zinsreihen und zwei daraus abgeleiteten Kennzahlen. Sie ergänzen die 29 bisherigen Reihen. Ein Sektor mit älteren Daten behält seinen eigenen Stichtag. Ein eingebetteter Anbieterchart und eine lokale Dateiauswertung zählen nicht zu diesen 50 Reihen.
+Die 22 seit V0.7 hinzugekommenen Reihen bestehen aus 17 Auswertungen der CFTC-Berichte, drei neuen Fed-Zinsreihen und zwei daraus abgeleiteten Kennzahlen. Sie ergänzen die 29 bisherigen Reihen. Ein Sektor mit älteren Daten behält seinen eigenen Stichtag. Ein eingebetteter Anbieterchart und eine lokale Dateiauswertung zählen nicht zu diesen 51 Reihen.
 
 ## Positionierung und Marktbreite
 
@@ -13,6 +13,26 @@ Grundlage sind die [CFTC-Felddefinitionen für TFF Futures Only](https://publicr
 | Internals | 13874A, 209742, 124603, 33874A | Nettoanteile der Asset Manager in S&P 500, Nasdaq 100, DJIA und S&P MidCap 400. Alle vier Märkte müssen für jede Woche des jeweiligen Fensters vorliegen |
 | Rotation | 13874I, 13874C, 13874F, 138749, 13874E, 138748, 13874J | Technologie, Finanzen, Industrie, Energie, Gesundheit, Basiskonsum, Versorger. Differenz der Nettoanteile der Asset Manager zur vierten Vorwoche in Prozentpunkten. Nur Fenster mit fünf aufeinanderfolgenden Berichten |
 | Crypto | CME Bitcoin, 133741 | Nettoanteil der Asset Manager ohne Micro-Kontrakte. Futures können Basisgeschäfte und Absicherungen enthalten. Daraus lassen sich keine ETF-Zuflüsse bestimmen |
+
+### Positioning Composite
+
+Für jede Woche werden die drei Nettoanteile nur mit Werten der vorangegangenen fünf Jahre verglichen. Berücksichtigt werden mindestens 250 gemeinsame frühere Berichtstage für alle drei Gruppen. Der aktuelle Tag bleibt ausgeschlossen. Gleichstände zählen halb. Eine Lücke bei den VIX-Futures kann die gemeinsame Stichprobe verändern, sodass die S&P-Ränge hier vom eigenständigen Proxy abweichen können.
+
+| Perzentil | Kontrakt und Gruppe | Beitrag in Punkten |
+| --- | --- | --- |
+| A | 13874A · Asset Manager | 0,8 × (A − 50) |
+| B | 13874A · Nicht meldepflichtige Teilnehmer | 0,8 × (50 − B) |
+| V | 1170E1 · Leveraged Funds in VIX-Futures | 0,2 × (100 − 2 × V) |
+
+Der Score ist die Summe dieser Beiträge und damit **0,8 × (A − B) + 0,2 × (100 − 2 × V)**. Die Rangdifferenz A − B ist bereits enthalten. Berechnet wird vor dem Runden. Damit auch die drei angezeigten Beiträge zusammen den angezeigten Score ergeben, erhält der Beitrag mit der größten passenden Rundungsabweichung gegebenenfalls den Rest von 0,1 Punkten.
+
+Unter −60 gilt ausgeprägte Vorsicht, von −60 bis unter −20 erhöhte Vorsicht. Der Bereich −20 bis +20 ist neutral. Über +20 bis einschließlich +60 gilt konstruktiv, darüber bis +100 stark konstruktiv. Diese Einordnung verwendet den ungerundeten Score. Die Interpretation benennt die größte Wirkung nach Betrag und gegebenenfalls den stärksten gegenläufigen Beitrag.
+
+Bei fehlenden Eingängen, abweichenden Stichtagen oder einem Alter von mehr als 14 Tagen wird kein aktueller Score angezeigt. Die Historie bleibt verfügbar. Die Wochenänderung entfällt ohne direkte Vorwoche (sieben Tage mit drei Tagen Feiertagstoleranz). Die Ansicht 1J, 3J oder 5J ändert nur den dargestellten Zeitraum.
+
+Der Composite ist experimentell. Gewichtungen, Signalrichtungen und Schwellenwerte sind unvalidierte Annahmen. Absicherung und Arbitrage können die VIX-Positionen prägen. Der Composite liefert keine Handelssignale und bleibt außerhalb des Market Regime Score.
+
+### Weitere CFTC-Auswertungen
 
 **Smart/Dumb Money Proxy – CFTC.** Für jeden Berichtstag werden die Nettoanteile von Asset Managern und nicht meldepflichtigen Positionen mit ihrer jeweiligen Historie verglichen. Berücksichtigt werden nur gemeinsame Stichtage aus den fünf vorhergehenden Kalenderjahren (rollierend ab dem gleichen Datum vor fünf Jahren bis ausschließlich zum Berichtstag). Mindestens 250 frühere Beobachtungen je Gruppe sind erforderlich. Rang = 100 × (Anzahl niedrigerer Werte + halbe Anzahl gleicher Werte) / Anzahl aller Vergleichswerte. Für Leveraged Funds sind mindestens 250 gültige frühere Werte aus denselben Berichtswochen erforderlich. Fehlende Werte dieser optionalen Linie verändern die beiden Hauptränge nicht.
 
