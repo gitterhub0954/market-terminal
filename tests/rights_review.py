@@ -1,17 +1,14 @@
-"""Confirm the schema and date limits of the official NY Fed APIs."""
-import json,urllib.request,time
-from sources import NY, NY_PATHS, allowed
-assert all(allowed('ny',a) for a in ('fetch','process','publish'))
-for path in NY_PATHS:
-    time.sleep(1)
-    try:
-        data=json.load(urllib.request.urlopen(NY+path+'?startDate=2026-11-02&endDate=2026-11-04',timeout=15))
-        print('::notice::'+path+' '+str(list(data))+' '+str(next(iter(data.values()))[0])[:950])
-    except Exception as e: print('::notice::'+path+' '+str(e))
-from urllib.error import HTTPError
+"""NY Fed published OpenAPI specification."""
+from urllib.request import urlopen
+from urllib.parse import urljoin
 import re
-for path in ('static/docs/markets-api.html','api/rp/reverserepo/all/results/search.json?startDate=2026-11-02&endDate=2026-11-04'):
-    try:
-        s=urllib.request.urlopen('https://markets.newyorkfed.org/'+path).read().decode()
-        print('::notice::'+str(re.findall(r'.{0,80}(?:\.js|\.yaml|\.json|rp/).{0,60}',s)[-10:]))
-    except HTTPError as e: print('::notice::'+str(e.read(550)))
+url='https://markets.newyorkfed.org/static/docs/markets-api.html'
+txt=urlopen(url).read().decode()
+print('::notice::'+txt[-1300:].replace('\n',' ').replace('\r',''))
+for path in re.findall(r'url:\s*["\x27]([^"\x27]*)',txt):
+    url2=urljoin(url,path)
+    if not url2.startswith("https://markets.newyorkfed.org/"):continue
+    s=urlopen(url2).read().decode()
+    print('::notice::'+str(re.findall(r'.{0,30}/rp/.{0,100}',s)[:20]))
+    i=s.find('/rp/')
+    print('::notice::'+s[i:i+1900].replace('\n',' '))
