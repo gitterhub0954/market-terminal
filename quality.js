@@ -506,6 +506,13 @@ function directory() {
       [k],
       OPEN,
       ["ice", "ofr"].includes(k) ? OFF : OPEN,
+      k === "ofr"
+        ? {
+            freq: "Tag",
+            unit: name.endsWith("Gesamtindex") ? "Index" : "Beitrag",
+            back: "Gesperrt",
+          }
+        : {},
     );
   for (const name of ["Bitcoin Ende 2027", "S&P 500 Ende 2027"])
     row(name, name, "Research", [], STATIC, STATIC, { back: "Ausgeschlossen" });

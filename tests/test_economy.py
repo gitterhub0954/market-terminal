@@ -228,3 +228,43 @@ class Official(unittest.TestCase):
                 feeds.qbp(lambda _: next(pages), self.today)
         with self.assertRaises(ValueError):
             feeds.quarterly(b"bad", self.today, "2024Q1")
+
+    def test_bad_xml_discards_job_and_derivatives(self):
+        with (
+            patch.object(sources, "JOBS", {"eta": ["claims", "continued"]}),
+            patch.object(build, "fetch", return_value="<html>unavailable</html>"),
+            patch("builtins.print"),
+        ):
+            invalid = build.collect()
+        self.assertEqual(invalid["errors"], ["eta"])
+        self.assertFalse(invalid["attempts"]["eta"]["success"])
+        self.assertEqual(invalid["series"], {})
+
+    def test_claims_snapshot_published_date_only_on_last_point(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+
+        data = {
+            "claims": [
+                dict(date="2024-01-06", value=10),
+                dict(date="2024-01-13", value=12, published="2024-01-18"),
+            ],
+            "continued": [
+                dict(date="2023-12-30", value=90),
+                dict(date="2024-01-06", value=95, published="2024-01-18"),
+            ],
+        }
+        with (
+            patch.object(sources, "JOBS", {"eta": ["claims", "continued"]}),
+            patch.object(feeds, "claims", return_value=data),
+            TemporaryDirectory() as output,
+        ):
+            result = build.collect()
+            build.write_site(result, Path(output))
+            data["claims"][0]["published"] = "2024-01-18"
+            with self.assertRaises(PermissionError):
+                build.write_site(result, Path(output))
+            del data["claims"][0]["published"]
+            data["claims"][1]["published"] = "2080-01-18"
+            with self.assertRaises(PermissionError):
+                build.write_site(result, Path(output))

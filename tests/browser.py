@@ -418,7 +418,13 @@ def test(browser, engine, w, h, url):
                 return r.fulfill(body='invalid', content_type='application/json')
             if mode[0] == 'missing':
                 return r.fulfill(status=503)
-            return r.fulfill(json=feed())
+            data=feed()
+            if mode[0]=="eta_failure":
+                for k in ("claims","claims4","continued","continued4"):
+                    del data["series"][k],data["origins"][k]
+                data["errors"]=["eta"]
+                data["attempts"]["eta"].update(error="ValueError",success=None)
+            return r.fulfill(json=data)
         if u==url+'fixture/shiller.csv':
             if LIVE:
                 raise AssertionError('No Shiller fetch permitted')
@@ -500,7 +506,11 @@ def test(browser, engine, w, h, url):
             root=page.locator("#"+view)
             if LIVE:
                 root.screenshot(path=OUTPUT/f"build-{engine}-{w}-{view}.png")
-            if tab=="Credit":
+            if tab=="Macro" and LIVE and page.evaluate('!!snapshot.attempts.eta.error'):
+                assert not root.locator(".spark").count()
+                assert "Kein aktueller Vierwochenvergleich" in root.inner_text()
+                assert page.evaluate('labourIds.every(id=>directory().some(r=>r.id===id&&r.state===FAIL&&!r.n))')
+            elif tab=="Credit":
                 assert root.locator(".driver").count()==2
                 for n in (1,3,5):
                     root.locator(f"[data-years='{n}']").click()
@@ -559,7 +569,8 @@ def test(browser, engine, w, h, url):
                 shot("quality")
             assert page.evaluate("""() => {
                const rows=directory()
-               return ["claims","continued","claims4","continued4","fdCover","fdStress","tga","tga4"].every(k=>rows.some(r=>r.id===k&&r.n>0)) &&
+               const labourOK=labourIds.every(id=>rows.some(r=>r.id===id&&(snapshot.attempts.eta.error ? r.state===FAIL&&!r.n : r.n>0)))
+               return labourOK && ["fdCover","fdStress","tga","tga4"].every(k=>rows.some(r=>r.id===k&&r.n>0)) &&
                      ["payrolls","unemp","m2","liq","fedassets"].every(k=>rows.some(r=>r.id===k&&r.state===OFF)) &&
                      !completePair("fdStress",series.fdStress.at(-1),{...series,fdCover:[]}) &&
                      regimeModel().coverage<=15
@@ -623,6 +634,15 @@ def test(browser, engine, w, h, url):
         page.wait_for_selector('#fng-chart svg')
     page.click('.metric[data-tab="Internals"]')
     assert page.is_visible('#cot-proxy svg')
+    if not LIVE:
+        mode[0]="eta_failure"
+        page.goto(url)
+        page.wait_for_selector('#status:text("Abruffehler: eta")')
+        page.click('nav [data-tab="Macro"]')
+        assert page.locator('#labour .metric svg.spark').count()==0
+        assert 'Kein aktueller Vierwochenvergleich' in page.inner_text('#labour')
+        assert page.evaluate('labourIds.every(id=>directory().some(r=>r.id===id&&r.state===FAIL&&!r.n))')
+        mode[0]="ok"
     page.goto(url+'local.html')
     requests = []
     page.on('request',lambda r:requests.append(r.url))
