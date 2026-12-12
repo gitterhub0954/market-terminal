@@ -1,5 +1,7 @@
 # Fundamentals · V0.8
 
+> Historischer Entwicklungsstand. Für V0.8.1 gelten die [aktuelle Quellenprüfung](compliance-v081.md) und die [aktuelle Methodik](methods-v081.md).
+
 Die Übersichtszeile trennt historische Bewertung, Gewinnentwicklung und den Vergleich zu zehnjährigen US-Anleihen. Die Datenstände können voneinander abweichen. Die Auswahl im jeweiligen Monitor wechselt zwischen Index, breitem US-Aktienmarkt und Gesamtwirtschaft. Es gibt keinen Gesamtpunktwert und keine kurzfristigen Handelssignale.
 
 ## Quellen, Nutzungsrahmen und Übertragung

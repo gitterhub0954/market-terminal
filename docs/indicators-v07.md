@@ -1,5 +1,7 @@
 # V0.7.2 · Quellen, Berechnung und Abdeckung
 
+> Historischer Entwicklungsstand. Für V0.8.1 gelten die [aktuelle Quellenprüfung](compliance-v081.md) und die [aktuelle Methodik](methods-v081.md).
+
 Die 22 seit V0.7 hinzugekommenen Reihen bestehen aus 17 Auswertungen der CFTC-Berichte, drei neuen Fed-Zinsreihen und zwei daraus abgeleiteten Kennzahlen. Sie ergänzen die 29 bisherigen Reihen. Ein Sektor mit älteren Daten behält seinen eigenen Stichtag. Ein eingebetteter Anbieterchart und eine lokale Dateiauswertung zählen nicht zu diesen 51 Reihen.
 
 ## Positionierung und Marktbreite
