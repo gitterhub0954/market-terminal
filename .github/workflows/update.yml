@@ -10,5 +10,3 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 tests/rights_review.py
-        env:
-          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}

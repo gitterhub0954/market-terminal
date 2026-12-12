@@ -1,22 +1,10 @@
-"""One-off review of documented usage constraints and field definitions, no observations."""
-import html, json, os, re, time, urllib.parse, urllib.request
-for url, phrase in [
- ('https://fred.stlouisfed.org/docs/api/terms_of_use.html','affixed'),
- ('https://fred.stlouisfed.org/legal/','II. Prohibited Use All'),
- ('https://www.newyorkfed.org/markets/rrp_faq','Terms of Use'),
- ('https://www.newyorkfed.org/markets/reference-rates','Terms of Use'),
- ('https://www.newyorkfed.org/terms-of-use','Terms of Use')]:
+"""Read conditions for data rights review."""
+import re, html, urllib.request
+for url in ['https://www.newyorkfed.org/privacy/termsofuse','https://www.newyorkfed.org/markets/reference-rates/additional-information-about-reference-rates','https://www.newyorkfed.org/markets/desk-operations/reverse-repo','https://www.federalreserve.gov/econres/notes/feds-notes/updates-to-the-recession-risk-and-the-excess-bond-premium-20161006.html','https://www.cboe.com/terms/','https://www.ishares.com/us/terms-and-conditions','https://www.sec.gov/about/developer-resources','https://www.ice.com/terms-of-use']:
     try:
-        raw=urllib.request.urlopen(url,timeout=10).read().decode('utf8','ignore')
+        with urllib.request.urlopen(url,timeout=10) as res:
+            if res.headers.get_content_type()!='text/html':continue
+            raw=res.read(1000000).decode('utf8','ignore')
         s=' '.join(html.unescape(re.sub('<[^>]*>',' ',re.sub('(?is)<(script|style).*?</\\1>','',raw))).split())
-        print('::notice::'+url+' '+s[max(s.find(phrase),0):][:1750]+' '+str(re.findall('href="([^"]*(?:terms|disclaimer|conditions)[^"]*)"',raw,re.I)[:5]))
+        print('::notice::'+url+' '+s[:50]+' '+' '.join(re.findall('(?i).{0,80}(?:redistribut|permission|proprietary|copyright|reproduction|terms of use|commercial|public domain).{0,200}',s)[:10]))
     except Exception:print('::notice::unavailable '+url)
-meta=[]
-for sid in 'DEXUSEU DGS2 DGS10 DFII10 PCEPILFE ICSA UNRATE WALCL WTREGEN DTWEXBGS DGS30 CP DGS5 DCPN30 RIFSPPNA2P2D30NB CPATAX DRTSCILM DRBLACBS DFII5 DFF'.split():
-    time.sleep(.8)
-    q=urllib.parse.urlencode(dict(series_id=sid,api_key=os.environ['FRED_API_KEY'],file_type='json'))
-    try:
-        row=json.load(urllib.request.urlopen('https://api.stlouisfed.org/fred/series?'+q,timeout=12))['seriess'][0]
-        meta.append([row[k] for k in ('id','title','units','frequency_short','observation_start')]+['copyright' in row.get('notes','').lower()])
-    except Exception:meta.append([sid,'unavailable'])
-for i in range(0,len(meta),5):print('::notice::'+str(meta[i:i+5]))
