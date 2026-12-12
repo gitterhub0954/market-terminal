@@ -20,6 +20,17 @@ def audit():
         assert row['funds'] is None or 0 <= row['funds'] <= 100
     print('::notice::Latest CFTC proxy ' + str(data['cotGap'][-1]))
 
+    history = data['positioning']
+    assert len(history) >= 250
+    for row in history:
+        a, b, v = row['managers'], row['small'], row['vix']
+        assert row['value'] == sum(row['parts'])
+        assert abs(row['value'] - (.8 * (a-b) + .2 * (100-2*v))) < 1e-10
+    print('::notice::Latest positioning ' + str(history[-1]))
+    # Reproducible one-year audit of public weekly model inputs (no provider credentials).
+    audit_rows = [[r['date'], r['managers'], r['small'], r['vix']] for r in history[-53:]]
+    print('::notice::CFTC 1Y [date,A,B,V] ' + json.dumps(audit_rows))
+
 
 if __name__ == '__main__':
     audit()
