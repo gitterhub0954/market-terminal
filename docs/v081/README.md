@@ -1,28 +1,23 @@
-# V0.8.1 · Prüfung am 12. Dezember 2026
+# V0.8.1 · Prüfung der Nachbesserung am 12. Dezember 2026
 
-Die zwölf Aufnahmen stammen aus dem [vollständigen Echtdatenlauf](https://github.com/gitterhub0954/market-terminal/actions/runs/48997338936) auf dem Entwicklungsbranch. Sichtkontrolle der Chromium-Aufnahmen für alle drei mobilen CSS-Größen. Erkennbare Datenstände, lesbare Beitragszeilen und keine Überlagerung der Charts. Die breite Tabelle scrollt im eigenen Bereich. Der finale Workflow besitzt keine Schreibberechtigung auf den Branch. Für die einmalige Übernahme der Bilder lief ein auf den Entwicklungsbranch begrenzter GitHub-Actions-Schritt.
+[GitHub Actions mit direkten Originaldaten](https://github.com/gitterhub0954/market-terminal/actions/runs/49012975506) · [PR-Test](https://github.com/gitterhub0954/market-terminal/actions/runs/49012980739) · [Übernahme ausgewählter Aufnahmen](https://github.com/gitterhub0954/market-terminal/actions/runs/49013279364)
 
-| CSS-Viewport | Data Quality | Market Fear & Greed | Credit Stress | Earnings Momentum |
+49 automatisierte Unit-Tests einschließlich Sperren, Redirects, Cache- und Historienimport, abgeleiteter Kennzahlen, Ausfallverhalten, statischer Dateien, Treasury-XML und NIPA-Perioden. Die früheren Formatprüfungen laufen mit isolierten Testobjekten ohne Netzwerk. Der frühere Metadatenabruf ist durch einen Sperrtest ersetzt.
+
+Chromium und WebKit liefen jeweils mit simulierten Antworten sowie separat mit dem gebauten Snapshot in 390 × 844, 820 × 1180, 1180 × 820 und 1440 × 900 CSS-Pixeln. Darunter sind Touch, Rotation, historische Cursor, Karten, Lizenzanzeige, Filter, Sortierung, fehlgeschlagene Abrufe und die lokale CSV-Isolation. Die alte Bewertungs-Heatmap bleibt ein isolierter Regressionstest. Das sind emulierte Viewports, keine physischen Geräte.
+
+## Kontrollbilder des direkten Builds
+
+| CSS-Viewport | Data Quality | Risk Appetite – Futures Positioning | Credit mit Sperrhinweis | Earnings Momentum |
 | --- | --- | --- | --- | --- |
-| 390 × 844 | [iPhone](390-quality.png) | [Score](390-fear.png) | [Score](390-creditStress.png) | [Gewinne](390-momentum.png) |
-| 820 × 1180 | [iPad hoch](820-quality.png) | [Score](820-fear.png) | [Score](820-creditStress.png) | [Gewinne](820-momentum.png) |
-| 1180 × 820 | [iPad quer](1180-quality.png) | [Score](1180-fear.png) | [Score](1180-creditStress.png) | [Gewinne](1180-momentum.png) |
+| 390 × 844 | [Übersicht](direct/390-quality.png) | [Positionierung](direct/390-fear.png) | [Kredit](direct/390-credit.png) | [Gewinne](direct/390-momentum.png) |
+| 820 × 1180 | [Übersicht](direct/820-quality.png) | [Positionierung](direct/820-fear.png) | [Kredit](direct/820-credit.png) | [Gewinne](direct/820-momentum.png) |
+| 1180 × 820 | [Übersicht](direct/1180-quality.png) | [Positionierung](direct/1180-fear.png) | [Kredit](direct/1180-credit.png) | [Gewinne](direct/1180-momentum.png) |
 
-**Der eine Abruffehler im Bild** entsteht durch die absichtliche Netzsperre für Alternative.me im isolierten Browserlauf. Die 55 Snapshot-Reihen stammen aus Originalabrufen. Zwei H.10-Reihen waren am Stichtag nach der konservativen 7-Tage-Grenze veraltet. Der anschließende separate Chromium-Lauf erhielt 3.233 echte Alternative.me-Beobachtungen und bestätigte vier TradingView-Einbettungen. Die Kurse wurden weder geprüft noch extrahiert.
+Alle zwölf Chromium-Bilder visuell geprüft. Titel und Kredit-Sperrhinweis sind lesbar, keine sichtbaren Überlagerungen der Beitragszeilen. Die Qualitätsübersicht zeigt 232 registrierte Einträge über alle Kategorien, 42 aktuelle Snapshot-Reihen und 15 % Modellabdeckung. Die Tabelle scrollt separat. Die Panelaufnahmen können länger als ein Bildschirm sein. Die Bilder wurden aus dem verifizierten Artefakt über einen einmaligen, auf den Entwicklungsbranch begrenzten Dokumentationsschritt übernommen. Der endgültige Workflow besitzt keine Schreibrechte für Repository-Inhalte.
 
-Der erste Lauf mit Bildern benötigte 2 min 56 s einschließlich Bildübernahme. Der Build-Job dauerte 165 s. Die Website belegte 3.317.948 Bytes einschließlich 3.164.303 Bytes für `data.json`. Das [Bildarchiv mit weiteren Ansichten](https://github.com/gitterhub0954/market-terminal/actions/runs/48997338936/artifacts/16626756249) umfasste 9.392.170 Bytes. GitHub entfernt Testbilder nach fünf Tagen. Die zwölf verlinkten Dateien im Repository bleiben erhalten.
+Im isolierten Browserlauf waren externe Anbieter blockiert. Das erklärt den einzelnen Abruffehler für Alternative.me und die leere TradingView-Fläche. Im separaten Online-Test lieferte Alternative.me 3.233 Beobachtungen. Vier TradingView-Anzeigen wurden eingebettet, ohne Kursprüfung oder Extraktion. In beiden Durchläufen blieben FRED und ALFRED als Datenquellen gesperrt.
 
-Chromium und WebKit wurden außerdem bei 1440 × 900 getestet. Die Playwright-Tests umfassen Berührung, Wechsel von Breite und Höhe, Zeitfenster, Cursor, synchronisierte Beiträge, Filter, Sortierung, Detaildialoge, Überlauf und Fehlerfälle. Es handelt sich um emulierte Bildschirmgrößen. Alte Sektor-Heatmaps und gesperrte Datenpfade werden ausschließlich mit lokalen Fixtures getestet. Im Produkt gibt es keine freigeschaltete Kursbreiten- oder Sektorbewertungs-Heatmap.
+Der Durchlauf dauerte 2 min 15 s, davon 42,9 s für den Datenbuild. Site 2.965.475 Byte, JSON 2.806.679 Byte. 42 Reihen inklusive Berechnungen ohne Fehler der Snapshot-Abrufe. Neun mehrdeutige ON-RRP-Tage entfielen. Das Deployment wurde übersprungen.
 
-Die Browserregression simuliert Datenantworten und behandelt externe Widgets als nicht verfügbar. Der Build-Test liest die echte statische Datendatei. Fehlerfälle werden anschließend gezielt ausgelöst. Die unabhängige lokale CSV-Funktion prüft ausschließlich künstliche Dateien im Testtab. Der Test für Veröffentlichungszeiten verwendet ein lokales Jobobjekt. Die Struktur des passenden realen Deploy-Jobs wurde anhand der GitHub-API auf main geprüft. Eine Veröffentlichung des Entwicklungsstands fand nicht statt.
-
-Datenherkunft der Abbildungen und Berechnungen · CFTC TFF Futures Only, Federal Reserve Board und BEA via FRED und ALFRED, Federal Reserve Bank of St. Louis. This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.
-
-
-## Abschließende Prüfung
-
-Der [erneute vollständige Lauf](https://github.com/gitterhub0954/market-terminal/actions/runs/49007643416) umfasst 40 bestandene Unit-Tests, beide Browser in vier Größen je Testmodus und 55 Snapshot-Reihen ohne fehlgeschlagenen Abruf. Ein vorheriger Lauf hatte eine leere Kurszeile am Ende des Bitcoin-Archivs als Dublette des gültigen API-Tages behandelt. Die korrigierte Verarbeitung prüft die Eindeutigkeit innerhalb jeder Quelle und verwendet nur abgeschlossene Tage mit positivem Kurs. Eine Regression simuliert genau diesen Grenzfall.
-
-Laufdauer 158 Sekunden, davon 154 Sekunden Build-Job. Website 3.322.057 Bytes inklusive 3.165.841 Bytes für die Datendatei. [Abschließendes Screenshot-Archiv](https://github.com/gitterhub0954/market-terminal/actions/runs/49007643416/artifacts/16630788291) mit 9.420.391 Bytes bis 17.12.2026. Die Gesamtlaufzeit schließt die parallel laufenden Offline-Tests ein. Eine spätere main-Ausführung ergänzt Cache, 30-Tage-Archiv und Veröffentlichung. Diese Schritte sind auf dem Entwicklungsbranch gesperrt.
-
-Die linearen Korrelationen der gerichteten Eingangsränge im Abschlusslauf betragen −0,248 beim Stimmungsmodell (350 Paare) und +0,002 beim Kreditmodell (31 Paare). Kein Beleg für Unabhängigkeit oder Prognosekraft. Die zwei H.10-Reihen enden am 04.12.2026, der letzte abgeschlossene Bitcoin-Tag ist der 11.12.2026.
+Die Bilder zeigen eigene Auswertungen von [CFTC TFF Futures Only](https://publicreporting.cftc.gov/d/gpe5-46if), [US Treasury](https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve) und [BEA NIPA](https://www.bea.gov/open-data). Keine Billigung durch die Behörden. Zum Umgang mit früheren Bildständen siehe [Bereinigungsplan](../cleanup-v081.md).
