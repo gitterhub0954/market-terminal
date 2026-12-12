@@ -36,6 +36,7 @@ jobs:
           persist-credentials: false
       - run: python3 -m pip install playwright==1.56.0 -r requirements-fundamentals.txt
       - name: Read registered direct sources and validate lineage
+        id: collect
         run: python3 build.py
       - name: Test real snapshot in Chromium and WebKit with external embeds isolated
         run: |

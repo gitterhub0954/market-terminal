@@ -498,6 +498,9 @@ def collect():
             csv.Error,
         ) as e:
             info["error"] = type(e).__name__
+            if job=="eta" and isinstance(e, ValueError):
+                import traceback
+                print("::warning::ETA failure at " + str([(x.name,x.lineno) for x in traceback.extract_tb(e.__traceback__)]))
             print(
                 "::warning::"
                 + job

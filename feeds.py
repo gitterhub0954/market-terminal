@@ -19,6 +19,8 @@ def national(xml, today):
         root = fromstring(xml)
     except ParseError as error:
         raise ValueError("Invalid ETA XML") from error
+    if not root.findall("week"):
+        raise ValueError("Empty national report")
     if root.tag != "r539cyNational":
         raise ValueError("Wrong geography")
     result = {}
