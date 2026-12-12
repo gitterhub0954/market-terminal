@@ -1,15 +1,19 @@
-"""Live audit of publicly usable, derived aggregate metrics. No individual forecasts."""
+"""Public data checks (manual run only). No respondent IDs or credentials logged."""
 from datetime import date
-from fundamentals import snapshot, CALENDAR, download
+from fundamentals import snapshot, download
 import json
+import re
+import html
 
 
 def review():
+    urls = ['https://www.philadelphiafed.org/surveys-and-data/cprof','https://fred.stlouisfed.org/series/CPATAX']
+    for url in urls:
+        text=' '.join(html.unescape(re.sub('<[^>]*>', ' ',download(url).decode('utf8','ignore'))).split())
+        i=text.find('Billions of dollars') if 'cprof' in url else text.find('Corporate Profits')
+        print('::notice::Definition '+text[i:i+460].replace('%','%25'))
     data = snapshot(date.today())
-    calendar = download(CALENDAR).decode('latin1')
-    pos = calendar.find('2026')
-    print('::notice::Calendar '+repr(calendar[pos-260:pos+280]))
-    for key in ('erp','survey','market','profit','sectors','errors'):
+    for key in ('sectors','errors','profit','market','erp','survey'):
         value = data.get(key)
         subset = value
         if value and key == 'erp':
@@ -17,3 +21,7 @@ def review():
         if value and key=='survey':
             subset = value[-6:]
         print('::notice::Audit '+key+' '+str(len(value or []))+' '+json.dumps(subset,ensure_ascii=False,separators=(',',':')))
+
+
+if __name__ == '__main__':
+    review()

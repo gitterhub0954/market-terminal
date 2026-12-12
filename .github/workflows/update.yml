@@ -26,6 +26,7 @@ jobs:
           persist-credentials: false
       - run: python3 -m pip install -r requirements-fundamentals.txt
       - run: python3 -m tests.sources_live
+      - run: python3 -m tests.fundamental_sources
 
   fred-metadata:
     if: github.event_name == 'workflow_dispatch'
