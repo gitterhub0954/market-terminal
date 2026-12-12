@@ -16,6 +16,19 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  fred-metadata:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Review FRED titles, units and frequencies
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+        run: python3 -m tests.fred_metadata
+
   test:
     runs-on: ubuntu-latest
     container: mcr.microsoft.com/playwright/python:v1.56.0-noble

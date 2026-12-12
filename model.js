@@ -382,12 +382,12 @@ spec.push(
   ],
   [
     "profits",
-    "US-Gewinne YoY",
+    "US-Nachsteuergewinne YoY",
     "Internals",
     "%",
     null,
     "Unternehmen",
-    "BEA, Gewinne nach Steuern mit Bestands- und Kapitalverzehranpassung, Veränderung zum Vorjahr. Rückblickend und revidierbar, keine EPS-Revisionen.",
+    "US-Unternehmensgewinne nach Steuern ohne Anpassungen für Vorratsbewertung (IVA) und Kapitalverzehr (CCAdj). Veränderung gegenüber dem Vorjahresquartal laut BEA-Daten. Die Werte sind revidierbar und messen keine EPS-Revisionen.",
     "CP",
   ],
   [
