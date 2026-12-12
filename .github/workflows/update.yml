@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - run: pip install openpyxl==3.1.5 defusedxml==0.7.1
+      - run: pip install pypdf openpyxl==3.1.5 defusedxml==0.7.1
       - run: python tests/research82.py 0
       - run: python tests/research82.py 1
       - run: python tests/research82.py 2
