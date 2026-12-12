@@ -32,11 +32,12 @@ function regimeView(full = false) {
     )}</div></details><p class="regime-note">Teilscore aus vorhandenen Dimensionen, kein vollständiges Markturteil. Kein Handelsindikator.</p><details ${full ? "open" : ""}><summary>Methodik und Grenzen</summary><p>Kredit: 100 minus Perzentil des Chicago Fed NFCI Credit Subindex (Proxy, kein Credit Spread). Liquidität: Perzentil der absoluten 91-Tage-Veränderung des US-Net-Liquidity-Proxys. Realzinsen: 100 minus Perzentil des 10-jährigen US-Realzinses. Referenz: bis zu fünf Jahre vor dem letzten Datenpunkt, mindestens 30 Beobachtungen. Gleichstände zählen halb. Höhere Liquiditätsdynamik und niedrigere Realzinsen gelten im Modell als relativ unterstützend. Das ist eine vereinfachte Annahme, nicht universell gültig.</p><p>Teilscore = Summe der verfügbaren gewichteten Dimensionswerte / Summe ihrer Gewichte. Ursprüngliche Gewichte sind vorläufig. Fehlende Dimensionen erhalten weder null noch 50 Punkte; der vollständige Score bleibt leer. Pro Dimension zählt nur eine Reihe. Ab 15 Tagen Alter bei Wochenwerten bzw. 8 Tagen bei Realzinsen entfällt die Dimension. Unternehmensgewinne (BEA) sind keine Forward-Revisionen. CFTC und Crypto-Sentiment messen keine allgemeine Marktstimmung. Datenstände können voneinander abweichen. Kein Backtest; revidierte FRED-Daten sind keine Point-in-Time-Historie.</p></details></div>`;
 }
 
-function percentileView(a, full = false) {
-  const q = percentile(a);
+function percentileView(a, full = false, id) {
+  const minimum = id === "profits" ? 16 : 30;
+  const q = percentile(a, minimum);
   if (!q)
     return full
-      ? '<p class="muted">Für ein Perzentil fehlen mindestens 30 historische Vergleichswerte.</p>'
+      ? `<p class="muted">Für einen Rang sind mindestens ${minimum} frühere Beobachtungen nötig.</p>`
       : "";
   const v = Math.round(q.p);
   const label =
@@ -97,7 +98,7 @@ function card(s) {
  <small class="${delta > 0 ? "good" : delta < 0 ? "bad" : ""}">Δ ${deltaText(delta, u)}</small>
  ${plot(segment(rows, r))}
  <small>${last.date} · ${frequency(id)}${freshness(id, last)}</small>
- ${percentileView(rows)}`
+ ${percentileView(rows, false, id)}`
      : '<div class="value">—</div><small>Keine Daten verfügbar</small>'
  }</button>`;
 }
@@ -148,7 +149,7 @@ function chart(s, full = false) {
      : ""
  }
  <div class="deltas">${[["Vorwert", 0], ...periods].map(([label, days]) => `<div><small>Δ ${label}</small><div>${deltaText(changeAt(rows, id, days), u)}</div></div>`).join("")}</div>
- ${full ? `<div class="row"><small>Min. ${fmt(Math.min(...a.map((x) => x.value)), u)}</small><small>Max. ${fmt(Math.max(...a.map((x) => x.value)), u)}</small></div>${percentileView(rows, true)}` : ""}`
+ ${full ? `<div class="row"><small>Min. ${fmt(Math.min(...a.map((x) => x.value)), u)}</small><small>Max. ${fmt(Math.max(...a.map((x) => x.value)), u)}</small></div>${percentileView(rows, true, id)}` : ""}`
      : '<p class="warn">Keine Zeitreihe verfügbar</p>'
  }
  <details ${full ? "open" : ""}><summary>Einordnung und Quelle</summary><p>${s[6]}</p><small>${source(s)}</small></details></section>`;

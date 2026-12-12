@@ -266,13 +266,13 @@ function segment(a, r) {
   let end = Date.parse(a.at(-1).date);
   return a.filter((x) => Date.parse(x.date) >= end - days * 86400000);
 }
-function percentile(a) {
+function percentile(a, minimum = 30) {
   if (a.length < 2) return null;
   const last = a.at(-1),
     cut = new Date(last.date + "T00:00:00Z");
   cut.setUTCFullYear(cut.getUTCFullYear() - 5);
   const ref = a.slice(0, -1).filter((x) => Date.parse(x.date) >= +cut);
-  if (ref.length < 30) return null;
+  if (ref.length < minimum) return null;
   let below = 0,
     equal = 0;
   for (const x of ref) {

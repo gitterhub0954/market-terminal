@@ -69,7 +69,7 @@ def fred(name, key):
     sid, factor = FRED[name]
     query = urllib.parse.urlencode(dict(
         series_id=sid, api_key=key, file_type='json',
-        observation_start=(TODAY - timedelta(days=2200)).isoformat(),
+        observation_start=(TODAY - timedelta(days=3653 if name == 'profits' else 2200)).isoformat(),
         units='pc1' if name in ('pce', 'profits') else 'lin'))
     data = json.loads(fetch('https://api.stlouisfed.org/fred/series/observations?' + query))
     rows = {}

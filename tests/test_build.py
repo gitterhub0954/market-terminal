@@ -15,6 +15,9 @@ class Calculations(unittest.TestCase):
     def test_api_units(self):
         def fake(url):
             params = parse_qs(urlparse(url).query)
+            if params["series_id"] == ["CP"]:
+                start=date.fromisoformat(params["observation_start"][0])
+                self.assertGreater((build.TODAY - start).days, 8*365)
             yoy = params['series_id'][0] in ('PCEPILFE', 'CP')
             self.assertEqual(params['units'], ['pc1' if yoy else 'lin'])
             return json.dumps({'observations': [sample(i, '1000000') for i in range(31)]

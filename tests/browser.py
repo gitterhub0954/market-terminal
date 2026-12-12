@@ -148,6 +148,7 @@ def test(browser, engine, w, h, url):
                 page.click(f'[data-fng-days="{days}"]')
                 assert page.is_visible('#fng-chart svg')
             if LIVE:
+                page.evaluate('window.scrollTo(0,0)')
                 shot('bitcoin')
         if tab == 'Research':
             assert 'Gesamtscore: —' in page.inner_text('#content')
