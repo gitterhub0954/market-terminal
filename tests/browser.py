@@ -10,9 +10,10 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from math import sin
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 
 SIZES = [(390, 844), (820, 1180), (1180, 820), (1440, 900)]
-TABS = ['Overview', 'Markets', 'Macro', 'Credit', 'Liquidity', 'Internals', 'Rotation', 'Crypto', 'Research']
+TABS = ['Overview', 'Markets', 'Macro', 'Credit', 'Liquidity', 'Internals', 'Fundamentals', 'Rotation', 'Crypto', 'Research']
 LIVE = '--built' in sys.argv
 ROOT = '_site' if LIVE else '.'
 OUTPUT = Path('test-results')
@@ -51,7 +52,108 @@ def feed():
                             posAbove40=positions(25), posAbove10=positions(-25,100),
                             posNet=positions(2,-4), posExtremes=positions(-1,2),
                             cpRisk=daily, rateBasket=daily, cpaa=daily, cpa2=daily, us5=daily),
-                errors=[], updated=ago(0))
+                errors=[], updated=ago(0), fundamentals=fake_fundamentals())
+
+
+def fake_fundamentals():
+    from fundamentals import BASKETS
+    market=[dict(date=f'{y}-01-05',trailing=30+y%9,forward=20+y%6) for y in range(2012,2026)]
+    sectors=[dict(name=k,forward=22+i,trailing=26+i,margin=10-i,growth=7+i,percentile=i*10,
+                 peg=None if not i else 2,industries=[],sample=8) for i,k in enumerate(BASKETS)]
+    survey=[dict(date=f'{y}-{m:02}-15',survey=f'{y} Q{q}',target=y,current=400+y%3+q,following=450+q,
+                 growth=3,change3=q-2,change12=q-3,up=q,down=6-q,count=6,breadth=(q-3)*100/3,
+                 quarters=[400+i for i in range(6)]) for y in range(2020,2026) for q,m in enumerate([2,5,8,11],1)]
+    editions=[dict(date=f'2024-{i:02}-01',validFrom='2025-01-01',validTo='2025-12-31',value=400+i)
+              for i in (1,4,7,10)]
+    return dict(market=market,sectors=sectors,survey=survey,editions=editions,
+                erp=[dict(date=r['date'][:8]+'01',erp=3.5) for r in survey])
+
+
+def mock_shiller():
+    return 'Date,SP500,Earnings,Consumer Price Index,Long Interest Rate,PE10\n'+'\n'.join(
+        f'{y}-{m:02}-01,{500+y%10+m},{12+m/4},{200+y%5},4.3,25' for y in range(1990,2026) for m in range(1,13))
+
+
+def check_fundamentals(page, engine, w, shot):
+    root=page.locator('#fundamentals')
+    root.locator('#valuation-monitor svg').wait_for(timeout=20000)
+    assert root.locator('.fund-monitor svg').count()==4
+    assert root.locator('tbody tr').count()==11
+    assert page.evaluate('''() => {
+      const bad=[0,-1,null,NaN];
+      return bad.every(v=>multiple(100,v)===null&&earningsYield(v)===null)
+        && multiple(150,10)===15 && earningsYield(25)===4 && spread(4,3.2).toFixed(1)==="0.8"
+        && growth(75,0)===null && spread(2,null)===null && fundAge({date:"2000-01-01"},90)
+        && valuationStats(4,[2,4,4,6],4).percentile===50 && !valuationStats(4,[2,6]).median
+        && sameTarget([{target:2024,following:40},{target:2025,current:45}],2025)[0].forecast===40
+        && asOf([{date:"2020-01-01",validFrom:"2020-05-01",validTo:"2020-12-31"}],"2020-04-30").length===0;
+    }''')
+    assert page.evaluate(r'''() => {
+      const lines="Date,SP500,Earnings,Consumer Price Index,Long Interest Rate,PE10\n"+
+        "2023-01-01,200,10,110,4,23\n2023-02-01,400,,111,3,22\n2023-03-01,500,40,112,3,24";
+      const r=shillerHistory(lines,"2023-03-17");
+      return r.length===2 && r[0].pe===20 && r[0].yieldTTM===5 && r[0].ttmSpread===1
+        && r[1].pe===null && r[1].yieldTTM===null && r[1].ttmSpread===null;
+    }''')
+    if LIVE:
+        assert page.evaluate('''() => fundamentalSnapshot.survey.length>=60 &&
+            fundamentalSnapshot.erp.length>=100 && fundamentalSnapshot.editions.length>80 &&
+            fundamentalSnapshot.sectors.length===11 && fundamentalSnapshot.market.length>=7 &&
+            shillerRows.length>500 && !!fundamentalSnapshot.profit && !shillerError''')
+    page.evaluate('window.scrollTo(0,0)')
+    shot('fundamentals')
+    if LIVE:
+        root.screenshot(path=OUTPUT/f'build-{engine}-{w}-fundamentals-full.png')
+    monitor=root.locator('#valuation-monitor')
+    initial=monitor.locator('.fund-stamp').text_content()
+    monitor.locator('input').press('Home')
+    assert monitor.locator('.fund-stamp').text_content()!=initial
+    svg=monitor.locator('svg')
+    if w<1300:
+        svg.tap(position={'x':145,'y':60})
+    else:
+        svg.click(position={'x':145,'y':60})
+    assert int(monitor.locator('input').input_value())>0
+    monitor.locator('[data-period="5"]').click()
+    for part,indices in [('valuation',[1,2]),('earnings',[1,2]),('revision',[1,2,3]),('premium',[1,2])]:
+        section=root.locator(f'#{part}-monitor')
+        for index in indices:
+            section.locator('select').select_option(str(index))
+            assert section.locator('svg').is_visible()
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            if part=='earnings' and index==2:
+                assert section.locator('polyline[stroke-dasharray]').count()
+                assert section.locator('polyline:not([stroke-dasharray])').count()
+            if LIVE and index==2:
+                section.screenshot(path=OUTPUT/f'build-{engine}-{w}-{part}.png')
+    for key in ['name','trailing','forward','growth','margin','percentile','peg']:
+        target=root.locator(f'[data-sort="{key}"]')
+        target.evaluate('b=>b.scrollIntoView({block:"center",inline:"center"})')
+        target.click()
+        header=target.locator('..')
+        assert header.get_attribute('aria-sort')==('ascending' if key=='name' else 'descending')
+        if key=='trailing':
+            target.click()
+            assert header.get_attribute('aria-sort')=='ascending'
+            assert page.evaluate("""() => {
+                const v=[...document.querySelectorAll('.sector-map tbody tr')].map(r=>
+                    parseFloat(r.cells[3].textContent.replace(',','.'))).filter(Number.isFinite);
+                return v.length>1 && v.every((x,i)=>i===0||x>=v[i-1])
+            }""")
+    assert root.locator('tbody td[aria-label]').count()>0 or LIVE
+    if not LIVE:
+        assert page.evaluate('''() => {
+            const rows=shillerRows.slice();
+            return rows.every((r,i)=>i>=120 || r.pe_percentile===undefined);
+        }''')
+        page.route('**/s-and-p-500/main/data/data.csv',lambda r:r.fulfill(status=503))
+        page.evaluate('resetValuation();mountFundamentals()')
+        root.locator('#fund-retry').wait_for()
+        assert not monitor.locator('svg').count()
+        assert root.locator('.sector-map tbody tr').count()==11
+        page.unroute('**/s-and-p-500/main/data/data.csv')
+        root.locator('#fund-retry').click()
+        monitor.locator('svg').wait_for()
 
 
 def check_composite(page, engine, w, h):
@@ -260,6 +362,10 @@ def test(browser, engine, w, h, url):
             if mode[0] == 'missing':
                 return r.fulfill(status=503)
             return r.fulfill(json=feed())
+        if u=='https://raw.githubusercontent.com/datasets/s-and-p-500/main/data/data.csv':
+            if LIVE:
+                return r.continue_()
+            return r.fulfill(body=mock_shiller(),content_type='text/csv',headers={'Access-Control-Allow-Origin':'*'})
         if u.startswith(url):
             return r.continue_()
         if 'alternative.me' in u:
@@ -323,6 +429,8 @@ def test(browser, engine, w, h, url):
             page.click('dialog form button')
             check_composite(page,engine,w,h)
             check_proxy(page)
+        if tab == 'Fundamentals':
+            check_fundamentals(page, engine, w, shot)
         if tab == 'Rotation':
             assert page.locator('[data-rotation]').count() >= 7
             for i in range(page.locator('[data-rotation]').count()):

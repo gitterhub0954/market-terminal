@@ -95,7 +95,7 @@ def survey(records, calendar, today):
     panels = defaultdict(dict)
     for row in records:
         y, q, person = row['YEAR'], row['QUARTER'], row['ID']
-        if (y, q) not in calendar or calendar[y, q] > today or not person:
+        if (y, q) not in calendar or calendar[y, q] > today or person is None:
             continue
         key = (int(y), int(q))
         if person in panels[key]:
@@ -285,7 +285,7 @@ def vintages(rows, today):
     return sorted(result, key=lambda x:(x['date'],x['validFrom']))
 
 
-def vintage_history(key, today, fetch, sid='CP'):
+def vintage_history(key, today, fetch, sid='CPATAX'):
     from urllib.parse import urlencode
     params = urlencode(dict(series_id=sid, api_key=key, file_type='json', output_type=1,
                             realtime_start='2006-01-01', realtime_end=today.isoformat(),

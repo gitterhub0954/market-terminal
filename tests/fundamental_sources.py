@@ -1,26 +1,25 @@
-"""Public data checks (manual run only). No respondent IDs or credentials logged."""
+"""Public live diagnostics, run separately from offline fixtures."""
 from datetime import date
+
 from fundamentals import snapshot, download
-import json
-import re
-import html
 
 
 def review():
-    urls = ['https://www.philadelphiafed.org/surveys-and-data/cprof','https://fred.stlouisfed.org/series/CPATAX']
-    for url in urls:
-        text=' '.join(html.unescape(re.sub('<[^>]*>', ' ',download(url).decode('utf8','ignore'))).split())
-        i=text.find('Billions of dollars') if 'cprof' in url else text.find('Corporate Profits')
-        print('::notice::Definition '+text[i:i+460].replace('%','%25'))
+    csv = download('https://raw.githubusercontent.com/datasets/s-and-p-500/main/data/data.csv')
+    assert csv.startswith(b'Date,SP500,Dividend,Earnings,Consumer Price Index,Long Interest Rate')
+    print('::notice::Shiller monthly package, last row ' + csv.decode().strip().splitlines()[-1][:10])
     data = snapshot(date.today())
-    for key in ('sectors','errors','profit','market','erp','survey'):
-        value = data.get(key)
-        subset = value
-        if value and key == 'erp':
-            subset = [[r['date'], round(r['erp'], 4)] for r in value[-85:]]
-        if value and key=='survey':
-            subset = value[-6:]
-        print('::notice::Audit '+key+' '+str(len(value or []))+' '+json.dumps(subset,ensure_ascii=False,separators=(',',':')))
+    print('::notice::Fundamentals missing sources ' + str(data['errors']))
+    for key in ('erp', 'survey', 'market'):
+        rows = data[key]
+        dates = [r['date'] for r in rows]
+        assert dates and sorted(set(dates)) == dates, key
+        print(f'::notice::{key} {len(rows)} dates through {dates[-1]}')
+    assert len(data['sectors']) == 11 and data['profit']['margin'] is not None
+    assert all(r['sample'] >= 6 for r in data['sectors'])
+    assert all(0 <= abs(r.get('breadth',0)) <= 100 for r in data['survey'])
+    assert all(r['published'] <= date.today().isoformat() for r in data['survey'])
+    print('::notice::11 industry baskets, ERP and matched panel OK')
 
 
 if __name__ == '__main__':

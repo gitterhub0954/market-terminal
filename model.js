@@ -228,6 +228,7 @@ const tabs = [
   "Credit",
   "Liquidity",
   "Internals",
+  "Fundamentals",
   "Rotation",
   "Crypto",
   "Research",
