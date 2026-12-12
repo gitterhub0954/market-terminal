@@ -1,6 +1,5 @@
 """Generate the static site. Only the FRED step needs a secret."""
 import positioning
-import fundamentals
 import csv
 import io
 import json
@@ -192,6 +191,7 @@ def rate_basket(curves):
 
 
 def build():
+    import fundamentals
     key = os.getenv('FRED_API_KEY')
     if not key:
         raise SystemExit('Missing FRED_API_KEY')

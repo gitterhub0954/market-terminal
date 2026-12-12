@@ -316,33 +316,33 @@ function sectorTable(root, rows) {
   }
   paintTable();
 }
-function fundSummary(pe, eps, survey, relative) {
+function fundSummary(pe, eps, survey, relative, cape) {
   const rank = pe?.pe_percentile;
   const value =
     finite(rank) && !fundAge(pe, 150)
-      ? `${rank >= 80 ? "Historisch teuer" : rank <= 20 ? "Historisch günstig" : "Mittlere Bandbreite"} · P${Math.round(rank)}`
+      ? `${rank >= 80 ? "Historisch teuer" : rank <= 20 ? "Historisch günstig" : rank > 50 ? "Über dem Median" : rank < 50 ? "Unter dem Median" : "Am Median"} · P${Math.round(rank)}`
       : "Keine aktuelle Einordnung";
   const delta = survey?.change3;
   const expectation =
     !fundAge(survey, 150) && finite(delta)
-      ? `Die SPF-Prognose für ${survey.target} ${delta > 0 ? "stieg" : delta < 0 ? "sank" : "blieb stabil"}${delta ? " um " + fundNumber(Math.abs(delta), " %") : ""} seit der Vorumfrage.`
+      ? `Die US-Gewinnprognose (SPF) für ${survey.target} ${delta > 0 ? "stieg" : delta < 0 ? "sank" : "blieb stabil"}${delta ? " um " + fundNumber(Math.abs(delta), " %") : ""} seit der Vorumfrage.`
       : "Keine aktuelle SPF-Revision.";
   const yieldText =
     !fundAge(relative, 150) && finite(relative?.ttmSpread)
-      ? `${fundNumber(Math.abs(relative.ttmSpread), " PP")} ${relative.ttmSpread < 0 ? "unter" : "über"} US-10Y`
+      ? `${fundNumber(Math.abs(relative.ttmSpread), " PP")} ${relative.ttmSpread < 0 ? "unter" : relative.ttmSpread > 0 ? "über" : "Differenz zu"} US-10Y`
       : "Kein aktueller Vergleich";
   return `<div class="fund-summary">${[
     [
       "Bewertung · S&P 500",
       value,
       finite(rank)
-        ? `TTM-KGV · 20-Jahres-Vergleich · ${fundDate(pe)}`
+        ? `TTM-KGV · ${fundDate(pe)}${finite(cape?.cape_percentile) && !fundAge(cape, 90) ? " · CAPE P" + Math.round(cape.cape_percentile) + " (" + fundDate(cape) + ")" : ""}`
         : "KGV-Historie fehlt.",
     ],
     [
-      "Gewinne · S&P 500",
+      "Gewinne · S&P 500 und USA",
       !fundAge(eps, 150) && finite(eps?.epsGrowth)
-        ? `EPS ${eps.epsGrowth > 0 ? "+" : ""}${fundNumber(eps.epsGrowth, " %")} zum Vorjahr`
+        ? `S&P-EPS ${eps.epsGrowth > 0 ? "+" : ""}${fundNumber(eps.epsGrowth, " %")} zum Vorjahr`
         : "Keine aktuelle EPS-Änderung",
       expectation,
     ],
@@ -404,7 +404,7 @@ function fundamentalContent(data, monthly) {
     <p><a href="https://github.com/datasets/s-and-p-500">Robert Shiller / DataHub</a> · Monatsmittel, nominale Vierquartals-EPS zwischen Quartalen interpoliert. Die Historie kann revidiert werden und später bekannt gewordene Gewinne enthalten. Abruf im Browser ${esc(shillerRetrieved || "—")}.</p>
     <p><a href="https://pages.stern.nyu.edu/adamodar/New_Home_Page/datacurrent.html">Aswath Damodaran, NYU Stern</a> · Jahresstichproben des US-Gesamtmarkts und monatliche implizite Risikoprämie. Datenstand und Veröffentlichung können abweichen.</p>
     <p><a href="https://www.philadelphiafed.org/surveys-and-data/cprof">Philadelphia Fed · SPF</a> · eigene Mediane aus Umfrageteilnehmern, Prognosen für US-Unternehmensgewinne nach Steuern mit IVA und CCAdj ab 2006. <a href="https://fred.stlouisfed.org/series/CPATAX">BEA / ALFRED · CPATAX</a> liefert passende Datenstände. Die bisherige CP-Reihe ohne diese Anpassungen bleibt separat.</p>
-    <p>PEG und Wachstum beziehen sich auf einen Fünfjahreshorizont. Keine sektorspezifischen EPS-Beträge. Die NYU-Werte werden jährlich aktualisiert.</p>
+    <p>PEG und Wachstum beziehen sich auf einen Fünfjahreshorizont. Keine sektorspezifischen EPS-Beträge. NYU aktualisiert die Branchenwerte jährlich und die Risikoprämie monatlich.</p>
     <p>Build-Abruf ${esc(data.retrieved || "—")}. Nur für die ALFRED-Daten liegen historische Gültigkeitsintervalle vor. Die übrigen Historien sind keine gesicherten Point-in-Time-Reihen. Kein Fundamental-Score. Für die Gewinndimension im Regime-Modell fehlen zeitgerecht dokumentierte Indexrevisionen.</p></details>`;
   const valMon = fundPanel("valuation-monitor", "Valuation Monitor", [
     stats("pe", "S&P 500 · KGV TTM"),
@@ -485,17 +485,15 @@ function fundamentalContent(data, monthly) {
         lines: [["breadth", "SPF-Breite", " %"]],
         note: "100 × (Anhebungen − Senkungen) / Zahl der gemeinsam beobachteten Personen. Mindestens fünf Antworten.",
       },
-      ...[...new Set(survey.map((r) => r.target))]
-        .reverse()
-        .map((year) => ({
-          name: "Gewinnschätzung " + year,
-          rows: sameTarget(survey, year),
-          interval: 125,
-          fixed: true,
-          years: 0,
-          lines: [["forecast", "SPF " + year, " Mrd. USD", true]],
-          note: "Fester Prognosehorizont. Die Linie zeigt die Schätzungen für ein einziges Zieljahr.",
-        })),
+      ...[...new Set(survey.map((r) => r.target))].reverse().map((year) => ({
+        name: "Gewinnschätzung " + year,
+        rows: sameTarget(survey, year),
+        interval: 125,
+        fixed: true,
+        years: 0,
+        lines: [["forecast", "SPF " + year, " Mrd. USD", true]],
+        note: "Fester Prognosehorizont. Die Linie zeigt die Schätzungen für ein einziges Zieljahr.",
+      })),
     ],
   );
   const premiumMon = fundPanel(
@@ -536,7 +534,7 @@ function fundamentalContent(data, monthly) {
   return `<div class="proxy-head"><h2>Fundamentals</h2><small>USA · Bewertung und Gewinne</small></div>
   ${shillerError ? '<p class="warn">Shiller-Daten nicht abrufbar. <button id="fund-retry">Erneut laden</button></p>' : shillerRequest ? '<p class="muted">Monatsdaten werden geladen …</p>' : ""}
   ${data.errors?.length ? `<p class="warn">Datenlücken · ${data.errors.map(esc).join(", ")}</p>` : ""}
-  ${fundSummary(pe, eps, s, relative)}
+  ${fundSummary(pe, eps, s, relative, cape)}
   <h2>Market Valuation</h2>
   ${grid([valTile("S&P 500 · KGV TTM", pe, "pe"), valTile("Shiller CAPE", cape, "cape"), fundTile("Gewinnrendite TTM", pe?.yieldTTM, " %", "S&P 500 · 100 / KGV", pe), fundTile("Gewinnrendite / US-10Y", relative?.yieldRatio, "×", "Nur bei positivem Zins", relative)])}
   ${valMon}

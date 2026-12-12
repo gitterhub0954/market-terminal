@@ -71,11 +71,11 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -m pip install playwright==1.56.0 -r requirements-fundamentals.txt
-      - name: Fetch FRED and Coin Metrics
+      - name: Fetch core series, CFTC and fundamentals
         env:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
         run: python3 build.py
-      - name: Test generated snapshot (third-party browser requests simulated)
+      - name: Test generated snapshot and live Shiller package (widgets simulated)
         run: |
           python3 tests/browser.py --built
       - name: Live diagnostics for optional external widgets

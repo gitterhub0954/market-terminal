@@ -75,3 +75,24 @@ class Fundamentals(unittest.TestCase):
         self.assertEqual(set(result['errors']),{'ERP','SPF','PE'})
         self.assertFalse(result['erp'])
         self.assertFalse(result['survey'])
+
+    def test_partial_panel_does_not_invent_revisions(self):
+        dates = releases('2025 Q1 2/1/25 2/15/25\n Q2 5/1/25 5/15/25')
+        rows = [person(2025,1,i,100,102) for i in range(10)]
+        rows += [person(2025,2,i,99,103) for i in range(6,16)]
+        result = survey(rows, dates, date(2025,5,15))
+        self.assertNotIn('breadth',result[-1])
+        self.assertAlmostEqual(result[-1]['change3'],-1)
+        self.assertNotIn('change12',result[-1])
+
+    def test_ratio_policy_and_incomplete_coverage(self):
+        from fundamentals import annual
+        names = BASKETS['Versorger']
+        rows = {'Total Market':{'trailing pe':40,'forward pe':20},
+                names[0]:{'trailing pe':-2,'forward pe':10,'expected growth - next 5 years':-.04},
+                names[1]:{'trailing pe':22,'forward pe':14,'expected growth - next 5 years':-.02}}
+        with patch('fundamentals.industry_table',return_value=(date(2026,1,1),rows)):
+            _, groups = annual(b'')
+        self.assertEqual(groups['Versorger']['forward'],12)
+        self.assertNotIn('trailing',groups['Versorger'])
+        self.assertEqual(groups['Versorger']['growth'],-3)

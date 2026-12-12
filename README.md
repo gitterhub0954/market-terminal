@@ -1,8 +1,10 @@
-# Market Intelligence · V0.7.2
+# Market Intelligence · V0.8
 
 Persönliches, nicht kommerzielles Research-Dashboard für GitHub Pages. Keine Orderfunktionen, keine persönlichen Finanzdaten. Alle bereitgestellten Kurse und Beobachtungen sind zeitverzögert.
 
-**Neu in V0.7.2** · Oben in „Internals“ zeigt der experimentelle **Positioning Composite** die gemeinsame Positionierung in E-mini S&P 500 und VIX-Futures. Die Anzeige im Halbkreis bleibt auf dem aktuellen Stand. Cursor und Schieberegler wählen die Berichtswoche für die Beiträge und die regelbasierte Interpretation. [Berechnung und Grenzen](docs/indicators-v07.md#positioning-composite)
+**Neu in V0.8** · Unter **Fundamentals** stehen vier interaktive Monitore und eine sortierbare Heatmap. S&P-500-Historie, NYU-Gesamtmarkt und volkswirtschaftliche SPF-Prognosen werden getrennt ausgewiesen. [Quellen, Nutzungsrechte, Berechnungen, Backtest-Grenzen und offene Daten](docs/fundamentals-v08.md)
+
+**V0.7.2** · Oben in „Internals“ zeigt der experimentelle **Positioning Composite** die gemeinsame Positionierung in E-mini S&P 500 und VIX-Futures. Die Anzeige im Halbkreis bleibt auf dem aktuellen Stand. Cursor und Schieberegler wählen die Berichtswoche für die Beiträge und die regelbasierte Interpretation. [Berechnung und Grenzen](docs/indicators-v07.md#positioning-composite)
 
 **V0.7.1** · Unter dem Composite steht der **Smart/Dumb Money Proxy – CFTC**. Der Chart zeigt zunächst ein Jahr. Die Schalter 1J, 3J und 5J ändern den Ausschnitt beider Charts. Antippen, Maus oder Schieberegler wählen eine gemeinsame Berichtswoche. Leveraged Funds sind optional. Der Build verwendet ausschließlich die automatischen CFTC-Berichte. Ohne gültige Rangpaare erscheint ein Hinweis. Der Proxy ist kein SentimenTrader-Originalindex. Seine Prognosekraft ist noch nicht validiert.
 
@@ -13,6 +15,7 @@ Persönliches, nicht kommerzielles Research-Dashboard für GitHub Pages. Keine O
 Im Repository-Stamm mit Python 3.12 ausführen. Für den Build muss `FRED_API_KEY` sicher als Umgebungsvariable gesetzt sein. Das GitHub-Secret ist in lokalen Shells nicht automatisch verfügbar.
 
 ```sh
+python3 -m pip install -r requirements-fundamentals.txt
 python3 build.py
 python3 -m http.server 8000 --bind 127.0.0.1 --directory _site
 ```
@@ -24,6 +27,7 @@ GitHub Actions testet Pull Requests ohne Secrets. Der manuelle Lauf auf einem En
 ## Tests
 
 ```sh
+python3 -m pip install -r requirements-fundamentals.txt
 python3 -m unittest discover -s tests -v
 python3 -m pip install playwright==1.56.0
 python3 -m playwright install --with-deps chromium webkit
@@ -31,7 +35,7 @@ BROWSERS=chromium,webkit python3 tests/browser.py
 BROWSERS=chromium,webkit python3 tests/browser.py --built
 ```
 
-Der erste Browserlauf simuliert alle Datenquellen. Der zweite setzt einen vollständigen Build voraus und liest dessen Daten. In beiden Läufen werden externe Widget-Aufrufe abgefangen. Bei manuellem Start protokolliert der Workflow die offiziellen FRED-Titel, Einheiten, Frequenzen und Saisonbereinigungen für die 24 importierten Reihen und fünf Referenzen. Er prüft das CFTC-Schema und die Ränge anhand der Originalantwort. Chromium prüft zusätzlich die CFTC-Rangpaare im fertigen Build, die Antwort von Alternative.me und die Einbettung von TradingView. Fehler dieser externen Zusatzdienste werden separat gemeldet. Eine geladene Einbettung belegt keinen bestimmten lizenzpflichtigen Kurs. Die Bildschirmgrößen sind CSS-Viewports, keine physischen Geräte.
+Der erste Browserlauf simuliert alle Datenquellen. Der zweite liest den vollständigen Build und ruft das Shiller-Paket im Browser ab. In beiden Läufen werden externe Widget-Aufrufe abgefangen. Bei manuellem Start protokolliert der Workflow die offiziellen FRED-Titel, Einheiten, Frequenzen und Saisonbereinigungen für die 24 Kernreihen, CPATAX und fünf Referenzen. Er prüft das CFTC-Schema und die Ränge anhand der Originalantwort. Chromium prüft zusätzlich die CFTC-Rangpaare im fertigen Build, die Antwort von Alternative.me und die Einbettung von TradingView. Fehler dieser externen Zusatzdienste werden separat gemeldet. Eine geladene Einbettung belegt keinen bestimmten lizenzpflichtigen Kurs. Die Bildschirmgrößen sind CSS-Viewports, keine physischen Geräte.
 
 ## Quellen und Grenzen
 
@@ -79,7 +83,7 @@ BTC-Drawdown bezieht sich auf das laufende Hoch der Tagesschlusswerte. Die 200-W
 
 **Regime.** Kredit 25 %, Liquidität 20 %, Gewinne 20 %, Geldpolitik 15 %, Marktbreite 10 %, Sentiment 10 %. Höchstens 60 % sind derzeit durch NFCI Credit, 91-Tage-Liquiditätsänderung und Realzins abgedeckt. Keine Doppelzählung der Gesamt-NFCI-Reihe, keine Ersetzung von Gewinnrevisionen durch rückblickende Gewinne und keine Ergänzung fehlender Dimensionen. Die Modellränge verwenden mindestens 30 frühere Werte aus höchstens fünf Jahren, Gleichstände zählen halb. Für die rein deskriptive Quartalsreihe genügen 16. Kein historisch validiertes Modell. Beobachtungsdaten sind keine Veröffentlichungszeitpunkte, Datenrevisionen schließen einen unverzerrten Backtest mit diesen Snapshots aus.
 
-**Offen.** Für Smart/Dumb Money Confidence, AAII, CNN, Forward EPS/KGV und Bitcoin-ETF-Nettoflüsse fehlt eine bestätigte, zur öffentlichen Weitergabe geeignete Anbindung. ICE-Spreads, MOVE, VIX und Aktienindizes werden nicht aus den Widgets ausgelesen. CCC minus B lässt sich lokal mit eigenen Daten berechnen. Die Rotation von RSP gegenüber SPY zeigt keine Anzahl von Indexmitgliedern über ihrer 200-Tage-Linie.
+**Offen.** Für Smart/Dumb Money Confidence, AAII, CNN, S&P-500-Forward-EPS und -KGV und Bitcoin-ETF-Nettoflüsse fehlt eine bestätigte, zur öffentlichen Weitergabe geeignete Anbindung. ICE-Spreads, MOVE, VIX und Aktienindizes werden nicht aus den Widgets ausgelesen. CCC minus B lässt sich lokal mit eigenen Daten berechnen. Die Rotation von RSP gegenüber SPY zeigt keine Anzahl von Indexmitgliedern über ihrer 200-Tage-Linie.
 
 ## Visuelle Prüfung
 

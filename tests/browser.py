@@ -1,4 +1,4 @@
-"""Run from repository root. No network except an optional, pre-built snapshot."""
+"""Offline fixtures by default. --built tests the build and fetches the real Shiller CSV."""
 import json
 import os
 import shutil
@@ -83,6 +83,8 @@ def check_fundamentals(page, engine, w, shot):
       const bad=[0,-1,null,NaN];
       return bad.every(v=>multiple(100,v)===null&&earningsYield(v)===null)
         && multiple(150,10)===15 && earningsYield(25)===4 && spread(4,3.2).toFixed(1)==="0.8"
+        && marketHistory([{date:"2025-01-05",forward:20}],
+            [{date:"2024-12-01",rate:3},{date:"2025-01-01",rate:5}])[0].forwardSpread===2
         && growth(75,0)===null && spread(2,null)===null && fundAge({date:"2000-01-01"},90)
         && valuationStats(4,[2,4,4,6],4).percentile===50 && !valuationStats(4,[2,6]).median
         && sameTarget([{target:2024,following:40},{target:2025,current:45}],2025)[0].forecast===40
@@ -104,6 +106,13 @@ def check_fundamentals(page, engine, w, shot):
     shot('fundamentals')
     if LIVE:
         root.screenshot(path=OUTPUT/f'build-{engine}-{w}-fundamentals-full.png')
+        if engine=='chromium' and w==390:
+            # Compact release-date check, keeping individual panel responses private.
+            audit=page.evaluate("""() => ({
+              dates:fundamentalSnapshot.survey.slice(-22).map(r=>[r.date,r.target,r.change3,r.change12]),
+              profits:profitPath(fundamentalSnapshot.editions,fundamentalSnapshot.survey.at(-1))
+            })""")
+            print('::notice::SPF revision and vintage check '+json.dumps(audit),flush=True)
     monitor=root.locator('#valuation-monitor')
     initial=monitor.locator('.fund-stamp').text_content()
     monitor.locator('input').press('Home')

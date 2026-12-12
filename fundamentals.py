@@ -228,13 +228,15 @@ def snapshot(today, fetch=download):
         except Exception as exc:
             # Optional feeds must not interrupt the existing dashboard. Do not log request data.
             failed.append(name)
-            print(f'::warning::Fundamentals {name} {type(exc).__name__} at {exc.__traceback__.tb_next.tb_lineno if exc.__traceback__.tb_next else 0}')
+            print(f'::warning::Fundamentals {name} {type(exc).__name__}')
             return None
 
     data = dict(retrieved=datetime.now(timezone.utc).isoformat(timespec='seconds'), errors=failed,
                 metadata={
                     'erp': dict(source=ERP, frequency='month', unit='%', horizon='implied T12m', published=None),
                     'survey': dict(source=SURVEY, calendar=CALENDAR, frequency='quarter', unit='USD bn SAAR',
+                                   derivedUnits=dict(growth='%', change3='%', change12='%', breadth='%',
+                                                     up='people', down='people', count='people'),
                                    horizon='CPROFA year, CPROFB year+1, CPROF1..6 Q-1..Q+4'),
                     'market': dict(source=NYU+'datasets/pedata.xls', frequency='year', unit='x',
                                    horizon='trailing / next four quarters', published=None),
@@ -249,6 +251,8 @@ def snapshot(today, fetch=download):
         current, groups = latest
         market, prior = {}, {}
         year = int(current['date'][:4])
+        # Archived filenames refer to the prior year. Validate the workbook date itself.
+        data['metadata']['market']['archive'] = {}
         for y in range(year-11, year-1):
             time.sleep(.35)
             old = source('PE'+str(y), lambda: annual(fetch(NYU+f'archives/pedata{y%100:02}.xls')))
@@ -256,6 +260,7 @@ def snapshot(today, fetch=download):
                 dated, sectors = old
                 market[dated['date']] = dated
                 prior[dated['date']] = sectors
+                data['metadata']['market']['archive'][dated['date']] = NYU+f'archives/pedata{y%100:02}.xls'
         data['market'] = [market[k] for k in sorted(market)] + [current]
         sector_ranks(groups, prior.values())
         def margins():
@@ -264,7 +269,10 @@ def snapshot(today, fetch=download):
                 raise ValueError('Different vintages')
             return dict(date=max(m[0],g[0]).isoformat(), **profitability(m[1],g[1],groups))
         data['profit'] = source('Profit', margins)
-        data['sectors'] = [dict(name=k, industries=BASKETS[k], **v) for k,v in groups.items()]
+        data['metadata']['sectors'] = dict(source=['market','profit'], frequency='year',
+            units={'trailing':'x','forward':'x','margin':'%','growth':'% p.a.','peg':'x','percentile':'rank'},
+            horizon='trailing / next four quarters / expected EPS growth 5y', published=None)
+        data['sectors'] = [dict(name=k, date=current['date'], industries=BASKETS[k], **v) for k,v in groups.items()]
     return data
 
 
