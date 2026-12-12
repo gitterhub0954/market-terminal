@@ -1,93 +1,98 @@
 name: Update market dashboard
 on:
+  pull_request:
+    branches: [main]
   workflow_dispatch:
   push:
     branches: [main]
   schedule:
     - cron: '30 6,22 * * *'
+
 permissions:
   contents: read
-  pages: write
-  id-token: write
+
 concurrency:
-  group: pages
+  group: dashboard-${{ github.ref }}
   cancel-in-progress: false
+
 jobs:
+  fred-metadata:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Review FRED titles, units and frequencies
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+        run: python3 -m tests.fred_metadata
+
+  test:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright/python:v1.56.0-noble
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install playwright==1.56.0
+      - run: python3 -m unittest discover -s tests -v
+      - name: Browser regressions (simulated responses)
+        run: BROWSERS=chromium,webkit python3 tests/browser.py
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: simulated-screenshots
+          path: test-results/
+          retention-days: 5
+
+  build:
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright/python:v1.56.0-noble
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install playwright==1.56.0
+      - name: Fetch FRED and Coin Metrics
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+        run: python3 build.py
+      - name: Test generated snapshot (third-party browser requests simulated)
+        run: |
+          python3 tests/browser.py --built
+      - name: Live diagnostics for optional external widgets
+        if: github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        run: python3 tests/providers_live.py
+      - uses: actions/upload-artifact@v6
+        with:
+          name: snapshot-screenshots
+          path: test-results/
+          retention-days: 5
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: _site
+
   deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.publish.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
-      - name: Fetch FRED data
-        env:
-          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
-        run: |
-          python3 - <<'PY'
-          import os, json, datetime, urllib.request, urllib.parse, time
-          from pathlib import Path
-          from bisect import bisect_right
-          key = os.environ.get('FRED_API_KEY')
-          if not key:
-              raise SystemExit('Missing FRED_API_KEY secret')
-          config = {
-              'eurusd': ('DEXUSEU', 1), 'fed': ('DFF', 1),
-              'us2': ('DGS2', 1), 'us10': ('DGS10', 1),
-              'real': ('DFII10', 1), 'curve': ('T10Y2Y', 1),
-              'pce': ('PCEPILFE', 1), 'claims': ('ICSA', 1),
-              'unemp': ('UNRATE', 1), 'fedassets': ('WALCL', 0.000001),
-              'tga': ('WTREGEN', 0.001), 'rrp': ('RRPONTSYD', 1),
-              'usd': ('DTWEXBGS', 1),
-              'nfci': ('NFCI', 1), 'nfcicredit': ('NFCICREDIT', 1),
-              'be5': ('T5YIE', 1), 'be10': ('T10YIE', 1),
-              'us30': ('DGS30', 1), 'sahm': ('SAHMREALTIME', 1)
-          }
-          series, errors = {}, []
-          start = (datetime.date.today() - datetime.timedelta(days=2200)).isoformat()
-          for name, (sid, multiplier) in config.items():
-              query = urllib.parse.urlencode(dict(series_id=sid, api_key=key,
-                  file_type='json', observation_start=start,
-                  units='pc1' if name == 'pce' else 'lin'))
-              try:
-                  with urllib.request.urlopen('https://api.stlouisfed.org/fred/series/observations?' + query, timeout=30) as f:
-                      rows = json.load(f)['observations']
-                  values = [{'date': r['date'], 'value': float(r['value']) * multiplier}
-                            for r in rows if r['value'] != '.']
-                  if not values:
-                      raise ValueError('No observations')
-                  series[name] = values
-                  print(sid, len(values), 'observations')
-              except Exception as exc:
-                  errors.append(sid)
-                  print(sid, type(exc).__name__)
-              time.sleep(0.6)
-          if not series:
-              raise SystemExit('FRED data retrieval failed')
-          if all(series.get(k) for k in ('fedassets', 'tga', 'rrp')):
-              def asof(rows, date):
-                  i = bisect_right([r['date'] for r in rows], date) - 1
-                  return rows[i]['value'] if i >= 0 else None
-              series['liq'] = []
-              for row in series['fedassets']:
-                  t = asof(series['tga'], row['date'])
-                  r = asof(series['rrp'], row['date'])
-                  if t is not None and r is not None:
-                      series['liq'].append({'date': row['date'], 'value': row['value'] - (t+r)/1000})
-          site = Path('_site')
-          site.mkdir(exist_ok=True)
-          html = Path('index.html').read_text(encoding='utf-8')
-          html = html.replace('</body>', '<footer style="padding:16px;text-align:center"><small>Quellen: Board of Governors, BEA, BLS, US Department of Labor, Federal Reserve Bank of Chicago (NFCI, NFCICREDIT), Federal Reserve Bank of St. Louis (T5YIE, T10YIE, T10Y2Y), Claudia Sahm (SAHMREALTIME) via <a href="https://fred.stlouisfed.org/">FRED</a>. Liquiditaetsproxy: eigene Berechnung.</small></footer></body>')
-          (site/'index.html').write_text(html, encoding='utf-8')
-          for name in ('manifest.json', 'icon.png'):
-              if Path(name).exists():
-                  (site/name).write_bytes(Path(name).read_bytes())
-          (site/'data.json').write_text(json.dumps({'updated': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='minutes'), 'series': series, 'errors': errors}), encoding='utf-8')
-          PY
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
       - name: Publish dashboard
         id: publish
         uses: actions/deploy-pages@v4

@@ -1,0 +1,356 @@
+function regimeView(full = false) {
+  const m = regimeModel();
+  const band =
+    m.partial === null
+      ? "Keine Daten"
+      : m.partial < 25
+        ? "Starker relativer Gegenwind"
+        : m.partial < 45
+          ? "Relativer Gegenwind"
+          : m.partial <= 55
+            ? "Mittlerer Bereich"
+            : m.partial <= 75
+              ? "Relativer Rückenwind"
+              : "Starker relativer Rückenwind";
+  return `<div class="panel regime"><div class="tag">MARKET REGIME · EXPERIMENTELL</div><div class="regime-top"><div><small>Teilscore</small><div class="regime-score">${m.partial === null ? "—" : Math.round(m.partial) + " / 100"}</div><small>${band}</small></div><div style="text-align:right"><small>Gewicht abgedeckt</small><div class="value">${m.coverage} %</div><small>Gesamtscore: —</small></div></div><div class="bar" aria-label="Abdeckung ${m.coverage} Prozent"><i style="width:${m.coverage}%"></i></div>${
+    full
+      ? ""
+      : `<div class="dimensions">${regimeDims
+          .filter(([id]) => m.out[id])
+          .map(
+            ([id, label]) =>
+              `<div class="row"><small>${label}</small><div class="bar"><i style="width:${m.out[id].value}%"></i></div><strong>${Math.round(m.out[id].value)}</strong></div>`,
+          )
+          .join("")}</div>`
+  }<details ${full ? "open" : ""}><summary>Sechs Dimensionen und Gewichte</summary><div class="regime-grid">${regimeDims
+    .map(([id, n, w]) => {
+      const d = m.out[id];
+      return `<div class="regime-item ${d ? "" : "regime-missing"}"><div class="row"><small>${n} · ${w}%</small><strong>${d ? Math.round(d.value) : "—"}</strong></div>${d ? `<div class="bar"><i style="width:${d.value}%"></i></div><p>${esc(d.detail)}</p><p>${esc(d.date)} · n=${d.n}</p>` : "<p>Kein aktueller, geeigneter Wert.</p>"}</div>`;
+    })
+    .join(
+      "",
+    )}</div></details><p class="regime-note">Teilscore aus vorhandenen Dimensionen, kein vollständiges Markturteil. Kein Handelsindikator.</p><details ${full ? "open" : ""}><summary>Methodik und Grenzen</summary><p>Kredit: 100 minus Perzentil des Chicago Fed NFCI Credit Subindex (Proxy, kein Credit Spread). Liquidität: Perzentil der absoluten 91-Tage-Veränderung des US-Net-Liquidity-Proxys. Realzinsen: 100 minus Perzentil des 10-jährigen US-Realzinses. Referenz: bis zu fünf Jahre vor dem letzten Datenpunkt, mindestens 30 Beobachtungen. Gleichstände zählen halb. Höhere Liquiditätsdynamik und niedrigere Realzinsen gelten im Modell als relativ unterstützend. Das ist eine vereinfachte Annahme, nicht universell gültig.</p><p>Teilscore = Summe der verfügbaren gewichteten Dimensionswerte / Summe ihrer Gewichte. Ursprüngliche Gewichte sind vorläufig. Fehlende Dimensionen erhalten weder null noch 50 Punkte; der vollständige Score bleibt leer. Pro Dimension zählt nur eine Reihe. Ab 15 Tagen Alter bei Wochenwerten bzw. 8 Tagen bei Realzinsen entfällt die Dimension. CP misst die Veränderung bereits erzielter Nachsteuergewinne ohne IVA und CCAdj. Für die Gewinndimension fehlen Revisionen der Gewinnerwartungen. CFTC und Crypto-Sentiment messen keine allgemeine Marktstimmung. Datenstände können voneinander abweichen. Kein Backtest; revidierte FRED-Daten sind keine Point-in-Time-Historie.</p></details></div>`;
+}
+
+function percentileView(a, full = false, id) {
+  const minimum = id === "profits" ? 16 : 30;
+  const q = percentile(a, minimum);
+  if (!q)
+    return full
+      ? `<p class="muted">Für einen Rang sind mindestens ${minimum} frühere Beobachtungen nötig.</p>`
+      : "";
+  const v = Math.round(q.p);
+  const label =
+    v >= 90
+      ? "Historisch sehr hoch"
+      : v >= 75
+        ? "Historisch hoch"
+        : v <= 10
+          ? "Historisch sehr niedrig"
+          : v <= 25
+            ? "Historisch niedrig"
+            : "Mittlerer Bereich";
+  return `<div class="pct"><div class="pcthead"><span>Rang · bis 5J</span><strong>P${v}</strong></div><div class="pctbar" role="img" aria-label="Perzentil ${v} von 100"><i style="left:${q.p}%"></i></div>${full ? `<div class="row"><small>Historisch niedrig</small><small>Historisch hoch</small></div><p>${label} · ${q.n} Vergleichswerte (${q.start} bis ${q.end}).</p><p class="muted">Anteil niedrigerer Werte plus halber Anteil gleicher Werte in den vorangegangenen fünf Jahren. Ein hohes Perzentil ist kein automatisches Kaufsignal oder Verkaufssignal.</p>` : ""}</div>`;
+}
+function freshness(id, row) {
+  return stale(id, row) ? '<span class="warn"> · veraltet</span>' : "";
+}
+const find = (id) => spec.find((s) => s[0] === id);
+const deltaText = (v, u) =>
+  v === null ? "—" : (v > 0 ? "+" : "") + fmt(v, u === "%" ? "PP" : u);
+function plot(rows, large = false) {
+  if (rows.length < 2) return '<p class="muted">Zu wenig Daten im Zeitraum</p>';
+  const w = large ? 600 : 180,
+    h = large ? 155 : 42,
+    p = 4;
+  const vals = rows.map((r) => r.value),
+    lo = Math.min(...vals),
+    hi = Math.max(...vals);
+  const t0 = Date.parse(rows[0].date),
+    span = Date.parse(rows.at(-1).date) - t0;
+  const points = rows.map((r) => [
+    (p + ((Date.parse(r.date) - t0) * (w - 2 * p)) / span).toFixed(2),
+    (hi === lo
+      ? h / 2
+      : p + ((hi - r.value) * (h - 2 * p)) / (hi - lo)
+    ).toFixed(2),
+  ]);
+  const line = points.join(" ");
+  return `<svg class="${large ? "chart" : "spark"}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Zeitreihe von ${rows[0].date} bis ${rows.at(-1).date}">
+ ${large ? [0.1, 0.35, 0.6, 0.85].map((y) => `<path d="M0 ${h * y}H${w}" stroke="var(--line)" stroke-dasharray="4 5"/>`).join("") : ""}
+ <polygon points="${p},${h} ${line} ${w - p},${h}" fill="currentColor" opacity=".07"/>
+ <polyline points="${line}" fill="none" stroke="currentColor" stroke-width="${large ? 2 : 1.55}" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+ ${large ? `<line class="cross" x1="${w - p}" x2="${w - p}" y1="0" y2="${h}" stroke="currentColor" stroke-dasharray="3 3"/><circle cx="${w - p}" cy="${points.at(-1)[1]}" r="4" fill="currentColor"/>` : ""}</svg>`;
+}
+function card(s) {
+  const [id, name, , u] = s,
+    rows = values(s),
+    last = rows.at(-1),
+    delta = changeAt(rows, id, 0);
+  const r = { Tag: "3M", Woche: "1Y", Monat: "5Y", Quartal: "Max" }[
+    frequency(id)
+  ];
+  return `<button class="panel metric" data-id="${id}">
+ <div class="metric-head">${name}<svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" stroke="var(--muted)" stroke-width="1.5" fill="none"><path d="M3 13 13 3M4 3h9v9"/></svg></div>
+ ${
+   last
+     ? `<div class="value">${fmt(last.value, u)}</div>
+ <small class="${delta > 0 ? "good" : delta < 0 ? "bad" : ""}">Δ ${deltaText(delta, u)}</small>
+ ${plot(segment(rows, r))}
+ <small>${last.date} · ${frequency(id)}${freshness(id, last)}</small>
+ ${percentileView(rows, false, id)}`
+     : '<div class="value">—</div><small>Keine Daten verfügbar</small>'
+ }</button>`;
+}
+function source(s) {
+  if (s[0] === "liq")
+    return "FRED · WALCL, WTREGEN, RRPONTSYD · eigene Berechnung";
+  if (s[7])
+    return `<a href="https://fred.stlouisfed.org/series/${s[7]}" target="_blank" rel="noopener">FRED · ${s[7]} ↗</a>`;
+  return '<a href="https://github.com/coinmetrics/data">Coin Metrics Community</a> · <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> · eigene Aufbereitung';
+}
+function chart(s, full = false) {
+  const [id, name, , u] = s,
+    rows = values(s),
+    a = segment(rows, range),
+    last = a.at(-1);
+  const periods = {
+    Tag: [
+      ["7T", 7],
+      ["30T", 30],
+      ["1J", 365],
+    ],
+    Woche: [
+      ["4W", 28],
+      ["13W", 91],
+      ["52W", 364],
+    ],
+    Monat: [
+      ["3M", 90],
+      ["6M", 181],
+      ["1J", 365],
+    ],
+    Quartal: [
+      ["1J", 365],
+      ["3J", 1095],
+      ["5J", 1826],
+    ],
+  }[frequency(id)];
+  return `<section class="panel focus" data-series="${id}">
+ <div class="tag">${s[5]} · ${frequency(id)}${last ? freshness(id, last) : ""}</div>
+ <div class="row plot-heading"><h2>${name}</h2><div class="ranges">${["1M", "3M", "1Y", "5Y", "Max"].map((r) => `<button data-range="${r}" class="${r === range ? "active" : ""}">${r}</button>`).join("")}</div></div>
+ ${
+   last
+     ? `<output>${last.date} · ${fmt(last.value, u)}</output>${plot(a, true)}
+ ${
+   a.length > 1
+     ? `<input type="range" min="0" max="${a.length - 1}" value="${a.length - 1}" aria-label="Historischen Datenpunkt wählen">
+ <div class="row scale"><small>${a[0].date}</small><small>${last.date}</small></div>`
+     : ""
+ }
+ <div class="deltas">${[["Vorwert", 0], ...periods].map(([label, days]) => `<div><small>Δ ${label}</small><div>${deltaText(changeAt(rows, id, days), u)}</div></div>`).join("")}</div>
+ ${full ? `<div class="row"><small>Min. ${fmt(Math.min(...a.map((x) => x.value)), u)}</small><small>Max. ${fmt(Math.max(...a.map((x) => x.value)), u)}</small></div>${percentileView(rows, true, id)}` : ""}`
+     : '<p class="warn">Keine Zeitreihe verfügbar</p>'
+ }
+ <details ${full ? "open" : ""}><summary>Einordnung und Quelle</summary><p>${s[6]}</p><small>${source(s)}</small></details></section>`;
+}
+function inspectPoint(input) {
+  const root = input.closest(".focus"),
+    s = find(root.dataset.series),
+    r = segment(values(s), range)[+input.value];
+  root.querySelector("output").textContent =
+    r.date + " · " + fmt(r.value, s[3]);
+  const svg = root.querySelector("svg"),
+    point = svg.querySelector("polyline").points.getItem(+input.value);
+  for (const attr of ["x1", "x2"])
+    svg.querySelector(".cross").setAttribute(attr, point.x);
+  svg.querySelector("circle").setAttribute("cx", point.x);
+  svg.querySelector("circle").setAttribute("cy", point.y);
+}
+document.addEventListener("input", (e) => {
+  if (e.target.matches(".focus input")) inspectPoint(e.target);
+});
+function scrub(e) {
+  const svg = e.target.closest(".chart");
+  if (!svg) return;
+  const root = svg.closest(".focus"),
+    input = root.querySelector("input"),
+    rect = svg.getBoundingClientRect();
+  const x = ((e.clientX - rect.left) / rect.width) * 600,
+    points = svg.querySelector("polyline").points;
+  let lo = 0,
+    hi = points.length - 1;
+  while (lo < hi) {
+    const m = (lo + hi) >> 1;
+    if (x > (points.getItem(m).x + points.getItem(m + 1).x) / 2) lo = m + 1;
+    else hi = m;
+  }
+  input.value = lo;
+  inspectPoint(input);
+}
+document.addEventListener("pointermove", scrub);
+document.addEventListener("pointerdown", scrub);
+const grid = (items) => `<div class="grid">${items.map(card).join("")}</div>`;
+const overview = [
+  "us10",
+  "real",
+  "liq",
+  "nfcicredit",
+  "fed",
+  "curve",
+  "brent",
+  "btc",
+  "nfci",
+  "pce",
+  "be5",
+  "claims",
+  "usd",
+];
+const gaps = `<details class="panel"><summary>Datenlücken und Abgrenzung</summary>
+<p>Für SentimenTrader Confidence, AAII Bull/Bear, CNN Fear &amp; Greed, Forward-EPS und Forward-KGV ist keine zur Weitergabe freigegebene Historie hinterlegt. Die <a href="https://sentimentrader.com/dumb-money">Confidence-Methodik</a>, die <a href="https://www.aaii.com/sentiment-survey">AAII-Umfrage</a> und der <a href="https://www.cnn.com/markets/fear-and-greed">CNN-Index</a> bleiben beim Anbieter. Die CFTC misst Positionierung. Alternative.me misst die Stimmung am Kryptomarkt.</p>
+<p>Die ETF-Vergleiche unter Rotation zeigen Kursentwicklungen. Equal Weight vs. S&amp;P 500 ist ein Hinweis auf Marktbreite, kein Anteil der Aktien über dem 200-Tage-Mittel.</p></details>`;
+function render() {
+  const nav = document.querySelector("#nav"),
+    c = document.querySelector("#content");
+  nav.innerHTML = tabs
+    .map(
+      (t) =>
+        `<button data-tab="${t}" class="${t === tab ? "active" : ""}" aria-pressed="${t === tab}">${t}</button>`,
+    )
+    .join("");
+  const group = spec.filter((s) => s[2] === tab);
+  switch (tab) {
+    case "Overview":
+      c.innerHTML = `<div class="split">${chart(find(selected))}${regimeView()}</div>
+ <h2>Marktüberblick</h2>${grid(overview.map(find))}
+ <h2>Marktpreise</h2>${widgetShell("overview")}
+ <button data-tab="Rotation">Sektor- und Faktorrotation →</button>
+ <h2>Positionierung &amp; Stimmung</h2>${positioningShell()}${fngShell()}${gaps}`;
+      break;
+    case "Internals":
+      c.innerHTML = `<h2>Marktbreite &amp; Optionen</h2>${providerPanel(tab)}${grid(group)}<h2>Positionierung &amp; Stimmung</h2>${positioningShell()}${fngShell()}${gaps}`;
+      break;
+    case "Rotation":
+      c.innerHTML = "<h2>Sektor- und Faktorrotation</h2>" + rotationShell();
+      break;
+    case "Research":
+      c.innerHTML = `<h2>Research Lab</h2>${regimeView(true)}
+ <h2>Forecast Tracker</h2><div class="panel"><div class="row"><span>S&amp;P 500 Ende 2027</span><strong>7.700</strong></div><div class="row"><span>Bitcoin Ende 2027</span><strong>65.000 USD</strong></div><small>Historische Arbeitshypothesen vom 12.12.2026, keine Live-Prognosen.</small></div>${gaps}`;
+      break;
+    case "Markets":
+      c.innerHTML =
+        "<h2>Indizes &amp; Rohstoffe</h2>" +
+        providerPanel(tab) +
+        grid(group) +
+        widgetShell("markets");
+      break;
+    case "Credit":
+      c.innerHTML =
+        "<h2>Kreditbedingungen &amp; Zinsrisiko</h2>" +
+        grid(group) +
+        "<h2>Volatilität &amp; Credit Spreads</h2>" +
+        providerPanel(tab) +
+        `<details class="panel"><summary>Originalquellen bei FRED</summary><div class="tvlinks">${[
+          ["VIX", "VIXCLS"],
+          ["High Yield", "BAMLH0A0HYM2"],
+          ["Investment Grade", "BAMLC0A0CM"],
+          ["CCC und niedriger", "BAMLH0A3HYC"],
+          ["B", "BAMLH0A2HYB"],
+        ]
+          .map(
+            ([label, id]) =>
+              `<a href="https://fred.stlouisfed.org/series/${id}">${label}</a>`,
+          )
+          .join("")}</div></details>`;
+      break;
+    case "Crypto":
+      c.innerHTML = `<h2>Bitcoin &amp; On-Chain</h2>${grid(group)}<p class="muted">∗ Eigene Näherungen mit Coin Metrics Community. ETF-Nettoflüsse fehlen mangels einer freigegebenen Historie.</p>${fngShell()}${widgetShell("crypto")}`;
+      break;
+    default:
+      c.innerHTML = `<h2>${tab}</h2>${grid(group)}`;
+  }
+  mountWidgets();
+  mountPanel();
+  mountCot();
+  mountRotation();
+  mountFng();
+}
+const dialog = document.querySelector("#detail");
+function detail(id) {
+  selected = id;
+  document.querySelector("#detailContent").innerHTML = chart(find(id), true);
+  if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
+}
+dialog.addEventListener("close", () => {
+  const focus = document.querySelector("#content .focus");
+  if (focus) focus.outerHTML = chart(find(selected));
+});
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.tab) {
+    tab = b.dataset.tab;
+    render();
+    document
+      .querySelector("nav .active")
+      .scrollIntoView({ block: "nearest", inline: "nearest" });
+    window.scrollTo(0, 0);
+  }
+  if (b.dataset.id) detail(b.dataset.id);
+  if (b.dataset.range) {
+    range = b.dataset.range;
+    if (dialog.open) detail(selected);
+    else b.closest(".focus").outerHTML = chart(find(selected));
+  }
+  if (b.dataset.provider) {
+    panelIndex[tab] = Number(b.dataset.provider);
+    b.closest(".embed").outerHTML = providerPanel(tab);
+    mountPanel();
+  }
+});
+async function load() {
+  const status = document.querySelector("#status"),
+    refresh = document.querySelector("#refresh");
+  refresh.disabled = true;
+  status.textContent = "Daten werden geladen …";
+  try {
+    const res = await fetch("./data.json", {
+      cache: "no-store",
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!res.ok) throw Error("HTTP " + res.status);
+    const data = await res.json(),
+      clean = normalize(data);
+    const errors = Array.isArray(data.errors) ? data.errors : [];
+    const stamp = new Date(data.updated);
+    const ts = Number.isFinite(+stamp)
+      ? stamp.toISOString().slice(0, 16).replace("T", " ") + " UTC"
+      : "unbekannt";
+    series = clean;
+    const old = Object.keys(series).filter((id) =>
+      stale(id, series[id].at(-1)),
+    ).length;
+    const n = Object.keys(series).length;
+    if (!values(find(selected)).length) selected = Object.keys(series)[0];
+    status.textContent = `${n}/${spec.length} Reihen · Abruf ${ts} · Zeitverzögert${old ? " · " + old + " veraltet" : ""}${errors.length ? " · Abruffehler: " + errors.join(", ") : ""}`;
+    status.className = old || errors.length || n < spec.length ? "warn" : "";
+  } catch {
+    status.textContent = Object.keys(series).length
+      ? "Aktualisierung fehlgeschlagen · zuvor geladene Daten bleiben sichtbar."
+      : "Daten konnten nicht geladen werden. Keine Demo-Daten.";
+    status.className = "warn";
+  } finally {
+    refresh.disabled = false;
+  }
+  render();
+}
+document.querySelector("#refresh").onclick = () => {
+  fngError = false;
+  fngFetched = 0;
+  cotError = false;
+  cotRows = null;
+  load();
+};
+render();
+load();
