@@ -1,28 +1,17 @@
-"""Access policies, public API documentation and official bulk-release headers."""
-import re,html,urllib.request,sys,zipfile,io,time
-
-def read(url):
-    with urllib.request.urlopen(url,timeout=18) as res:
-        txt=res.read(35000000)
-        if txt.startswith(b'PK'):
-            return "ZIP "+str(zipfile.ZipFile(io.BytesIO(txt)).namelist()[:15])
-        raw=txt.decode('utf8','ignore')
-        if '<html' not in raw.lower():return raw[:580]
-        text=' '.join(html.unescape(re.sub('<[^>]*>',' ',re.sub('(?is)<(script|style).*?</\\1>','',raw))).split())
-        links=[s for s in re.findall('href="([^"]+)"',raw) if re.search('polic|legal|copyright|notice|citation|citing|usage|terms',s,re.I)]
-        return text[:68]+' '+str(links[:15])+' '+' '.join(re.findall('(?i).{0,55}(?:public domain|redistribut|copyright|free to|licens|attribution|terms of service).{0,135}',text)[:5])
-urls=['https://home.treasury.gov/resource-center/data-chart-center/interest-rates','https://home.treasury.gov/website-policies-and-notices','https://www.bea.gov/about/policies-and-information','https://www.bea.gov/help/guidelines-for-citing-bea','https://www.bea.gov/help/faq/124','https://www.bls.gov/developers/termsOfService.htm','https://api.bls.gov/publicAPI/v2/','https://www.federalreserve.gov/datadownload/Choose.aspx?rel=H15','https://oui.doleta.gov/unemploy/claims.asp','https://www.dol.gov/agencies/eta/ui-claims'] if len(sys.argv)==1 else [
-'https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml?data=daily_treasury_yield_curve&field_tdr_date_value=2026',
-'https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml?data=daily_treasury_real_yield_curve&field_tdr_date_value=2026',
-'https://www.federalreserve.gov/datadownload/Output.aspx?rel=H41&filetype=csv&label=include&layout=seriescolumn&lastobs=2',
-'https://www.federalreserve.gov/datadownload/Output.aspx?rel=H10&filetype=csv&label=include&layout=seriescolumn&lastobs=2',
-'https://apps.bea.gov/national/Release/TXT/Section1all_csv.zip',
-'https://apps.bea.gov/national/Release/TXT/Section2all_csv.zip',
-'https://oui.doleta.gov/unemploy/csv/ar539.csv',
-'https://oui.doleta.gov/unemploy/claims_data.asp',
-'https://api.bls.gov/publicAPI/v1/timeseries/data/LNS14000000?startyear=2025&endyear=2026']
-for u in urls:
-    try:s=read(u)
-    except Exception as e:s=str(e)
-    print('::notice::'+u+' '+s.replace('%','%25').replace('\n',' ').replace('\r',' '),flush=True)
-    time.sleep(.65)
+"""Public notices and government bulk download formats."""
+import urllib.request, re, time, sys, html
+urls=['https://home.treasury.gov/', 'https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml?data=daily_treasury_real_yield_curve&field_tdr_date_value=2026','https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml?data=daily_treasury_yield_curve&field_tdr_date_value=2026','https://oui.doleta.gov/unemploy/claims.asp','https://oui.doleta.gov/unemploy/DataDownloads.asp','https://www.dol.gov/general/aboutdol/website-policies','https://www.bea.gov/about/policies-and-information/data-dissemination','https://www.bea.gov/help/guidelines-for-citing-bea','https://www.bea.gov/itable/national-gdp-and-personal-income','https://www.bea.gov/data/income-saving/corporate-profits'] if len(sys.argv)==1 else ['https://apps.bea.gov/national/Release/TXT/'+n for n in ('NipaDataQ.txt','NipaDataM.txt','NipaNotes.txt','NipaDataQ.zip')]+['https://apps.bea.gov/national/Release/XLS/Section1all_xls.xlsx','https://apps.bea.gov/national/Release/XLS/Section2all_xls.xlsx','https://www.bea.gov/data/consumer-spending/price-index-excluding-food-and-energy','https://www.bea.gov/open-data','https://www.dol.gov/agencies/eta/data','https://www.dol.gov/agencies/eta/ui-claims-data']
+for url in urls:
+    try:
+        with urllib.request.urlopen(url,timeout=12) as res:
+            raw=res.read(1000000)
+            s=raw.decode('utf8','ignore')
+            if '<html' in s.lower():
+                links=[x for x in re.findall(r'(?:href|action)=["\x27]([^"\x27]*)',s,re.I) if re.search(r'polic|legal|copyright|notice|download|\.txt|\.zip|\.csv|\.xls|\.do\?|claim|\.cgi',x,re.I)]
+                txt=' '.join(html.unescape(re.sub('<[^>]*>',' ',re.sub('(?is)<(script|style).*?</\\1>','',s))).split())
+                info=txt[:50]+' '+str(list(dict.fromkeys(links))[:28])+' '+' '.join(re.findall('(?i).{0,55}(?:public domain|redistribut|copyright|free to|licens|attribution|terms of service|without charge|citation).{0,130}',txt)[:5])
+            elif '<feed' in s:info=str(sorted(set(re.findall('<d:(\\w+)',s))))+' next '+str('rel="next"' in s)
+            else: info=res.headers.get_content_type()+' '+str(raw[:145])
+    except Exception as e: info=str(e)
+    print('::notice::'+url+' '+info[:1900].replace('%','%25'),flush=True)
+    time.sleep(.8)
