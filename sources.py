@@ -94,7 +94,7 @@ def allowed(key, action):
                 p.get('credit') and p.get('terms') and p['permissions'].get(action) is True)
 
 
-NY_PATHS = ('rates/unsecured/effr/search.json','rp/reverserepo/all/results/search.json')
+NY_PATHS = ('rates/unsecured/effr/search.json','rp/results/search.json')
 
 # id, series, rights group, provider frequency, original unit, scale
 FED = {}
