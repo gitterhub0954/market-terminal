@@ -19,7 +19,7 @@ def metadata(sid):
 
 
 if __name__ == '__main__':
-    errors = []
+    errors, descriptions = [], []
     for sid in [entry[0] for entry in FRED.values()] + list(REFERENCE_ONLY):
         try:
             description = metadata(sid)
@@ -28,7 +28,11 @@ if __name__ == '__main__':
             errors.append(sid)
             print(f'::warning::{sid} {type(exc).__name__}')
         else:
-            print('::notice::' + description.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'))
+            descriptions.append(description)
         time.sleep(.65)
+    # Actions keeps at most ten notice annotations per step.
+    for i in range(0, len(descriptions), 4):
+        block = '\n'.join(descriptions[i:i + 4])
+        print('::notice::' + block.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'))
     if errors:
         raise SystemExit('Missing metadata for ' + ', '.join(errors))

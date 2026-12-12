@@ -15,7 +15,7 @@ const spec = [
     "USD",
     null,
     "Währung",
-    "Währungsrisiko für Euro-Anleger.",
+    "US-Dollar je Euro am Kassamarkt. Ein höherer Kurs bedeutet einen stärkeren Euro.",
     "DEXUSEU",
   ],
   [
@@ -65,7 +65,7 @@ const spec = [
     "%",
     null,
     "Zinsen",
-    "Langfristige nominale US-Staatsanleiherendite.",
+    "Nominale Rendite von US-Staatsanleihen mit konstanter Laufzeit von 30 Jahren.",
     "DGS30",
   ],
   [
@@ -85,7 +85,7 @@ const spec = [
     "%",
     null,
     "Geldpolitik",
-    "Effektiver Tagesgeldsatz, nicht Zielband.",
+    "Effektiver US-Tagesgeldsatz (Federal Funds), einschließlich Wochenenden.",
     "DFF",
   ],
   [
@@ -95,7 +95,7 @@ const spec = [
     "%",
     null,
     "Zinsen",
-    "Reagiert auf erwartete Geldpolitik.",
+    "Nominale US-Treasury-Rendite mit konstanter Laufzeit von zwei Jahren. Sie reagiert auf die erwartete Geldpolitik.",
     "DGS2",
   ],
   [
@@ -105,7 +105,7 @@ const spec = [
     "%",
     null,
     "Zinsen",
-    "Langfristiger Diskontsatz.",
+    "Nominale US-Treasury-Rendite mit konstanter Laufzeit von zehn Jahren.",
     "DGS10",
   ],
   [
@@ -115,7 +115,7 @@ const spec = [
     "%",
     null,
     "Realzinsen",
-    "Reale Finanzierungskosten.",
+    "Rendite inflationsindexierter US-Staatsanleihen (TIPS) mit konstanter Laufzeit von zehn Jahren.",
     "DFII10",
   ],
   [
@@ -125,7 +125,7 @@ const spec = [
     "PP",
     null,
     "Zinsstruktur",
-    "Nicht isoliert als Rezessionssignal interpretieren.",
+    "Rendite zehnjähriger abzüglich zweijähriger US-Staatsanleihen in Prozentpunkten. Negative Werte zeigen eine inverse Zinsstruktur.",
     "T10Y2Y",
   ],
   [
@@ -135,19 +135,17 @@ const spec = [
     "%",
     null,
     "Inflation",
-    "Kerninflation; monatliche Veröffentlichung.",
+    "Veränderung des saisonbereinigten US-Konsumpreisindex für persönliche Konsumausgaben ohne Lebensmittel und Energie gegenüber dem Vorjahresmonat.",
     "PCEPILFE",
-    1,
-    "yoy",
   ],
   [
     "claims",
     "Initial Jobless Claims",
     "Macro",
-    "Personen",
+    "Anträge",
     null,
     "Arbeitsmarkt",
-    "Wöchentliche Erstanträge.",
+    "Saisonbereinigte Zahl der Erstanträge auf US-Arbeitslosenhilfe für die Woche bis Samstag.",
     "ICSA",
   ],
   [
@@ -157,7 +155,7 @@ const spec = [
     "%",
     null,
     "Arbeitsmarkt",
-    "Monatlicher US-Arbeitsmarkt.",
+    "Saisonbereinigter Anteil der Arbeitslosen an den zivilen Erwerbspersonen in den USA.",
     "UNRATE",
   ],
   [
@@ -176,9 +174,8 @@ const spec = [
     "Bio. USD",
     null,
     "Zentralbankbilanz",
-    "Wöchentliche Fed-Bilanzsumme.",
+    "Konsolidierte Bilanzsumme der Federal Reserve am Mittwoch in Billionen US-Dollar.",
     "WALCL",
-    0.000001,
   ],
   [
     "tga",
@@ -189,7 +186,6 @@ const spec = [
     "Staatskonto",
     "Wöchentlicher TGA-Bestand.",
     "WTREGEN",
-    0.001,
   ],
   [
     "rrp",
@@ -239,7 +235,7 @@ const tabs = [
 const fmt = (n, u) =>
   Number(n).toLocaleString("de-AT", {
     maximumFractionDigits:
-      u === "Personen"
+      u === "Anträge"
         ? 0
         : u === "USD" && Math.abs(n) < 5
           ? 4
@@ -247,7 +243,7 @@ const fmt = (n, u) =>
             ? 3
             : 2,
     minimumFractionDigits: 0,
-  }) + (u === "Punkte" || u === "Personen" || u === "Index" ? "" : " " + u);
+  }) + (u === "Punkte" || u === "Anträge" || u === "Index" ? "" : " " + u);
 const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,

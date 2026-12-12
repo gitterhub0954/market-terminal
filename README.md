@@ -31,11 +31,13 @@ Der erste Browserlauf simuliert alle Datenquellen. Der zweite setzt einen vollst
 
 | Quelle | Verwendung |
 | --- | --- |
-| [FRED](https://fred.stlouisfed.org/) | 21 Reihen mit IDs und Umrechnungen in `build.py`. Einschließlich [EIA Brent](https://fred.stlouisfed.org/series/DCOILBRENTEU) in USD je Barrel, Core PCE und BEA-Unternehmensgewinnen als Vorjahresänderungen. Bei Monats- und Quartalsreihen bezeichnet das Datum den Beobachtungszeitraum. |
+| [FRED](https://fred.stlouisfed.org/) | 21 Reihen mit IDs und Umrechnungen in `build.py`. Der [Brent-Spotpreis der EIA](https://fred.stlouisfed.org/series/DCOILBRENTEU) wird in USD je Barrel angezeigt. Für [Core PCE](https://fred.stlouisfed.org/series/PCEPILFE) und [CP](https://fred.stlouisfed.org/series/CP) liefert FRED mit `pc1` die prozentuale Veränderung zum Vorjahresmonat bzw. Vorjahresquartal. Bei Monats- und Quartalsreihen bezeichnet das Datum den Beobachtungszeitraum. |
 | [Coin Metrics Community](https://github.com/coinmetrics/data) · [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) | BTC-Tagesdaten aus dem CSV-Archiv, ergänzt über die [Community-API](https://docs.coinmetrics.io/). Gefiltert und um eigene Kennzahlen ergänzt. Bei einem API-Ausfall bleibt die datierte Archivhistorie erhalten. |
 | [CFTC TFF Futures Only](https://publicreportinghub.cftc.gov/d/gpe5-46if) | Wöchentliche Netto-Positionen für 13874A relativ zum Open Interest. Rang je Gruppe anhand von mindestens 250 früheren Werten innerhalb von fünf Jahren. Keine SentimenTrader-Confidence. |
 | [Alternative.me](https://alternative.me/crypto/fear-and-greed-index/) | Crypto Fear & Greed mit Attribution. Keine CNN-Aktienmarktstimmung. |
 | [TradingView](https://www.tradingview.com/widget/) | Interaktive Anbietercharts und ETF-Vergleiche. Keine Extraktion oder lokale Weitergabe der Kursdaten. Lizenz, Region, Werbeblocker und Symbolunterstützung können die Anzeige begrenzen. |
+
+**Unternehmensgewinne.** CP misst die US-Unternehmensgewinne nach Steuern ohne Anpassungen für Vorratsbewertung (IVA) und Kapitalverzehr (CCAdj). Die Kennzahl beschreibt vergangene Gewinne und fließt nicht als Gewinnrevision in das Regime-Modell ein.
 
 **Berechnungen.** WALCL in Mio. USD wird in Bio. USD umgerechnet. WTREGEN in Mio. und RRPONTSYD in Mrd. USD werden zuerst in Mrd. vereinheitlicht und dann in Bio. abgezogen. Nur Eingaben vom Stichtag oder maximal sechs Tage davor zählen. Die realisierte Zinsvolatilität ist die Stichproben-Standardabweichung von 20 täglichen Renditedifferenzen in Basispunkten mal √252. Sie misst andere Risiken als MOVE.
 
