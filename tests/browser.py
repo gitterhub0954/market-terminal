@@ -159,12 +159,12 @@ def check_fundamentals(page, engine, w, shot):
             const rows=shillerRows.slice();
             return rows.every((r,i)=>i>=120 || r.pe_percentile===undefined);
         }''')
-        page.route('**/s-and-p-500/main/data/data.csv',lambda r:r.fulfill(status=503))
+        page.route('**/fixture/shiller.csv',lambda r:r.fulfill(status=503))
         page.evaluate('resetValuation();mountFundamentals()')
         root.locator('#fund-retry').wait_for()
         assert not monitor.locator('svg').count()
         assert root.locator('.sector-map tbody tr').count()==11
-        page.unroute('**/s-and-p-500/main/data/data.csv')
+        page.unroute('**/fixture/shiller.csv')
         root.locator('#fund-retry').click()
         monitor.locator('svg').wait_for()
 
@@ -311,6 +311,14 @@ def check_proxy(page):
 
 
 def check_model(page):
+    assert page.evaluate("""() => {
+       const jobs=[{name:"deploy",run_id:3,run_attempt:2,conclusion:"success",steps:[
+        {name:"Publish dashboard",conclusion:"success",completed_at:"2026-01-02T03:04:05Z"}]}];
+       return publication(jobs,3,2).includes("03:04") && !publication(jobs,3,1) && !publication(jobs,4,2) &&
+              !publication([{...jobs[0],conclusion:"failure"}],3,2) && !browserAllowed("unknown")&&
+              disabled("nfci") && !series.nfcicredit && stale("fear",{date:"2000-01-01"}) &&
+              missing([{date:"2020-01-01"},{date:"2020-07-01"}],"tight")===1;
+    }""")
     # Check display units independently of the values in the mocked feed.
     expected = {
         ("Tag", "%"): "DFII5 DGS2 DGS5 DCPN30 RIFSPPNA2P2D30NB DGS10 DGS30 DFII10",
@@ -377,7 +385,7 @@ def test(browser, engine, w, h, url):
             if mode[0] == 'missing':
                 return r.fulfill(status=503)
             return r.fulfill(json=feed())
-        if u=='https://raw.githubusercontent.com/datasets/s-and-p-500/main/data/data.csv':
+        if u==url+'fixture/shiller.csv':
             if LIVE:
                 raise AssertionError('No Shiller fetch permitted')
             return r.fulfill(body=mock_shiller(),content_type='text/csv',headers={'Access-Control-Allow-Origin':'*'})
@@ -392,6 +400,14 @@ def test(browser, engine, w, h, url):
     if errors: raise AssertionError(errors)
     page.wait_for_selector('#status:text("Reihen")')
     check_model(page)
+    if LIVE and engine=='chromium' and w==390:
+        audit = page.evaluate('''() => ({
+           updated:snapshot.updated, coverage:regimeModel().coverage,
+           rows:directory().filter(r=>!!snapshot.ids[r.id]),
+           version:snapshot.version
+        })''')
+        Path('audit.json').write_text(json.dumps(audit,ensure_ascii=False))
+        print('::notice::Market Regime coverage '+str(audit['coverage'])+' percent', flush=True)
     def shot(name):
         prefix = 'build' if LIVE else 'simulation'
         if not LIVE:

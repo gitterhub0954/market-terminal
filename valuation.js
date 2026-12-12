@@ -1,6 +1,5 @@
-// The PDDL package is read by the visitor. The site does not mirror Shiller's workbook.
-const shillerPackage =
-  "https://raw.githubusercontent.com/datasets/s-and-p-500/main/data/data.csv";
+// Offline regression fixtures only. Excluded from the public build.
+const shillerPackage = "./fixture/shiller.csv";
 const finite = Number.isFinite;
 function multiple(price, earnings) {
   return finite(price) && price > 0 && finite(earnings) && earnings > 0

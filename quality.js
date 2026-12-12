@@ -8,8 +8,8 @@ const OK = "Aktuell",
   OPEN = "Nicht angebunden",
   EXTERNAL = "Externe Anzeige nicht verifiziert",
   STATIC = "Statische Arbeitshypothese";
-function licensed(key, rights) {
-  const p = snapshot.sources?.[key];
+function licensed(key, rights, data = snapshot) {
+  const p = data.sources?.[key];
   return (
     !!p?.checked &&
     !!p.credit &&
@@ -27,12 +27,13 @@ function browserAllowed(key) {
         "https://api.alternative.me/fng/?limit=0&format=json")
   );
 }
-function disabled(id) {
-  const sources = snapshot.ids?.[id];
+function disabled(id, data = snapshot) {
+  const sources = data.ids?.[id];
   return (
     !sources?.length ||
     sources.some(
-      (k) => !licensed(k, ["fetch", "store", "process", "derive", "publish"]),
+      (k) =>
+        !licensed(k, ["fetch", "store", "process", "derive", "publish"], data),
     )
   );
 }
@@ -224,6 +225,7 @@ function directory() {
           ? stamp(jobs.map((j) => j.success).sort()[0])
           : "—",
       last: last?.date,
+      published: last?.published,
       first: rows[0]?.date,
       n: rows.length,
       gaps: missing(rows, id),
@@ -381,8 +383,8 @@ function updateStrip() {
   el.hidden = tab !== "Overview";
   if (el.hidden || !snapshot.updated) return;
   const t = totals(directory());
-  el.innerHTML = `<button data-tab="Data Quality">Data Quality ↗</button><span>Veröffentlichter Snapshot vom ${stamp(snapshot.updated)} UTC · ${t.Veraltet} veraltet · ${t.Offen} offen · ${t.Unvollständig} unvollständig · ${t["Gesperrte Indikatoren"]} gesperrt · Modell ${t.Modellabdeckung}</span>
- <small>Erstellzeit des letzten ausgelieferten Builds. Veröffentlichungszeit und spätere Abrufversuche unbekannt. <a href="https://github.com/gitterhub0954/market-terminal/actions">Workflow prüfen</a></small>`;
+  el.innerHTML = `<button data-tab="Data Quality">Data Quality ↗</button><span>Veröffentlichter Snapshot vom ${stamp(snapshot.updated)} UTC · ${t.Veraltet} veraltet · ${t.Offen} offen · ${t.Unvollständig} unvollständig · ${t["Gesperrte Indikatoren"]} gesperrt · ${t.Abruffehler} Abruffehler · Modell ${t.Modellabdeckung}</span>
+ <small>${esc(workflowInfo || "Veröffentlichungszeit nicht bestätigt.")} Spätere Datenabrufe außerhalb dieses Snapshots sind unbekannt. <a href="https://github.com/gitterhub0954/market-terminal/actions">Workflow prüfen</a></small>`;
 }
 
 const columns = {
@@ -521,7 +523,7 @@ function sourceDetails(rows) {
  <p>${Object.entries(p.permissions)
    .map(([k, v]) => operations[k] + " " + (v ? "✓" : "–"))
    .join(" · ")}</p>
- <p>${esc(p.note)} Quellenangabe · ${esc(p.credit)}</p><p>${esc(stats || (k === "tv" ? EXTERNAL : k === "alt" ? deps[0]?.state : "Keine Abrufe"))}</p>
+ <p>${esc(p.note)} Quellenangabe · ${esc(p.credit)}</p><p>${esc(stats || (k === "tv" ? EXTERNAL : k === "alt" ? deps[0]?.state : k === "actions" ? workflowInfo || "Kein bestätigter Deploy-Status" : "Keine Abrufe"))}</p>
  <p>${
    used.length
      ? used.map((r) => r.first).sort()[0] +
@@ -570,4 +572,75 @@ function earningsView() {
  ${grid(["profits", "adjustedGrowth", "adjusted"].map(find))}
  <details class="panel"><summary>BEA · FRED und ALFRED</summary><p>Quartalsbeginn als Stichtag, saisonbereinigte Jahresrate. CP und CPATAX sind zwei Fassungen mit unterschiedlichen Anpassungen. Der Vergleich nutzt jeweils revidierte Istwerte. Die ALFRED-Historie enthält ${snapshot.editions?.adjusted?.length || 0} Datenstände. Keine Gewichtung im Regime-Modell.</p></details>
  <h2>Bewertung und Sektoren</h2><p class="muted">Die V0.8-Quellen für Bewertungsreihen und Branchenkennzahlen sind gesperrt. Die betroffenen Kennzahlen und Gründe stehen im Verzeichnis.</p><button data-tab="Data Quality">Data Quality ↗</button></div>`;
+}
+
+let workflowInfo = "",
+  checkedActions = 0;
+function publication(jobs, run, attempt) {
+  const job = jobs.find(
+    (j) =>
+      j.name === "deploy" &&
+      j.run_id === run &&
+      j.run_attempt === attempt &&
+      j.conclusion === "success",
+  );
+  const step = job?.steps.find(
+    (s) => s.name === "Publish dashboard" && s.conclusion === "success",
+  );
+  return step?.completed_at
+    ? "Erfolgreich veröffentlicht am " + stamp(step.completed_at) + " UTC."
+    : "";
+}
+async function checkWorkflow() {
+  const { run, attempt } = snapshot.release || {};
+  const base =
+    "https://api.github.com/repos/gitterhub0954/market-terminal/actions/";
+  if (
+    location.hostname !== "gitterhub0954.github.io" ||
+    !browserAllowed("actions") ||
+    snapshot.sources.actions.url !== base ||
+    !Number.isSafeInteger(run) ||
+    run <= 0 ||
+    !Number.isSafeInteger(attempt) ||
+    attempt <= 0 ||
+    Date.now() - checkedActions < 900000
+  )
+    return;
+  checkedActions = Date.now();
+  const read = async (path) => {
+    const res = await fetch(base + path, {
+      referrerPolicy: "no-referrer",
+      redirect: "error",
+      cache: "no-store",
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) throw Error();
+    return res.json();
+  };
+  let message = "";
+  try {
+    const jobs = await read("runs/" + run + "/attempts/" + attempt + "/jobs");
+    message = publication(jobs.jobs, run, attempt);
+    const runs = await read("workflows/update.yml/runs?branch=main&per_page=5");
+    const latest = runs.workflow_runs.find((r) =>
+      ["schedule", "push", "workflow_dispatch"].includes(r.event),
+    );
+    if (
+      latest &&
+      (latest.id > run || (latest.id === run && latest.run_attempt > attempt))
+    ) {
+      message +=
+        " Neuerer Workflow gestartet am " +
+        stamp(latest.run_started_at) +
+        " UTC, Status " +
+        (latest.conclusion || latest.status) +
+        ".";
+    }
+  } catch {
+    /* The snapshot itself never proves deployment time or freshness. */
+  }
+  if (snapshot.release?.run === run && snapshot.release?.attempt === attempt) {
+    workflowInfo = message;
+    updateStrip();
+  }
 }

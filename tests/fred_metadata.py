@@ -4,7 +4,8 @@ import os
 import time
 from urllib.parse import urlencode
 
-from build import FRED, fetch
+from build import fetch
+from sources import FED, permitted
 
 REFERENCE_ONLY = ('VIXCLS', 'BAMLH0A0HYM2', 'BAMLC0A0CM', 'BAMLH0A3HYC', 'BAMLH0A2HYB')
 
@@ -20,7 +21,7 @@ def metadata(sid):
 
 if __name__ == '__main__':
     errors, descriptions = [], []
-    for sid in [entry[0] for entry in FRED.values()] + ['CPATAX'] + list(REFERENCE_ONLY):
+    for sid in [v['code'] for k,v in FED.items() if permitted(k)]:
         try:
             description = metadata(sid)
         except (OSError, KeyError, TypeError, ValueError) as exc:

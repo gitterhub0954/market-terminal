@@ -372,13 +372,21 @@ async function load() {
       : "unbekannt";
     if (data.version !== "0.8.1" || !data.ids || !data.sources)
       throw Error("Falscher Snapshot");
-    snapshot = data;
-    series = Object.fromEntries(
+    const accepted = Object.fromEntries(
       Object.entries(clean).filter(
-        ([id]) => data.ids[id]?.length && !disabled(id),
+        ([id]) => data.ids[id]?.length && !disabled(id, data),
       ),
     );
-    if (!Object.keys(series).length) throw Error("Leere Daten");
+    if (
+      !Object.keys(accepted).length ||
+      !Number.isFinite(+stamp) ||
+      +stamp > Date.now() + 60000
+    )
+      throw Error("Ungültiger Stand");
+    if (snapshot.updated !== data.updated) workflowInfo = "";
+    snapshot = data;
+    series = accepted;
+    checkWorkflow();
     const old = Object.keys(series).filter((id) =>
       stale(id, series[id].at(-1)),
     ).length;

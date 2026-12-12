@@ -56,15 +56,17 @@ jobs:
         env:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
         run: python3 build.py
+      - name: Test real snapshot in Chromium and WebKit with external embeds isolated
+        run: |
+          python3 tests/browser.py --built
       - uses: actions/upload-artifact@v6
         if: github.ref == 'refs/heads/main'
         with:
           name: observations-${{ github.run_id }}-${{ github.run_attempt }}
-          path: _site/data.json
+          path: |
+            _site/data.json
+            audit.json
           retention-days: 30
-      - name: Test real snapshot in Chromium and WebKit with external embeds isolated
-        run: |
-          python3 tests/browser.py --built
       - name: Live diagnostics for optional external widgets
         if: github.event_name == 'workflow_dispatch'
         continue-on-error: true
@@ -95,30 +97,3 @@ jobs:
       - name: Publish dashboard
         id: publish
         uses: actions/deploy-pages@v4
-
-  review-images:
-    if: github.ref == 'refs/heads/feature/quality-v0.8.1' && github.event_name == 'workflow_dispatch'
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      actions: read
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/download-artifact@v7
-        with:
-          name: snapshot-screenshots
-          path: test-results
-      - name: Include only the reviewed new panels on the development branch
-        run: |
-          mkdir -p docs/v081
-          for size in 390 820 1180; do
-            for view in fear creditStress quality momentum; do
-              cp "test-results/build-chromium-$size-$view.png" "docs/v081/$size-$view.png"
-            done
-          done
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/v081
-          git commit -m 'Include mobile review captures from the verified V0.8.1 build'
-          git push origin HEAD:refs/heads/feature/quality-v0.8.1

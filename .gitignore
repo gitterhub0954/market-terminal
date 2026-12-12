@@ -2,3 +2,4 @@ _site/
 __pycache__/
 test-results/
 .observations/
+audit.json
