@@ -1,6 +1,8 @@
-# Market Intelligence · V0.6
+# Market Intelligence · V0.7
 
 Persönliches, nicht kommerzielles Research-Dashboard für GitHub Pages. Keine Orderfunktionen, keine persönlichen Finanzdaten. Alle bereitgestellten Kurse und Beobachtungen sind zeitverzögert.
+
+**Neu in V0.7** · 16 CFTC-Auswertungen, drei zusätzliche Fed-Reihen, zwei Kredit- und Zinsproxies, erweiterte Anbietercharts und eine getrennte lokale CSV-Auswertung. [Methoden, Datenrechte, Grenzen und Dateiformat](docs/indicators-v07.md)
 
 ## Entwicklung und Veröffentlichung
 
@@ -25,15 +27,15 @@ BROWSERS=chromium,webkit python3 tests/browser.py
 python3 tests/browser.py --built
 ```
 
-Der erste Browserlauf simuliert alle Datenquellen. Der zweite setzt einen vollständigen Build voraus und liest dessen Daten. In beiden Läufen werden externe Widget-Aufrufe abgefangen. Bei manuellem Start protokolliert der Workflow die offiziellen FRED-Titel, Einheiten, Frequenzen und Saisonbereinigungen für die 21 importierten Reihen und fünf Referenzen. Er prüft zusätzlich in Chromium, ob CFTC und Alternative.me parsebare Daten liefern und ob TradingView einen Frame einbettet. Fehler dieser externen Zusatzdienste werden separat gemeldet. Eine geladene Einbettung belegt keinen bestimmten lizenzpflichtigen Kurs. Die Bildschirmgrößen sind CSS-Viewports, keine physischen Geräte.
+Der erste Browserlauf simuliert alle Datenquellen. Der zweite setzt einen vollständigen Build voraus und liest dessen Daten. In beiden Läufen werden externe Widget-Aufrufe abgefangen. Bei manuellem Start protokolliert der Workflow die offiziellen FRED-Titel, Einheiten, Frequenzen und Saisonbereinigungen für die 24 importierten Reihen und fünf Referenzen. Er prüft zusätzlich in Chromium, ob CFTC und Alternative.me parsebare Daten liefern und ob TradingView einen Frame einbettet. Fehler dieser externen Zusatzdienste werden separat gemeldet. Eine geladene Einbettung belegt keinen bestimmten lizenzpflichtigen Kurs. Die Bildschirmgrößen sind CSS-Viewports, keine physischen Geräte.
 
 ## Quellen und Grenzen
 
 | Quelle | Verwendung |
 | --- | --- |
-| [FRED](https://fred.stlouisfed.org/) | 21 Reihen mit IDs und Umrechnungen in `build.py`. Der [Brent-Spotpreis der EIA](https://fred.stlouisfed.org/series/DCOILBRENTEU) wird in USD je Barrel angezeigt. Für [Core PCE](https://fred.stlouisfed.org/series/PCEPILFE) und [CP](https://fred.stlouisfed.org/series/CP) liefert FRED mit `pc1` die prozentuale Veränderung zum Vorjahresmonat bzw. Vorjahresquartal. Bei Monats- und Quartalsreihen bezeichnet das Datum den Beobachtungszeitraum. |
+| [FRED](https://fred.stlouisfed.org/) | 24 Reihen mit IDs und Umrechnungen in `build.py`. Der [Brent-Spotpreis der EIA](https://fred.stlouisfed.org/series/DCOILBRENTEU) wird in USD je Barrel angezeigt. Für [Core PCE](https://fred.stlouisfed.org/series/PCEPILFE) und [CP](https://fred.stlouisfed.org/series/CP) liefert FRED mit `pc1` die prozentuale Veränderung zum Vorjahresmonat bzw. Vorjahresquartal. Bei Monats- und Quartalsreihen bezeichnet das Datum den Beobachtungszeitraum. |
 | [Coin Metrics Community](https://github.com/coinmetrics/data) · [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) | BTC-Tagesdaten aus dem CSV-Archiv, ergänzt über die [Community-API](https://docs.coinmetrics.io/). Gefiltert und um eigene Kennzahlen ergänzt. Bei einem API-Ausfall bleibt die datierte Archivhistorie erhalten. |
-| [CFTC TFF Futures Only](https://publicreportinghub.cftc.gov/d/gpe5-46if) | Wöchentliche Netto-Positionen für 13874A relativ zum Open Interest. Rang je Gruppe anhand von mindestens 250 früheren Werten innerhalb von fünf Jahren. Keine SentimenTrader-Confidence. |
+| [CFTC TFF Futures Only](https://publicreportinghub.cftc.gov/d/gpe5-46if) | Wöchentliche Netto-Positionen relativ zum Open Interest, darunter 13874A für den E-mini S&P 500. Rang je Gruppe anhand von mindestens 250 früheren Werten innerhalb von fünf Jahren. Keine SentimenTrader-Confidence. |
 | [Alternative.me](https://alternative.me/crypto/fear-and-greed-index/) | Crypto Fear & Greed mit Attribution. Keine CNN-Aktienmarktstimmung. |
 | [TradingView](https://www.tradingview.com/widget/) | Interaktive Anbietercharts und ETF-Vergleiche. Keine Extraktion oder lokale Weitergabe der Kursdaten. Lizenz, Region, Werbeblocker und Symbolunterstützung können die Anzeige begrenzen. |
 
@@ -49,7 +51,8 @@ Die BEA meldet CP in Milliarden US-Dollar als saisonbereinigte Jahresrate. Das D
 | PCEPILFE | Saisonbereinigter PCE-Preisindex ohne Lebensmittel und Energie, monatlich, 2017 = 100 | Vorjahresänderung in % über `pc1` |
 | DEXUSEU | Kassakurs, täglich | USD je EUR |
 | DFF | Effektiver US-Tagesgeldsatz (Federal Funds Rate), täglich einschließlich Wochenenden | % |
-| DGS2, DGS10, DGS30 | Nominale Treasury-Renditen für konstante Laufzeiten von 2, 10 und 30 Jahren, täglich | % |
+| DGS2, DGS5, DGS10, DGS30 | Nominale Treasury-Renditen für konstante Laufzeiten von 2, 10 und 30 Jahren, täglich | % |
+| RIFSPPNA2P2D30NB, DCPN30 | 30-Tage-Commercial-Paper von Nichtfinanzunternehmen, A2/P2 und AA, täglich | % |
 | DFII10 | Rendite inflationsindexierter Treasuries mit zehn Jahren konstanter Laufzeit, täglich | % |
 | T10Y2Y | Renditedifferenz 10 Jahre minus 2 Jahre, täglich | FRED gibt den Spread in Prozent an. Der Zahlenwert entspricht PP. |
 | T5YIE, T10YIE | Breakeven-Inflation für 5 und 10 Jahre, täglich | % |
@@ -72,9 +75,11 @@ BTC-Drawdown bezieht sich auf das laufende Hoch der Tagesschlusswerte. Die 200-W
 
 **Regime.** Kredit 25 %, Liquidität 20 %, Gewinne 20 %, Geldpolitik 15 %, Marktbreite 10 %, Sentiment 10 %. Höchstens 60 % sind derzeit durch NFCI Credit, 91-Tage-Liquiditätsänderung und Realzins abgedeckt. Keine Doppelzählung der Gesamt-NFCI-Reihe, keine Ersetzung von Gewinnrevisionen durch rückblickende Gewinne und keine Ergänzung fehlender Dimensionen. Die Modellränge verwenden mindestens 30 frühere Werte aus höchstens fünf Jahren, Gleichstände zählen halb. Für die rein deskriptive Quartalsreihe genügen 16. Kein historisch validiertes Modell. Beobachtungsdaten sind keine Veröffentlichungszeitpunkte, Datenrevisionen schließen einen unverzerrten Backtest mit diesen Snapshots aus.
 
-**Offen.** Für Smart/Dumb Money Confidence, AAII, CNN, Forward EPS/KGV und Bitcoin-ETF-Nettoflüsse fehlt eine bestätigte, zur öffentlichen Weitergabe geeignete Anbindung. ICE-Spreads, MOVE, VIX und Aktienindizes werden nicht aus den Widgets ausgelesen. CCC minus B wird daher nicht ausgerechnet. Die Ratio von RSP zu SPY ist keine gemessene Zahl von Indexmitgliedern über ihrer 200-Tage-Linie.
+**Offen.** Für Smart/Dumb Money Confidence, AAII, CNN, Forward EPS/KGV und Bitcoin-ETF-Nettoflüsse fehlt eine bestätigte, zur öffentlichen Weitergabe geeignete Anbindung. ICE-Spreads, MOVE, VIX und Aktienindizes werden nicht aus den Widgets ausgelesen. CCC minus B lässt sich lokal mit eigenen Daten berechnen. Die Rotation von RSP gegenüber SPY zeigt keine Anzahl von Indexmitgliedern über ihrer 200-Tage-Linie.
 
 ## Visuelle Prüfung
+
+Aktuelle Screenshots liegen in den GitHub-Actions-Artefakten. Die folgenden Aufnahmen dokumentieren V0.6.
 
 Simulation mit Testwerten · [iPhone](docs/simulation-390.png) · [iPad hoch](docs/simulation-820.png) · [iPad quer](docs/simulation-1180.png)
 

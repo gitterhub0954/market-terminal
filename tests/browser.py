@@ -32,12 +32,15 @@ def feed():
     daily = [dict(date=ago(i), value=4.1 + sin(i/21)*.16+sin(i/7)*.07+sin(i*1.7)*.03)
              for i in reversed(range(750))]
     weekly = [dict(date=ago(7*i), value=5.9 + sin(i/20)*.4+sin(i/3)*.06) for i in reversed(range(280))]
+    def positions(scale, offset=0):
+        return [dict(date=r['date'],value=offset + scale * (i % 5)) for i,r in enumerate(weekly)]
     return dict(series=dict(us10=daily, real=daily, liq=weekly, nfcicredit=weekly,
                             curve=daily, fed=daily, brent=daily, btc=daily, nfci=weekly,
                             pce=daily[::30], claims=weekly, usd=daily, be5=daily,
                             profits=weekly[::13], ratevol=daily, cotGap=weekly, cotManagers=weekly,
                             cotSmall=weekly, vixFunds=weekly, tech=weekly, btcManagers=weekly,
-                            posAbove40=weekly, posAbove10=weekly, posNet=weekly, posExtremes=weekly,
+                            posAbove40=positions(25), posAbove10=positions(-25,100),
+                            posNet=positions(2,-4), posExtremes=positions(-1,2),
                             cpRisk=daily, rateBasket=daily, cpaa=daily, cpa2=daily, us5=daily),
                 errors=[], updated=ago(0))
 
