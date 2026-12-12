@@ -46,7 +46,6 @@ const spec = [
     null,
     "Inflationserwartung",
     "Marktbasierte Inflationskompensation inklusive Risikoprämien.",
-    "T5YIE",
   ],
   [
     "be10",
@@ -56,7 +55,6 @@ const spec = [
     null,
     "Inflationserwartung",
     "Marktbasierte Inflationskompensation inklusive Risikoprämien.",
-    "T10YIE",
   ],
   [
     "us30",
@@ -85,8 +83,7 @@ const spec = [
     "%",
     null,
     "Geldpolitik",
-    "Effektiver US-Tagesgeldsatz (Federal Funds), einschließlich Wochenenden.",
-    "DFF",
+    "Effektiver US-Tagesgeldsatz (Federal Funds), EFFR der New York Fed an Geschäftstagen.",
   ],
   [
     "us2",
@@ -126,7 +123,6 @@ const spec = [
     null,
     "Zinsstruktur",
     "Rendite zehnjähriger abzüglich zweijähriger US-Staatsanleihen in Prozentpunkten. Negative Werte zeigen eine inverse Zinsstruktur.",
-    "T10Y2Y",
   ],
   [
     "pce",
@@ -165,7 +161,7 @@ const spec = [
     "Bio. USD",
     null,
     "Liquidität",
-    "Fed-Bilanz am Mittwoch abzüglich TGA-Wochendurchschnitt und ON RRP. Je Abzug zählt die letzte Beobachtung am oder vor dem Stichtag (maximal sechs Tage alt).",
+    "Fed-Bilanz am Mittwoch abzüglich TGA-Wochendurchschnitt und ON RRP. Die Stichtage müssen exakt übereinstimmen.",
   ],
   [
     "fedassets",
@@ -195,7 +191,6 @@ const spec = [
     null,
     "Geldmarkt",
     "Volumen der Übernacht-Reverse-Repos der Fed mit US-Staatsanleihen, in Milliarden US-Dollar.",
-    "RRPONTSYD",
   ],
   [
     "usd",
@@ -232,6 +227,7 @@ const tabs = [
   "Rotation",
   "Crypto",
   "Research",
+  "Data Quality",
 ];
 const fmt = (n, u) =>
   Number(n).toLocaleString("de-AT", {
@@ -436,9 +432,16 @@ spec.push(
 );
 const DAY = 86400000;
 const frequency = (id) =>
-  cotCodes[id] || ["aaii", "naaim"].includes(id)
+  cotCodes[id] || id === "fear" || ["aaii", "naaim"].includes(id)
     ? "Woche"
-    : id === "profits"
+    : [
+          "profits",
+          "tight",
+          "late",
+          "adjusted",
+          "adjustedGrowth",
+          "creditStress",
+        ].includes(id)
       ? "Quartal"
       : ["sahm", "pce", "unemp"].includes(id)
         ? "Monat"

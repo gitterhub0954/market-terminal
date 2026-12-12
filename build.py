@@ -326,7 +326,7 @@ def collect(key, cache=None):
             values = fn(*[series[k] for k in inputs])
             if values:
                 series[name] = analytics.validate(values,TODAY)
-    derive('liq',['fedassets','tga','rrp'],liquidity)
+    derive('liq',['fedassets','tga','rrp'],lambda *a:aligned(a,lambda b,t,r:b-(t+r)/1000))
     derive('ratevol',['us10'],rate_vol)
     derive('rateBasket',['us2','us5','us10','us30'],lambda *a:rate_basket(a))
     for name,left,right in [('cpRisk','cpa2','cpaa'),('be10','us10','real'),('be5','us5','real5'),('curve','us10','us2')]:

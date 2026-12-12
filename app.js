@@ -29,7 +29,7 @@ function regimeView(full = false) {
     })
     .join(
       "",
-    )}</div></details><p class="regime-note">Teilscore aus vorhandenen Dimensionen, kein vollständiges Markturteil. Kein Handelsindikator.</p><details ${full ? "open" : ""}><summary>Methodik und Grenzen</summary><p>Kredit: 100 minus Perzentil des Chicago Fed NFCI Credit Subindex (Proxy, kein Credit Spread). Liquidität: Perzentil der absoluten 91-Tage-Veränderung des US-Net-Liquidity-Proxys. Realzinsen: 100 minus Perzentil des 10-jährigen US-Realzinses. Referenz: bis zu fünf Jahre vor dem letzten Datenpunkt, mindestens 30 Beobachtungen. Gleichstände zählen halb. Höhere Liquiditätsdynamik und niedrigere Realzinsen gelten im Modell als relativ unterstützend. Das ist eine vereinfachte Annahme, nicht universell gültig.</p><p>Teilscore = Summe der verfügbaren gewichteten Dimensionswerte / Summe ihrer Gewichte. Ursprüngliche Gewichte sind vorläufig. Fehlende Dimensionen erhalten weder null noch 50 Punkte; der vollständige Score bleibt leer. Pro Dimension zählt nur eine Reihe. Ab 15 Tagen Alter bei Wochenwerten bzw. 8 Tagen bei Realzinsen entfällt die Dimension. CP misst die Veränderung bereits erzielter Nachsteuergewinne ohne IVA und CCAdj. Für die Gewinndimension fehlen Revisionen der Gewinnerwartungen. Die CFTC-Rangdifferenz erfasst auch Absicherungsgeschäfte. Vier teils überlappende Indexfutures messen keine Kursbreite der Einzelaktien. Beide bleiben wie Crypto-Sentiment außerhalb des Modells. Datenstände können voneinander abweichen. Kein Backtest; revidierte FRED-Daten sind keine Point-in-Time-Historie.</p></details></div>`;
+    )}</div></details><p class="regime-note">Teilscore aus vorhandenen Dimensionen, kein vollständiges Markturteil. Kein Handelsindikator.</p><details ${full ? "open" : ""}><summary>Methodik und Grenzen</summary><p>NFCI Credit ist aus Lizenzgründen deaktiviert. Bisherige Kreditregel: 100 minus Perzentil des Chicago Fed NFCI Credit Subindex (Proxy, kein Credit Spread). Liquidität: Perzentil der absoluten 91-Tage-Veränderung des US-Net-Liquidity-Proxys. Realzinsen: 100 minus Perzentil des 10-jährigen US-Realzinses. Referenz: bis zu fünf Jahre vor dem letzten Datenpunkt, mindestens 30 Beobachtungen. Gleichstände zählen halb. Höhere Liquiditätsdynamik und niedrigere Realzinsen gelten im Modell als relativ unterstützend. Das ist eine vereinfachte Annahme, nicht universell gültig.</p><p>Teilscore = Summe der verfügbaren gewichteten Dimensionswerte / Summe ihrer Gewichte. Ursprüngliche Gewichte sind vorläufig. Fehlende Dimensionen erhalten weder null noch 50 Punkte; der vollständige Score bleibt leer. Pro Dimension zählt nur eine Reihe. Ab 15 Tagen Alter bei Wochenwerten bzw. 8 Tagen bei Realzinsen entfällt die Dimension. CP misst die Veränderung bereits erzielter Nachsteuergewinne ohne IVA und CCAdj. Für die Gewinndimension fehlen Revisionen der Gewinnerwartungen. Die CFTC-Rangdifferenz erfasst auch Absicherungsgeschäfte. Vier teils überlappende Indexfutures messen keine Kursbreite der Einzelaktien. Beide bleiben wie Crypto-Sentiment außerhalb des Modells. Datenstände können voneinander abweichen. Kein Backtest; revidierte FRED-Daten sind keine Point-in-Time-Historie.</p></details></div>`;
 }
 
 function percentileView(a, full = false, id) {
@@ -122,7 +122,7 @@ function source(s) {
   const extra = newSource(s[0]);
   if (extra) return extra;
   if (s[0] === "liq")
-    return "FRED · WALCL, WTREGEN, RRPONTSYD · eigene Berechnung";
+    return "FRED · WALCL, WTREGEN und New York Fed · Reverse Repo Operations. Eigene Berechnung.";
   if (s[7])
     return `<a href="https://fred.stlouisfed.org/series/${s[7]}" target="_blank" rel="noopener">FRED · ${s[7]} ↗</a>`;
   return '<a href="https://github.com/coinmetrics/data">Coin Metrics Community</a> · <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> · eigene Aufbereitung';
@@ -213,14 +213,14 @@ const overview = [
   "us10",
   "real",
   "liq",
-  "nfcicredit",
+  "tight",
   "cotGap",
   "cpRisk",
   "fed",
   "curve",
-  "brent",
+  "late",
   "btc",
-  "nfci",
+  "adjustedGrowth",
   "pce",
   "be5",
   "claims",
@@ -240,20 +240,28 @@ function render() {
         `<button data-tab="${t}" class="${t === tab ? "active" : ""}" aria-pressed="${t === tab}">${t}</button>`,
     )
     .join("");
-  const group = spec.filter((s) => s[2] === tab);
+  const group = spec.filter(
+    ([k, , area]) =>
+      area === tab && !["fear", "creditStress"].includes(k) && !disabled(k),
+  );
+  updateStrip();
   switch (tab) {
     case "Overview":
       c.innerHTML = `<div class="split">${chart(find(selected))}${regimeView()}</div>
- <h2>Marktüberblick</h2>${grid(overview.map(find))}
+ <h2>Marktüberblick</h2>${grid(overview.filter((k) => !disabled(k)).map(find))}
  <h2>Marktpreise</h2>${widgetShell("overview")}
  <button data-tab="Rotation">Sektor- und Faktorrotation →</button>
  <h2>Krypto-Stimmung</h2>${fngShell()}${gaps}`;
       break;
     case "Internals":
-      c.innerHTML = `<section class="panel" id="positioning"></section><div id="cot-proxy"></div><h2>Positionsbreite · vier Indexfutures</h2><p class="muted">Anteile der Asset Manager im S&amp;P 500, Nasdaq 100, DJIA und S&amp;P 400. Kein Maß für die Kursentwicklung der Indexmitglieder.</p>${grid(positionBasket.map(find))}<h2>Aktienbreite &amp; Optionen</h2>${providerPanel(tab)}<h2>VIX · Laufzeitstruktur</h2>${widgetShell("risk")}${grid([find("vixFunds"), find("profits")])}<h2>Krypto-Stimmung</h2>${fngShell()}${gaps}`;
+      c.innerHTML = `<section class="panel" id="positioning"></section><div id="cot-proxy"></div><section id="fear" class="panel independent"></section><h2>Positionsbreite · vier Indexfutures</h2><p class="muted">Anteile der Asset Manager im S&amp;P 500, Nasdaq 100, DJIA und S&amp;P 400. Kein Maß für die Kursentwicklung der Indexmitglieder.</p>${grid(positionBasket.map(find))}<h2>Aktienbreite &amp; Optionen</h2>${providerPanel(tab)}<h2>VIX · Laufzeitstruktur</h2>${widgetShell("risk")}${grid([find("vixFunds"), find("profits")])}<h2>Krypto-Stimmung</h2>${fngShell()}${gaps}`;
+      break;
+    case "Data Quality":
+      c.innerHTML = qualityView();
+      bindQuality();
       break;
     case "Fundamentals":
-      c.innerHTML = '<div id="fundamentals"></div>';
+      c.innerHTML = earningsView();
       break;
     case "Rotation":
       c.innerHTML =
@@ -261,7 +269,9 @@ function render() {
       break;
     case "Research":
       c.innerHTML = `<h2>Research Lab</h2>${regimeView(true)}
- <h2>Forecast Tracker</h2><div class="panel"><div class="row"><span>S&amp;P 500 Ende 2027</span><strong>7.700</strong></div><div class="row"><span>Bitcoin Ende 2027</span><strong>65.000 USD</strong></div><small>Historische Arbeitshypothesen vom 12.12.2026, keine Live-Prognosen.</small></div>${gaps}`;
+ <details class="panel"><summary>Forecast Tracker · Historische Arbeitshypothesen</summary>
+ <p>Übernommen aus dem Research Lab der V0.8. Als Erstellungsdatum ist dort der 12.12.2026 angegeben. Beide Hypothesen sind statisch, ohne automatische Aktualisierung und ohne Einfluss auf Marktindikatoren.</p>
+ <div class="row"><span>S&amp;P 500 Ende 2027</span><strong>7.700</strong></div><div class="row"><span>Bitcoin Ende 2027</span><strong>65.000 USD</strong></div></details>${gaps}`;
       break;
     case "Markets":
       c.innerHTML =
@@ -272,7 +282,7 @@ function render() {
       break;
     case "Credit":
       c.innerHTML =
-        "<h2>Kreditbedingungen &amp; Zinsrisiko</h2>" +
+        '<section id="creditStress" class="panel independent"></section><h2>Kreditbedingungen &amp; Zinsrisiko</h2>' +
         grid(group) +
         "<p class='muted'>Die Proxys nutzen kurzfristige Geldmarktzinsen und realisierte Schwankungen. Originale OAS und MOVE sind nur über den Anbieter sichtbar, sofern verfügbar.</p><h2>Volatilität &amp; Credit Spreads</h2>" +
         providerPanel(tab) +
@@ -299,7 +309,7 @@ function render() {
     c.insertAdjacentHTML("beforeend", fileLink);
   mountWidgets();
   mountPanel();
-  mountFundamentals();
+  mountIndependent();
   mountComposite();
   mountProxy();
   mountRotation();
@@ -360,15 +370,27 @@ async function load() {
     const ts = Number.isFinite(+stamp)
       ? stamp.toISOString().slice(0, 16).replace("T", " ") + " UTC"
       : "unbekannt";
-    series = clean;
-    fundamentalSnapshot = data.fundamentals || {};
+    if (data.version !== "0.8.1" || !data.ids || !data.sources)
+      throw Error("Falscher Snapshot");
+    snapshot = data;
+    series = Object.fromEntries(
+      Object.entries(clean).filter(
+        ([id]) => data.ids[id]?.length && !disabled(id),
+      ),
+    );
+    if (!Object.keys(series).length) throw Error("Leere Daten");
     const old = Object.keys(series).filter((id) =>
       stale(id, series[id].at(-1)),
     ).length;
     const n = Object.keys(series).length;
     if (!values(find(selected)).length) selected = Object.keys(series)[0];
-    status.textContent = `${n}/${spec.length} Reihen · Abruf ${ts} · Zeitverzögert${old ? " · " + old + " veraltet" : ""}${errors.length ? " · Abruffehler: " + errors.join(", ") : ""}`;
-    status.className = old || errors.length || n < spec.length ? "warn" : "";
+    status.textContent = `${n} Reihen · Snapshot ${ts} · Zeitverzögert${old ? " · " + old + " veraltet" : ""}${errors.length ? " · Abruffehler: " + errors.join(", ") : ""}`;
+    status.className =
+      old ||
+      errors.length ||
+      n < Object.keys(snapshot.ids).filter((k) => !disabled(k)).length
+        ? "warn"
+        : "";
   } catch {
     status.textContent = Object.keys(series).length
       ? "Aktualisierung fehlgeschlagen · zuvor geladene Daten bleiben sichtbar."
@@ -381,9 +403,8 @@ async function load() {
 }
 if (document.querySelector("#refresh")) {
   document.querySelector("#refresh").onclick = () => {
-    resetValuation();
     fngError = false;
-    fngFetched = 0;
+
     load();
   };
   render();

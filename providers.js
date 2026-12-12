@@ -27,6 +27,7 @@ function widgetShell(k) {
   return `<div class="tvwrap"><div data-widget="${k}"></div><details><summary>Einzelne Symbole</summary><div class="tvlinks">${watchlists[k].map(([symbol, label]) => `<a href="https://www.tradingview.com/symbols/${symbol.replace(":", "-")}/" target="_blank" rel="noopener">${label} ↗</a>`).join("")}</div></details><div class="tvnote">Marktdaten via TradingView; ggf. verzögert. ${k === "risk" ? "Implizite S&P-500-Volatilität für vier Horizonte. Kurze Laufzeiten über langen deuten auf kurzfristigen Absicherungsdruck hin. Keine VIX-Futures-Kurve." : "S&P 500 und Nasdaq 100: CFD-Kursindikationen, keine offiziellen Indexstände."} Verfügbarkeit je nach Region und Lizenz.</div></div>`;
 }
 function mountWidgets() {
+  if (!browserAllowed("tv")) return;
   document.querySelectorAll("[data-widget]").forEach((el) => {
     let k = el.dataset.widget,
       items = watchlists[k];
@@ -66,7 +67,8 @@ function mountWidgets() {
     el.append(js);
   });
 }
-let fngRows = null,
+let fngAttempt = 0,
+  fngRows = null,
   fngError = false,
   fngPromise = null,
   fngDays = 365,
@@ -95,6 +97,7 @@ function parseFng(raw) {
     )
       continue;
     const date = new Date(t).toISOString().slice(0, 10);
+    if (map.has(date)) throw Error("Doppelter Stichtag");
     map.set(date, { date, value: v });
   }
   return [...map.values()].sort((a, b) => a.date.localeCompare(b.date));
@@ -149,11 +152,12 @@ function drawFng() {
     .join(" ");
   const col =
     last.value <= 44 ? "#e58d87" : last.value <= 55 ? "#9ba9bd" : "#73bba4";
-  const change = changeAt(fngRows, "fng", 7);
-  el.innerHTML = `<div class="regime-top"><div><div class="regime-score" style="color:${col}">${last.value} / 100</div><strong style="color:${col}">${fngLabel(last.value)}</strong></div><div style="text-align:right"><small>7 Tage</small><div>${change === null ? "—" : (change > 0 ? "+" : "") + change + " Punkte"}</div></div></div><div class="bar" style="margin-top:12px"><i style="width:${last.value}%;background:${col}"></i></div><svg viewBox="0 0 ${w} ${h}" style="display:block;width:100%;margin-top:12px" role="img" aria-label="Historischer Crypto Fear and Greed Index, Skala 0 bis 100"><rect x="${p}" y="${Y(100)}" width="${w - p - 10}" height="${Y(75) - Y(100)}" fill="#73bba4" opacity=".1"/><rect x="${p}" y="${Y(25)}" width="${w - p - 10}" height="${Y(0) - Y(25)}" fill="#e58d87" opacity=".1"/><g font-size="11" fill="#9ba9bd">${[0, 25, 50, 75, 100].map((v) => `<line x1="${p}" x2="${w - 10}" y1="${Y(v)}" y2="${Y(v)}" stroke="#344051"/><text x="${p - 4}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`).join("")}<text x="${p}" y="${h - 5}">${a[0].date}</text><text x="${w - 10}" y="${h - 5}" text-anchor="end">${last.date}</text></g><polyline points="${points}" fill="none" stroke="#8eb3e6" stroke-width="2"/><circle cx="${X(last)}" cy="${Y(last.value)}" r="3" fill="${col}"/></svg><p class="muted" style="font-size:12px;margin:6px 0 12px">Datenstand ${last.date} ${freshness("fng", last)} · ${a.length} Tageswerte${fngError ? " · Neuer Abruf fehlgeschlagen, vorherige Daten bleiben sichtbar." : ""}</p>Δ Vorwert ${deltaText(changeAt(fngRows, "fng", 0), "Punkte")} Punkte · Δ 30T ${deltaText(changeAt(fngRows, "fng", 30), "Punkte")} Punkte${percentileView(fngRows)}`;
+
+  el.innerHTML = `<div class="regime-top"><div><div class="regime-score" style="color:${col}">${last.value} / 100</div><strong>Alternative.me</strong></div></div><div class="bar" style="margin-top:12px"><i style="width:${last.value}%;background:${col}"></i></div><svg viewBox="0 0 ${w} ${h}" style="display:block;width:100%;margin-top:12px" role="img" aria-label="Historischer Crypto Fear and Greed Index, Skala 0 bis 100"><rect x="${p}" y="${Y(100)}" width="${w - p - 10}" height="${Y(75) - Y(100)}" fill="#73bba4" opacity=".1"/><rect x="${p}" y="${Y(25)}" width="${w - p - 10}" height="${Y(0) - Y(25)}" fill="#e58d87" opacity=".1"/><g font-size="11" fill="#9ba9bd">${[0, 25, 50, 75, 100].map((v) => `<line x1="${p}" x2="${w - 10}" y1="${Y(v)}" y2="${Y(v)}" stroke="#344051"/><text x="${p - 4}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`).join("")}<text x="${p}" y="${h - 5}">${a[0].date}</text><text x="${w - 10}" y="${h - 5}" text-anchor="end">${last.date}</text></g><polyline points="${points}" fill="none" stroke="#8eb3e6" stroke-width="2"/><circle cx="${X(last)}" cy="${Y(last.value)}" r="3" fill="${col}"/></svg><p class="muted" style="font-size:12px;margin:6px 0 12px">Datenstand ${last.date} ${freshness("fng", last)} · ${a.length} Tageswerte${fngError ? " · Neuer Abruf fehlgeschlagen, vorherige Daten bleiben sichtbar." : ""}</p>`;
   historyReadout(el, a, X, (r) => r.value + " / 100");
 }
 function mountFng(force = false) {
+  if (!browserAllowed("alt")) return;
   if (!document.querySelector("#fng-chart")) return;
   drawFng();
   if (
@@ -161,16 +165,18 @@ function mountFng(force = false) {
     (!force && ((fngRows && Date.now() - fngFetched < 300000) || fngError))
   )
     return;
+  fngAttempt = Date.now();
   fngError = false;
   drawFng();
   fngPromise = (async () => {
     const ctrl = new AbortController(),
       timer = setTimeout(() => ctrl.abort(), 15000);
     try {
-      const r = await fetch(
-        "https://api.alternative.me/fng/?limit=0&format=json",
-        { cache: "no-store", signal: ctrl.signal },
-      );
+      const r = await fetch(snapshot.sources.alt.url, {
+        cache: "no-store",
+        redirect: "error",
+        signal: ctrl.signal,
+      });
       if (!r.ok) throw Error("HTTP " + r.status);
       const rows = parseFng(await r.json());
       if (rows.length < 2) throw Error("Missing data");
@@ -182,6 +188,8 @@ function mountFng(force = false) {
       clearTimeout(timer);
       fngPromise = null;
       drawFng();
+      updateStrip();
+      if (tab === "Data Quality") refreshDirectory();
     }
   })();
 }
@@ -269,6 +277,7 @@ function rotationShell() {
   return `<div class="panel"><div class="tag">INTERMARKET · ETF-KURSVERGLEICH</div><div class="ranges">${rotationPairs.map((p, i) => `<button data-rotation="${i}" class="${i === rotationIndex ? "active" : ""}">${esc(p[0])}</button>`).join("")}</div><div id="rotation-chart"></div><p class="muted" style="font-size:12px">Prozentuale Kursentwicklung ab Beginn des gewählten Zeitraums in USD. Kein Total Return, keine berechnete Ratio. Externe TradingView-Daten können verzögert oder nicht verfügbar sein; kein Einfluss auf den Regime Score.</p></div>`;
 }
 function mountRotation() {
+  if (!browserAllowed("tv")) return;
   const root = document.querySelector("#rotation-chart");
   if (!root) return;
   const [label, a, b, desc] = rotationPairs[rotationIndex];
@@ -370,6 +379,7 @@ function watchEmbed(script, host) {
   };
 }
 function mountPanel() {
+  if (!browserAllowed("tv")) return;
   const root = document.querySelector("#provider");
   if (!root) return;
   const [name, symbol] = panels[tab][panelIndex[tab] || 0];

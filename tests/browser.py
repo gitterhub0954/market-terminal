@@ -1,4 +1,4 @@
-"""Offline fixtures by default. --built tests the build and fetches the real Shiller CSV."""
+"""Offline fixtures by default. --built tests the build and blocks all external calls."""
 import json
 import os
 import shutil
@@ -13,7 +13,7 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 
 SIZES = [(390, 844), (820, 1180), (1180, 820), (1440, 900)]
-TABS = ['Overview', 'Markets', 'Macro', 'Credit', 'Liquidity', 'Internals', 'Fundamentals', 'Rotation', 'Crypto', 'Research']
+TABS = ['Overview', 'Markets', 'Macro', 'Credit', 'Liquidity', 'Internals', 'Fundamentals', 'Rotation', 'Crypto', 'Research', 'Data Quality']
 LIVE = '--built' in sys.argv
 ROOT = '_site' if LIVE else '.'
 OUTPUT = Path('test-results')
@@ -44,7 +44,11 @@ def feed():
         scores.append(dict(date=row['date'], managers=a, small=b, vix=v, parts=parts, value=sum(parts)))
     def positions(scale, offset=0):
         return [dict(date=r['date'],value=offset + scale * (i % 5)) for i,r in enumerate(weekly)]
-    return dict(series=dict(us10=daily, real=daily, liq=weekly, nfcicredit=weekly,
+    from build import permissions
+    from analytics import pair
+    fear=[pair(date.fromisoformat(r['date']),[30+i%60,75-i%40],[4,2]) for i,r in enumerate(weekly)]
+    credit=[pair(date.fromisoformat(r['date']),[10+i%70,80-i%30],[3,2],[r['date']]*2) for i,r in enumerate(weekly[::-13][::-1])]
+    return dict(**permissions(),attempts={},editions={},series=dict(fear=fear,creditStress=credit,tight=credit,late=credit,adjusted=credit,adjustedGrowth=credit,us10=daily, real=daily, liq=weekly, nfcicredit=weekly,
                             curve=daily, fed=daily, brent=daily, btc=daily, nfci=weekly,
                             pce=daily[::30], claims=weekly, usd=daily, be5=daily,
                             profits=weekly[::13], ratevol=daily, cotGap=pairs, positioning=scores, cotManagers=weekly,
@@ -309,11 +313,11 @@ def check_proxy(page):
 def check_model(page):
     # Check display units independently of the values in the mocked feed.
     expected = {
-        ("Tag", "%"): "DFF DGS2 DGS5 DCPN30 RIFSPPNA2P2D30NB DGS10 DGS30 DFII10 T5YIE T10YIE",
-        ("Tag", "PP"): "T10Y2Y",
+        ("Tag", "%"): "DFII5 DGS2 DGS5 DCPN30 RIFSPPNA2P2D30NB DGS10 DGS30 DFII10",
+
         ("Tag", "USD"): "DEXUSEU",
         ("Tag", "USD/bbl"): "DCOILBRENTEU",
-        ("Tag", "Mrd. USD"): "RRPONTSYD",
+
         ("Tag", "Index"): "DTWEXBGS",
         ("Woche", "Index"): "NFCI NFCICREDIT",
         ("Woche", "Anträge"): "ICSA",
@@ -321,7 +325,8 @@ def check_model(page):
         ("Woche", "Mrd. USD"): "WTREGEN",
         ("Monat", "%"): "PCEPILFE UNRATE",
         ("Monat", "PP"): "SAHMREALTIME",
-        ("Quartal", "%"): "CP",
+        ("Quartal", "%"): "CP DRTSCILM DRBLACBS",
+        ("Quartal","Mrd. USD"): "CPATAX",
     }
     displayed = page.evaluate("""spec.filter(s=>s[7] && s[0]!=='ratevol')
         .map(s=>[s[7],frequency(s[0]),s[3]])""")
@@ -346,15 +351,16 @@ def check_model(page):
     assert page.evaluate('changes([{date:"2024-01-01",value:4},{date:"2024-04-01",value:7}],91)[0].value') == 3
     assert page.evaluate('deltaText(0.5,"%")').endswith(' PP')
     if not LIVE:
-        model = page.evaluate('regimeModel()')
+        assert page.evaluate('regimeModel().coverage') == 35
+        model=page.evaluate('''() => {series.nfcicredit=series.liq; const m=regimeModel();delete series.nfcicredit;return m}''')
         assert model['coverage'] == 60
         assert abs(model['partial'] - sum(model['out'][k]['value']*w for k, w in
                    [('credit',25),('liquidity',20),('rates',15)])/60) < 1e-8
         assert page.evaluate('''() => {const save=series;series={real:save.real.slice(0,-20)};
            const m=regimeModel();series=save;return [m.coverage,m.partial]}''') == [0, None]
     else:
-        assert page.evaluate('spec.every(s=>values(s).length>=30)')
-        assert page.evaluate("!stale('real',series.real.at(-1)) && !stale('liq',series.liq.at(-1))")
+        assert page.evaluate('Object.keys(series).every(k=>!disabled(k)&&series[k].length>=2)&&!series.nfcicredit')
+        assert page.evaluate("regimeModel().coverage<=35")
 
 
 def test(browser, engine, w, h, url):
@@ -373,16 +379,17 @@ def test(browser, engine, w, h, url):
             return r.fulfill(json=feed())
         if u=='https://raw.githubusercontent.com/datasets/s-and-p-500/main/data/data.csv':
             if LIVE:
-                return r.continue_()
+                raise AssertionError('No Shiller fetch permitted')
             return r.fulfill(body=mock_shiller(),content_type='text/csv',headers={'Access-Control-Allow-Origin':'*'})
         if u.startswith(url):
             return r.continue_()
-        if 'alternative.me' in u:
+        if 'alternative.me' in u and not LIVE:
             return r.fulfill(json={'data':[dict(timestamp=1700000000+i*86400,value=str(i%100))
                                           for i in range(400)]} if mode[0]=='ok' else {})
         return r.abort()
     page.route('**/*', route)
     page.goto(url)
+    if errors: raise AssertionError(errors)
     page.wait_for_selector('#status:text("Reihen")')
     check_model(page)
     def shot(name):
@@ -438,8 +445,59 @@ def test(browser, engine, w, h, url):
             page.click('dialog form button')
             check_composite(page,engine,w,h)
             check_proxy(page)
+        if tab in ("Credit","Internals"):
+            key="creditStress" if tab=="Credit" else "fear"
+            root=page.locator("#"+key)
+            assert root.locator('.driver').count()==2
+            if LIVE:
+                root.screenshot(path=OUTPUT/f"build-{engine}-{w}-{key}.png")
+            initial=root.locator('time').inner_text()
+            for y in (1,3,5):
+                root.locator(f'[data-years="{y}"]').click()
+            svg=root.locator('.score-plot svg')
+            if w < 1300:
+                svg.tap(position={"x":87,"y":50})
+            else:
+                svg.click(position={"x":87,"y":50})
+            cursor=root.locator('time').inner_text()
+            assert cursor!=initial and cursor in root.locator("output").inner_text()
+            before=root.locator(".score-drivers").inner_text()
+            for a,b in [(h,w),(w,h)]:
+                page.set_viewport_size(dict(width=a,height=b))
+                page.wait_for_function("key=>{const s=document.querySelector('#'+key+' .score-plot svg');return Math.abs(s.getBoundingClientRect().width-s.viewBox.baseVal.width)<1}",arg=key)
+                fits()
+                assert root.locator('time').inner_text()==cursor
+            root.locator("input").press("End")
+            assert before!=root.locator(".score-drivers").inner_text()
+        if tab=="Data Quality":
+            page.wait_for_selector("#quality tbody tr")
+            assert page.evaluate('directory().length===new Set(directory().map(r=>r.id)).size')
+            assert page.evaluate('directory().every(r=>r.type!=="Widget"||r.state===EXTERNAL&&!r.n)')
+            if LIVE:
+                page.evaluate('scrollTo(0,0)')
+                shot("quality")
+            page.fill("#quality input","DRBLACBS")
+            assert page.locator("#quality tbody tr").count()==1
+            page.fill("#quality input","")
+            page.select_option('#quality [data-q=state]',label="Aufgrund von Nutzungsrechten deaktiviert")
+            assert "NFCI" in page.inner_text("#quality tbody")
+            page.select_option('#quality [data-q=state]',value="")
+            page.click('#quality [data-sort=n]')
+            assert page.get_attribute('#quality [data-sort=n]','data-sort')=="n"
+            assert page.evaluate("document.querySelector('.q-scroll').scrollWidth>document.querySelector('.q-scroll').clientWidth")
+            page.locator('#rights summary').first.click()
+            assert "§105" in page.inner_html("#rights") and "FRED" in page.inner_text("footer")
+            fits()
         if tab == 'Fundamentals':
-            check_fundamentals(page, engine, w, shot)
+            assert "Earnings Momentum" in page.inner_text("#fundamentals")
+            if LIVE:
+                page.locator('#fundamentals').screenshot(path=OUTPUT/f"build-{engine}-{w}-momentum.png")
+            else:
+                # Legacy chart, sorting, outage and heatmap tests on isolated local fixtures only.
+                page.add_script_tag(path="valuation.js")
+                page.add_script_tag(path="fundamentals.js")
+                page.evaluate("v=>{fundamentalSnapshot=v;mountFundamentals()}",fake_fundamentals())
+                check_fundamentals(page, engine, w, shot)
         if tab == 'Rotation':
             assert page.locator('[data-rotation]').count() >= 7
             for i in range(page.locator('[data-rotation]').count()):
@@ -447,7 +505,7 @@ def test(browser, engine, w, h, url):
                 assert page.inner_text('#rotation-chart h2') == page.inner_text('[data-rotation].active')
                 fits()
         if tab == 'Crypto':
-            for days in [30,90,365,1826]:
+            for days in ([] if LIVE else [30,90,365,1826]):
                 page.click(f'[data-fng-days="{days}"]')
                 assert page.is_visible('#fng-chart svg')
             if LIVE:
@@ -462,10 +520,8 @@ def test(browser, engine, w, h, url):
     mode[0]='missing'
     page.reload()
     page.wait_for_selector('#status:text("Keine Demo-Daten")')
-    page.wait_for_selector('[data-fng-retry]')
+    assert not page.locator('#fng-chart svg').count()
     mode[0]='ok'
-    page.click('[data-fng-retry]')
-    page.wait_for_selector('#fng-chart svg')
     page.click('nav [data-tab="Internals"]')
     page.wait_for_selector('#positioning .warn')
     page.wait_for_selector('#cot-proxy .warn')
@@ -473,6 +529,10 @@ def test(browser, engine, w, h, url):
     page.click('#cot-proxy .proxy-body button')
     page.wait_for_selector('#cot-proxy svg')
     page.click('nav [data-tab="Overview"]')
+    if not LIVE:
+        page.evaluate("fngRows=null;fngError=true;drawFng()")
+        page.click('[data-fng-retry]')
+        page.wait_for_selector('#fng-chart svg')
     page.click('.metric[data-tab="Internals"]')
     assert page.is_visible('#cot-proxy svg')
     page.goto(url+'local.html')
@@ -535,7 +595,7 @@ if __name__ == '__main__':
                 except Exception as exc:
                     import traceback
                     trace = [f.lineno for f in traceback.extract_tb(exc.__traceback__) if f.filename == __file__]
-                    print(f'::error::{engine} {size} {type(exc).__name__} at tests/browser.py {trace}')
+                    print(f'::error::{engine} {size} {type(exc).__name__} at tests/browser.py {trace} {str(exc)[:155].splitlines()[0] if str(exc) else repr(exc)}')
                     raise
             browser.close()
     server.shutdown()

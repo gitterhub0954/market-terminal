@@ -184,6 +184,22 @@ spec.push(
   ]),
 );
 function newSource(id) {
+  if (["fed", "rrp"].includes(id))
+    return (
+      '<a href="https://markets.newyorkfed.org/static/docs/markets-api.html">New York Fed · ' +
+      (id === "fed"
+        ? "Effective Federal Funds Rate"
+        : "Reverse Repo Operations · Overnight") +
+      "</a>"
+    );
+  if (["curve", "be5", "be10"].includes(id))
+    return (
+      "Eigene Differenz · H.15 via FRED · " +
+      { curve: "DGS10 − DGS2", be5: "DGS5 − DFII5", be10: "DGS10 − DFII10" }[id]
+    );
+  if (id === "adjustedGrowth")
+    return "BEA · CPATAX via ALFRED, eigene Berechnung";
+
   if (cotCodes[id])
     return `<a href="https://publicreporting.cftc.gov/d/gpe5-46if">CFTC · TFF Futures Only</a> · ${cotCodes[id]} · Positionsstichtag, Veröffentlichung später. Ausfälle bleiben Lücken.`;
   if (id === "cpRisk")
@@ -205,3 +221,83 @@ function sectorGrid() {
   ids.sort((a, b) => score(b) - score(a));
   return `<h2>Sektorrotation · CFTC-Proxy</h2><p class="muted">Veränderung der Positionierung über vier Wochen, keine Renditen. ${latest ? latest + " · " + recent.filter((r) => r.date === latest).length + "/7 Sektoren mit gleichem Stichtag. Abweichende Stände folgen am Ende." : "Keine Daten."}</p>${grid(ids.map(find))}`;
 }
+
+cotCodes.spFunds = "13874A";
+spec.push(
+  [
+    "spFunds",
+    "Leveraged Funds · S&P 500",
+    "Internals",
+    "%",
+    null,
+    "CFTC",
+    netText,
+  ],
+  [
+    "real5",
+    "US Realzins 5Y",
+    "Macro",
+    "%",
+    null,
+    "Zinsen",
+    "Inflationsindexierte US-Staatsanleihen, fünf Jahre konstante Laufzeit.",
+    "DFII5",
+  ],
+  [
+    "tight",
+    "Straffere Kreditstandards",
+    "Credit",
+    "%",
+    null,
+    "SLOOS",
+    "Nettoprozent der US-Banken mit strengeren Standards für Unternehmenskredite an mittlere und große Firmen. Negative Werte zeigen Lockerungen.",
+    "DRTSCILM",
+  ],
+  [
+    "late",
+    "Zahlungsverzug · Geschäftskredite",
+    "Credit",
+    "%",
+    null,
+    "Banken",
+    "Anteil überfälliger Geschäftskredite aller US-Geschäftsbanken. Saisonbereinigt.",
+    "DRBLACBS",
+  ],
+  [
+    "adjusted",
+    "Nachsteuergewinne mit IVA und CCAdj",
+    "Fundamentals",
+    "Mrd. USD",
+    null,
+    "BEA",
+    "US-Unternehmensgewinne nach Steuern mit Vorratsbewertungs- und Kapitalverzehranpassung. Saisonbereinigte Jahresrate.",
+    "CPATAX",
+  ],
+  [
+    "adjustedGrowth",
+    "Gewinnwachstum mit Anpassungen",
+    "Fundamentals",
+    "%",
+    null,
+    "BEA",
+    "CPATAX im Vergleich zum Vorjahresquartal, aktueller Datenstand.",
+  ],
+  [
+    "fear",
+    "Market Fear & Greed",
+    "Internals",
+    "Punkte",
+    null,
+    "Experiment",
+    "Risikobereitschaft aus zwei CFTC-Märkten.",
+  ],
+  [
+    "creditStress",
+    "Credit Stress Composite",
+    "Credit",
+    "Punkte",
+    null,
+    "Experiment",
+    "Erste gemeinsame ALFRED-Stände je Quartal.",
+  ],
+);

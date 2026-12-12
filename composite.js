@@ -130,16 +130,20 @@ function drivers(row) {
     <p class="reading">${explainPositioning(row)}</p>`;
 }
 
-function positioningGauge(value) {
+function positioningGauge(value, independent = false, reversed = false) {
+  const scale = independent ? 2 * value - 100 : value;
+  const display = independent ? fmt(value, "Punkte") : points(value);
+  const palette = reversed ? [...positioningZones].reverse() : positioningZones;
+
   const polar = (score) => {
     const t = ((score + 100) * Math.PI) / 200;
     return [115 - 92 * Math.cos(t), 109 - 92 * Math.sin(t)];
   };
-  return `<svg class="score-arc" viewBox="0 0 230 136" role="img" aria-label="Skala von minus 100 bis plus 100, Score ${points(value)}">
-    ${positioningZones.map(([, color], i) => `<path d="M${polar(i * 40 - 99)} A92 92 0 0 1 ${polar(i * 40 - 61)}" stroke="${color}" stroke-width="12" fill="none"/>`).join("")}
-    <circle cx="${polar(value)[0]}" cy="${polar(value)[1]}" r="7" stroke="var(--panel)" stroke-width="3" fill="white"/>
-    <g fill="var(--muted)" text-anchor="middle" font-size="13"><text x="23" y="130">−100</text><text x="115" y="45">0</text><text x="207" y="130">+100</text></g>
-    <text class="current-score" x="115" y="100" font-size="36" font-weight="650" fill="var(--ink)" text-anchor="middle">${points(value)}</text>
+  return `<svg class="score-arc" viewBox="0 0 230 136" role="img" aria-label="Score ${display}">
+    ${palette.map(([, color], i) => `<path d="M${polar(i * 40 - 99)} A92 92 0 0 1 ${polar(i * 40 - 61)}" stroke="${color}" stroke-width="12" fill="none"/>`).join("")}
+    <circle cx="${polar(scale)[0]}" cy="${polar(scale)[1]}" r="7" stroke="var(--panel)" stroke-width="3" fill="white"/>
+    <g fill="var(--muted)" text-anchor="middle" font-size="13"><text x="23" y="130">${independent ? "0" : "−100"}</text><text x="115" y="45">${independent ? "50" : "0"}</text><text x="207" y="130">100</text></g>
+    <text class="current-score" x="115" y="100" font-size="36" font-weight="650" fill="var(--ink)" text-anchor="middle">${display}</text>
   </svg>`;
 }
 
@@ -189,6 +193,24 @@ function mountComposite() {
       <p>Die Positionen werden zeitversetzt veröffentlicht. Nach 14 Tagen oder bei unterschiedlichen Datenständen entfällt der aktuelle Score. Der Composite bleibt außerhalb des Market Regime Score.</p>
       <a href="https://publicreporting.cftc.gov/d/gpe5-46if" target="_blank" rel="noopener">CFTC · TFF Futures Only · 13874A und 1170E1</a>
     </details>`;
+  compositeObserver = mountHistory(
+    root,
+    rows,
+    "positioning",
+    positioningZone,
+    drivers,
+  );
+}
+function mountHistory(root, rows, id, zoneFor, breakdown) {
+  const last = rows.at(-1),
+    independent = id !== "positioning",
+    credit = id === "creditStress";
+  const palette = credit ? [...positioningZones].reverse() : positioningZones;
+  const display = (value) =>
+    independent ? fmt(Math.round(value * 10) / 10, "Punkte") : points(value);
+  const floor = independent ? 0 : -100,
+    step = independent ? 20 : 40;
+  let years = independent ? 3 : compositeYears;
   const plot = root.querySelector(".score-plot");
   const slider = root.querySelector("input");
   let selected = last;
@@ -198,25 +220,28 @@ function mountComposite() {
     const narrow = width < 500;
     const height = narrow ? 152 : 192;
     const start = new Date(last.date);
-    start.setUTCFullYear(start.getUTCFullYear() - compositeYears);
+    start.setUTCFullYear(start.getUTCFullYear() - years);
     const rowsInRange = rows.filter((r) => Date.parse(r.date) >= +start);
     const left = 35,
       right = width - 9;
     const x = (t) =>
       left + ((t - start) / (Date.parse(last.date) - start)) * (right - left);
-    const y = (v) => 10 + ((100 - v) * (height - 20)) / 200;
+    const y = (v) => 10 + ((100 - v) * (height - 20)) / (100 - floor);
     const xs = rowsInRange.map((r) => x(Date.parse(r.date)));
     const path = rowsInRange
       .map((r, i) => {
         const gap =
           !i ||
-          Date.parse(r.date) - Date.parse(rowsInRange[i - 1].date) > 10 * DAY;
+          Date.parse(r.date) - Date.parse(rowsInRange[i - 1].date) >
+            (credit ? 110 : 10) * DAY;
         return (
           (gap ? "M" : "L") + xs[i].toFixed(2) + " " + y(r.value).toFixed(2)
         );
       })
       .join("");
-    const ticks = [-100, -60, -20, 0, 20, 60, 100];
+    const ticks = independent
+      ? [0, 20, 40, 60, 80, 100]
+      : [-100, -60, -20, 0, 20, 60, 100];
     const labels = Array.from({ length: narrow ? 3 : 5 }, (_, i) => i);
     const dates = labels.map((i) =>
       new Date(
@@ -227,14 +252,14 @@ function mountComposite() {
         timeZone: "UTC",
       }),
     );
-    plot.innerHTML = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Historischer Positioning Composite mit fünf Bewertungszonen">
-      ${positioningZones.map(([, color], i) => `<rect x="${left}" y="${y(i * 40 - 60)}" width="${right - left}" height="${(height - 20) / 5}" fill="${color}" opacity="${i === 2 ? 0.045 : 0.11}"/>`).join("")}
+    plot.innerHTML = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${find(id)[1]} mit fünf Bewertungszonen">
+      ${palette.map(([, color], i) => `<rect x="${left}" y="${y(floor + (i + 1) * step)}" width="${right - left}" height="${(height - 20) / 5}" fill="${color}" opacity="${i === 2 ? 0.045 : 0.11}"/>`).join("")}
       ${ticks
         .map(
           (
             v,
           ) => `<line x1="${left}" x2="${right}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? "var(--muted)" : "var(--line)"}"/>
-       <text text-anchor="end" x="${left - 6}" y="${y(v) + 4}">${v > 0 ? "+" : ""}${v}</text>`,
+       <text text-anchor="end" x="${left - 6}" y="${y(v) + 4}">${!independent && v > 0 ? "+" : ""}${v}</text>`,
         )
         .join("")}
       <path d="${path}" fill="none" stroke="var(--blue)" stroke-width="2" stroke-linejoin="round"/>
@@ -248,18 +273,18 @@ function mountComposite() {
     function move(i) {
       selected = rowsInRange[i];
       slider.value = i;
-      const [zone, tint] = positioningZone(selected.value);
+      const [zone, tint] = zoneFor(selected.value);
       slider.setAttribute(
         "aria-valuetext",
-        selected.date + " · " + points(selected.value) + " · " + zone,
+        selected.date + " · " + display(selected.value) + " · " + zone,
       );
       line.setAttribute("x1", xs[i]);
       line.setAttribute("x2", xs[i]);
       dot.setAttribute("cx", xs[i]);
       dot.setAttribute("cy", y(selected.value));
       root.querySelector("output").innerHTML =
-        `<time>${selected.date}</time> <b>${points(selected.value)}</b><span style="color:${tint}">${zone}</span>`;
-      root.querySelector(".score-drivers").innerHTML = drivers(selected);
+        `<time>${selected.date}</time> <b>${display(selected.value)}</b><span style="color:${tint}">${zone}</span>`;
+      root.querySelector(".score-drivers").innerHTML = breakdown(selected);
     }
     svg.onpointerdown = svg.onpointermove = (e) => {
       const position = e.clientX - svg.getBoundingClientRect().left;
@@ -276,7 +301,8 @@ function mountComposite() {
   }
   const buttons = root.querySelectorAll("[data-years]");
   function setRange(n) {
-    compositeYears = n;
+    years = n;
+    if (!independent) compositeYears = n;
     selected = last;
     for (const b of buttons) {
       const on = +b.dataset.years === n;
@@ -286,6 +312,116 @@ function mountComposite() {
     draw();
   }
   buttons.forEach((b) => (b.onclick = () => setRange(+b.dataset.years)));
-  setRange(compositeYears);
-  compositeObserver = observeChartWidth(plot, draw);
+  setRange(years);
+  return observeChartWidth(plot, draw);
+}
+
+let independentObserver;
+function completePair(id, row, data = series) {
+  if (!row || stale(id, row)) return false;
+  if (id === "fear")
+    return (
+      ["cotManagers", "vixFunds"].every(
+        (k) => data[k]?.at(-1)?.date === row.date,
+      ) && !Object.keys(cotCodes).some((k) => data[k]?.at(-1)?.date > row.date)
+    );
+  // A new SLOOS survey alone does not close the next loan performance quarter.
+  return (
+    ["tight", "late"].every((k) => data[k]?.some((r) => r.date === row.date)) &&
+    data.late.at(-1).date === row.date &&
+    !stale("tight", data.tight.at(-1))
+  );
+}
+function mountIndependent() {
+  independentObserver?.disconnect();
+  const id = tab === "Credit" ? "creditStress" : "fear",
+    root = document.getElementById(id);
+  if (!root) return;
+  const credit = id === "creditStress";
+  const names = credit
+    ? ["Straffere Standards", "Zahlungsverzug"]
+    : ["S&P 500 · Asset Manager", "VIX · Leveraged Funds"];
+  const labels = credit
+    ? [
+        "Sehr geringer Stress",
+        "Geringer Stress",
+        "Mittlerer Stress",
+        "Erhöhter Stress",
+        "Hoher Stress",
+      ]
+    : [
+        "Hohe Risikoaversion",
+        "Risikoaversion",
+        "Mittlerer Bereich",
+        "Risikobereitschaft",
+        "Hohe Risikobereitschaft",
+      ];
+  const zones = (v) => {
+    const i = Math.min(4, Math.floor(v / 20));
+    return [labels[i], positioningZones[credit ? 4 - i : i][1]];
+  };
+  const rows = series[id] || [],
+    last = rows.at(-1),
+    current = completePair(id, last);
+  const title = `<div class="proxy-head"><div><div class="tag">Experimentell · ${credit ? "Bankkredite · Quartal" : "CFTC · Woche"}</div><h2>${find(id)[1]}</h2></div>
+  <small>${last ? "Stand " + last.date : "Daten fehlen"} · ${current ? "2/2 Komponenten" : "Abdeckung unzureichend"}</small></div>`;
+  if (!last) {
+    root.innerHTML =
+      title + '<p class="warn">Keine vollständigen Vergleichspaare.</p>';
+    return;
+  }
+  const previous = rows.at(-2),
+    delta =
+      previous &&
+      Date.parse(last.date) - Date.parse(previous.date) <
+        (credit ? 110 : 10) * DAY
+        ? last.value - previous.value
+        : null;
+  const ref = percentile(rows, credit ? 16 : 200);
+  const summary = current
+    ? `${positioningGauge(Math.round(last.value * 10) / 10, true, credit)}<div>
+    <strong style="color:${zones(last.value)[1]}">${zones(last.value)[0]}</strong>
+    <small>Δ ${credit ? "Quartal" : "Woche"} ${delta === null ? "—" : points(delta)} · ${ref ? "P" + Math.round(ref.p) + " / 5J" : "Rang offen"}</small></div>`
+    : '<p class="warn">Kein aktueller Score. Daten veraltet oder unvollständig. Nur historische Paare.</p>';
+  const note = credit
+    ? "Erster archivierter Nettosaldo strengerer Kreditstandards für mittlere und große Firmen (DRTSCILM) und erste Verzugsquote für Geschäftskredite (DRBLACBS). Je höher, desto mehr Stress. Mindestens 32 gemeinsame Vorquartale innerhalb von zehn Jahren. Stand ist der Quartalsbeginn. Verfügbar frühestens am späteren der beiden ALFRED-Gültigkeitstage. Keine Anleihe-Spreads."
+    : "Nettoquote am Open Interest für E-mini S&P 500 (13874A) und VIX-Futures (1170E1). Mehr Aktienpositionierung erhöht den Wert. Die VIX-Quote wird als Absicherungsneigung interpretiert und ihr Rang invertiert. Mindestens 250 gemeinsame frühere Wochen in fünf Jahren. Veröffentlichung nach dem Positionsstichtag. Arbitrage kann die Richtung verzerren. Eigenständiges Modell, kein CNN-Index.";
+  root.innerHTML =
+    title +
+    `<div class="score-top"><div class="score-now">${summary}</div>
+    <div class="score-history"><div class="score-toolbar"><output></output><div class="ranges">
+    ${[1, 3, 5].map((y) => `<button data-years="${y}">${y}J</button>`).join("")}</div></div>
+    <div class="score-plot"></div><input type="range" min="0" aria-label="Historischen Score wählen"></div></div>
+    <h3>Beiträge · je 50 %</h3><div class="score-drivers"></div>
+    <p class="model-warning">Unvalidierte Gewichtung und Signalrichtungen. Extreme beschreiben den Zustand. Eine spätere Gegenbewegung bleibt eine Hypothese. Kein Handelssignal.</p>
+    <details><summary>Quelle, Berechnung und Grenzen</summary><p>${note}</p>
+    <p>Score = Mittel der beiden gerichteten Perzentilränge. Gleichstände zählen halb. Fünf gleich breite Zonen von 0 bis 100. Der zusätzliche Rang P vergleicht den Score mit den vorigen fünf Jahren. Fehlende Beiträge bleiben offen.</p>
+    <a href="${credit ? "https://alfred.stlouisfed.org/series?seid=DRBLACBS" : "https://publicreporting.cftc.gov/d/gpe5-46if"}">${credit ? "Federal Reserve Board via ALFRED" : "CFTC TFF Futures Only"}</a></details>`;
+  function breakdown(row) {
+    const bars = roundedParts(row)
+      .map(
+        (part, i) => `<div class="driver" style="--part:var(--blue)">
+     <span>${names[i]} · ${fmt(row.readings[i], "%")}<br><small>${row.available ? "ALFRED ab " + row.available[i] : row.date}</small></span>
+     <small>${!credit && i ? "100 − " : ""}P${Math.round(!credit && i ? 100 - row.ranks[i] : row.ranks[i])}</small>
+     <div class="driver-track"><i style="left:0;width:${part * 2}%"></i></div><strong>${fmt(part, "Punkte")}</strong></div>`,
+      )
+      .join("");
+    const verbs = credit
+      ? ["Die Kreditstandards", "Die Verzugsquoten"]
+      : ["Die Aktienpositionen", "Die invers gewerteten VIX-Positionen"];
+    const reading =
+      row.ranks
+        .map(
+          (v, i) =>
+            verbs[i] +
+            (Math.abs(v - 50) < 5
+              ? " liegen nahe der historischen Mitte"
+              : v > 50
+                ? " erhöhen den Score gegenüber der Mitte"
+                : " senken den Score gegenüber der Mitte"),
+        )
+        .join(". ") + ".";
+    return bars + `<p class="reading">${reading}</p>`;
+  }
+  independentObserver = mountHistory(root, rows, id, zones, breakdown);
 }
