@@ -1,8 +1,10 @@
-# Market Intelligence · V0.7.1
+# Market Intelligence · V0.7.2
 
 Persönliches, nicht kommerzielles Research-Dashboard für GitHub Pages. Keine Orderfunktionen, keine persönlichen Finanzdaten. Alle bereitgestellten Kurse und Beobachtungen sind zeitverzögert.
 
-**Neu in V0.7.1** · „Internals“ öffnet den **Smart/Dumb Money Proxy – CFTC**. Der Chart zeigt zunächst ein Jahr. Die Schalter 1J, 3J und 5J ändern den Ausschnitt beider Charts. Antippen, Maus oder Schieberegler wählen eine gemeinsame Berichtswoche. Leveraged Funds sind optional. Der Build verwendet ausschließlich die automatischen CFTC-Berichte. Ohne gültige Rangpaare erscheint ein Hinweis. Der Proxy ist kein SentimenTrader-Originalindex. Seine Prognosekraft ist noch nicht validiert.
+**Neu in V0.7.2** · Oben in „Internals“ zeigt der experimentelle **Positioning Composite** die gemeinsame Positionierung in E-mini S&P 500 und VIX-Futures. Die Anzeige im Halbkreis bleibt auf dem aktuellen Stand. Cursor und Schieberegler wählen die Berichtswoche für die Beiträge und die regelbasierte Interpretation. [Berechnung und Grenzen](docs/indicators-v07.md#positioning-composite)
+
+**V0.7.1** · Unter dem Composite steht der **Smart/Dumb Money Proxy – CFTC**. Der Chart zeigt zunächst ein Jahr. Die Schalter 1J, 3J und 5J ändern den Ausschnitt beider Charts. Antippen, Maus oder Schieberegler wählen eine gemeinsame Berichtswoche. Leveraged Funds sind optional. Der Build verwendet ausschließlich die automatischen CFTC-Berichte. Ohne gültige Rangpaare erscheint ein Hinweis. Der Proxy ist kein SentimenTrader-Originalindex. Seine Prognosekraft ist noch nicht validiert.
 
 **Neu in V0.7** · 16 CFTC-Auswertungen, drei zusätzliche Fed-Reihen, zwei Kredit- und Zinsproxies, erweiterte Anbietercharts und eine getrennte lokale CSV-Auswertung. [Methoden, Datenrechte, Grenzen und Dateiformat](docs/indicators-v07.md)
 

@@ -226,7 +226,7 @@ def build():
         errors.append('CFTC TFF')
     site = Path('_site')
     site.mkdir(exist_ok=True)
-    for name in ('index.html', 'style.css', 'app.js', 'providers.js', 'proxy.js', 'model.js', 'indicators.js', 'local.html', 'local.js'):
+    for name in ('index.html', 'style.css', 'app.js', 'providers.js', 'proxy.js', 'composite.js', 'model.js', 'indicators.js', 'local.html', 'local.js'):
         shutil.copyfile(name, site / name)
     for name in ('manifest.json', 'icon.png'):
         if Path(name).exists():
