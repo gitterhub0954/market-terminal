@@ -18,7 +18,8 @@ from pathlib import Path
 from statistics import stdev
 from urllib.error import HTTPError
 
-import economy, feeds
+import economy
+import feeds
 import analytics
 import positioning
 import sources as registry
@@ -98,7 +99,7 @@ def point(d, v):
 
 
 def liquidity(assets, treasury, repo):
-    """Align backward only, rejecting missing weeks. Output in trillion USD."""
+    """Legacy regression only. Never used with DTS. See economy.net_liquidity."""
 
     def lookup(rows):
         dates = [date.fromisoformat(x["date"]) for x in rows]
@@ -618,6 +619,13 @@ def write_site(data, site=Path("_site_direct")):
             "fear": {"ranks", "parts", "readings", "available"},
         }
         keys = {"date", "value"} | extra.get(k, set())
+        if origin == "eta" and "published" in rows[-1]:
+            end = rows[-1]
+            pub = day(end["published"])
+            if not pub or not 1 <= (pub - day(end["date"])).days <= 14:
+                raise PermissionError("Invalid weekly publication")
+            end = {key: end[key] for key in end if key != "published"}
+            rows = [*rows[:-1], end]
         if any(set(r) != keys for r in rows):
             raise PermissionError("Unregistered field")
         for r in rows:

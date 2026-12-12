@@ -494,7 +494,12 @@ function stale(id, row) {
   return (
     !row ||
     Math.floor(Date.now() / DAY) - Date.parse(row.date) / DAY >
-      { Tag: 7, Woche: 14, Monat: 75, Quartal: 190 }[frequency(id)]
+      {
+        Tag: 7,
+        Woche: ["continued", "continued4"].includes(id) ? 21 : 14,
+        Monat: 75,
+        Quartal: 190,
+      }[frequency(id)]
   );
 }
 function normalize(payload) {
@@ -517,9 +522,18 @@ function changeAt(rows, id, days) {
   const last = rows.at(-1);
   if (!last) return null;
   const target = Date.parse(last.date) - days * DAY;
+  if (id.startsWith("fd") && days) {
+    const year = Number(last.date.slice(0, 4)) - Math.round(days / 365);
+    const prev = rows.find((r) => r.date === year + last.date.slice(4));
+    return prev ? last.value - prev.value : null;
+  }
   const prev = days ? priorAt(rows, target) : rows.at(-2);
   if (
     !prev ||
+    (id.startsWith("fd") &&
+      Date.parse(last.date) - Date.parse(prev.date) > 93 * DAY) ||
+    (["claims", "continued", "claims4", "continued4"].includes(id) &&
+      Date.parse(last.date) - Date.parse(prev.date) !== (days || 7) * DAY) ||
     (cotCodes[id] &&
       Math.abs(target - Date.parse(prev.date) - (days ? 0 : 7 * DAY)) >
         3 * DAY) ||

@@ -1,6 +1,7 @@
 """Reviewed scope, endpoints and indicator dependencies. No implicit grants."""
 
-from urllib.parse import parse_qs, urlsplit
+import re
+from urllib.parse import parse_qs, urlsplit, urlencode
 
 VERSION = "0.8.2"
 CHECKED = "2026-12-12"
@@ -120,8 +121,7 @@ register(
     "SLOOS und Zahlungsverzug. Keine verifizierten ursprünglichen Veröffentlichungsstände.",
 )
 # Direct government publications, V0.8.2
-from urllib.parse import urlencode
-import re
+
 
 DTS = "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/dts/operating_cash_balance"
 CASH = [
@@ -220,7 +220,7 @@ register(
     "Federal Deposit Insurance Corporation",
     "https://api.fdic.gov/banks/docs/",
     FDIC_TERMS + ["https://api.fdic.gov/banks/docs/swagger.yaml"],
-    "17 USC §105 · amtliche Abwicklungsfälle",
+    "Public Domain · FDIC-Katalog, Bank Failures and Assistance Data",
     "Quartalszählung der Ereignisse ab 2000, ohne Assistance. Ereignismeldungen können nachgetragen werden. Kein genauer historischer Publikationszeitpunkt.",
     "Approved",
     ALL,

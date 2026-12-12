@@ -1,6 +1,7 @@
 """Narrow parsers for national UI claims and FDIC publications."""
 
 import io
+from zoneinfo import ZoneInfo
 import re
 from collections import Counter
 from datetime import date, datetime, timedelta
@@ -35,13 +36,20 @@ def national(xml, today):
     return result
 
 
-def release(rows, text, today):
+def release(rows, text, today, clock=None):
     """Use only the three dated SA cells in each weekly national table."""
     text = " ".join(text.split())
     stamp = re.search(
-        r"EMBARGOED UNTIL .{1,80}? \(Eastern\) \w+, (\w+ \d+, \d{4})", text
+        r"EMBARGOED UNTIL 8:30 A\.M\. \(Eastern\) \w+, (\w+ \d+, \d{4})", text
     )
+    if not stamp:
+        raise ValueError("Unrecognised release stamp")
     pub = datetime.strptime(stamp[1], "%B %d, %Y").date()
+    eastern = ZoneInfo("America/New_York")
+    if (clock or datetime.now(eastern)) < datetime(
+        pub.year, pub.month, pub.day, 8, 30, tzinfo=eastern
+    ):
+        raise ValueError("Embargoed")
     if pub > today:
         raise ValueError("Future release")
     table = text.split("UNEMPLOYMENT INSURANCE DATA FOR REGULAR STATE PROGRAMS")[1]
@@ -56,10 +64,14 @@ def release(rows, text, today):
             + r" \(SA\) ([\d,]+) ([\d,]+) [+-]?[\d,]+ ([\d,]+)",
             table,
         )
+        if not m:
+            raise ValueError("Missing weekly release table")
         latest = {r["date"]: r["value"] for r in rows[key]}
         saturday = pub - timedelta(
             days=(pub.weekday() - 5) % 7 + (7 if key == "continued" else 0)
         )
+        if max(latest) > str(saturday):
+            raise ValueError("Older release")
         for i in range(3):
             day = saturday - timedelta(weeks=i)
             if day.strftime("%B %-d") != m[1 + i]:
@@ -71,6 +83,7 @@ def release(rows, text, today):
             1,
             (1, 40000000),
         )
+        result[key][-1]["published"] = str(pub)
     return result
 
 
@@ -110,7 +123,10 @@ def failures(data, today):
     if not events or min(events).year != start.year:
         raise ValueError("Missing historical baseline")
     out = []
-    while lag(start, -3) <= today:
+    indexed = datetime.fromisoformat(data["meta"]["index"]["createTimestamp"]).date()
+    if indexed > today:
+        raise ValueError("Future index")
+    while lag(start, -3) <= indexed:
         out.append(dict(date=str(start), value=events[start]))
         start = lag(start, -3)
     return out
@@ -191,13 +207,16 @@ def quarterly(raw, today, latest):
         ):
             raise ValueError("Period mismatch")
         if period == latest:
-            nc = balance[89][col] + balance[90][col]
-            if (
-                balance[8][col] != ratios[7][col]
-                or abs(100 * nc / balance[34][col] - ratios[128][col]) > 0.001
-                or abs(100 * balance[35][col] / nc - ratios[152][col]) > 0.01
-            ):
-                raise ValueError("Denominator mismatch")
+            verify_balance(
+                balance[8][col],
+                ratios[7][col],
+                balance[34][col],
+                balance[89][col],
+                balance[90][col],
+                balance[35][col],
+                ratios[128][col],
+                ratios[152][col],
+            )
         values = {key: ratios[n][col] for key, (n, _) in groups.items()}
         values.update(fdCRE=loans[183][col], fdLoans=balance[34][col])
         for key, v in values.items():
@@ -221,3 +240,18 @@ def quarterly(raw, today, latest):
             }.get(k, (0, 100)),
         )
     return out
+
+
+def verify_balance(
+    count, reporters, total, past_due, nonaccrual, reserves, noncurrent, coverage
+):
+    """Check latest industry percentages against same-edition aggregate dollar amounts."""
+    nc = past_due + nonaccrual
+    if (
+        count != reporters
+        or min(total, nc, reporters) <= 0
+        or min(past_due, nonaccrual, reserves) < 0
+        or abs(100 * nc / total - noncurrent) > 0.001
+        or abs(100 * reserves / nc - coverage) > 0.01
+    ):
+        raise ValueError("Denominator mismatch")

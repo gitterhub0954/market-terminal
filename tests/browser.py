@@ -498,9 +498,23 @@ def test(browser, engine, w, h, url):
         if tab in ("Macro","Liquidity","Credit"):
             view={"Macro":"labour","Liquidity":"liquidity","Credit":"fdStress"}[tab]
             root=page.locator("#"+view)
-            if LIVE:root.screenshot(path=OUTPUT/f"build-{engine}-{w}-{view}.png")
+            if LIVE:
+                root.screenshot(path=OUTPUT/f"build-{engine}-{w}-{view}.png")
             if tab=="Credit":
                 assert root.locator(".driver").count()==2
+                for n in (1,3,5):
+                    root.locator(f"[data-years='{n}']").click()
+                svg=root.locator(".score-plot svg")
+                if w<1300:
+                    svg.tap(position={"x":72,"y":50})
+                else:
+                    svg.click(position={"x":72,"y":50})
+                cursor=root.locator("time").inner_text()
+                for a,b in [(h,w),(w,h)]:
+                    page.set_viewport_size(dict(width=a,height=b))
+                    page.wait_for_function("()=>{const s=document.querySelector('#fdStress .score-plot svg');return Math.abs(s.getBoundingClientRect().width-s.viewBox.baseVal.width)<1}")
+                    fits()
+                    assert root.locator("time").inner_text()==cursor
                 root.locator("input").press("Home")
                 assert root.locator("time").inner_text() in root.locator(".score-drivers").inner_text()
             else:
@@ -543,6 +557,13 @@ def test(browser, engine, w, h, url):
             if LIVE:
                 page.evaluate('scrollTo(0,0)')
                 shot("quality")
+            assert page.evaluate("""() => {
+               const rows=directory()
+               return ["claims","continued","claims4","continued4","fdCover","fdStress","tga","tga4"].every(k=>rows.some(r=>r.id===k&&r.n>0)) &&
+                     ["payrolls","unemp","m2","liq","fedassets"].every(k=>rows.some(r=>r.id===k&&r.state===OFF)) &&
+                     !completePair("fdStress",series.fdStress.at(-1),{...series,fdCover:[]}) &&
+                     regimeModel().coverage<=15
+            }""")
             page.fill("#quality input","BC_10YEAR")
             assert page.locator("#quality tbody tr").count()==1
             page.fill("#quality input","")

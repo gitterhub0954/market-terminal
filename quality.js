@@ -160,6 +160,11 @@ function verifiedSnapshot(data) {
             Object.keys(r).every(
               (k) =>
                 k === "date" ||
+                (k === "published" &&
+                  jobFor(id) === "eta" &&
+                  r === data.series[id].at(-1) &&
+                  validDate(r.published) &&
+                  r.published > r.date) ||
                 k === "value" ||
                 (["fear", "fdStress"].includes(id)
                   ? ["parts", "ranks", "readings", "available"]
@@ -352,7 +357,7 @@ function directory() {
         ? "Proxy"
         : derived[id] ||
             cotCodes[id] ||
-            ["drawdown", "ma200", "pce", "profits"].includes(id)
+            ["drawdown", "ma200", "pce", "profits", "fdFail"].includes(id)
           ? "Berechnung"
           : "Original";
     const state = disabled(id)
@@ -393,9 +398,11 @@ function directory() {
       vintage: "—",
       back: !last
         ? "—"
-        : cotCodes[id] || id === "fear"
-          ? "Berichtslag · revidierbar"
-          : "Revidierbar · Zeitpunkt offen",
+        : last.published
+          ? "Aktuelle Ausgabe · revidierbar"
+          : cotCodes[id] || id === "fear"
+            ? "Berichtslag · revidierbar"
+            : "Revidierbar · Zeitpunkt offen",
     });
   }
   const fg = fngRows || [];
@@ -584,7 +591,7 @@ function qualityView() {
  <div id="counts"></div>
  <details class="panel"><summary>Zählweise, Aktualität und Grenzen</summary>
  <p>Jede registrierte Reihe zählt einmal, auch wenn sie in mehreren Charts steht. Je Branche und Kennzahl zählt eine Reihe. Typen umfassen auch gesperrte Einträge. Widgets zählen pro Symbol bzw. Vergleichspaar. Angebunden sind aktuelle und veraltete Reihen mit Beobachtungen. Fehlversuche zählen je Abrufauftrag, unabhängig von betroffenen Reihen.</p>
- <p>Altersgrenzen ab Beobachtungsdatum in Tagen · täglich 7, wöchentlich 14, monatlich 75, quartalsweise 190. Lücken zählen fehlende Perioden zwischen erstem und letztem Wert. Bei Geschäftstagen ohne verifizierten Kalender, fehlender Historie und unbekannten Zeitpunkten steht —. Alle Zeiten UTC. Vintage ist ein Datenbankstand. Der tatsächliche Veröffentlichungszeitpunkt kann abweichen.</p>
+ <p>Altersgrenzen ab Beobachtungsdatum in Tagen · täglich 7, wöchentlich 14 (fortlaufende Anträge 21), monatlich 75, quartalsweise 190. Lücken zählen fehlende Perioden zwischen erstem und letztem Wert. Bei Geschäftstagen ohne verifizierten Kalender, fehlender Historie und unbekannten Zeitpunkten steht —. Alle Zeiten UTC. Vintage ist ein Datenbankstand. Der tatsächliche Veröffentlichungszeitpunkt kann abweichen.</p>
  <p>Der Snapshot kennt keine Folgeversuche außerhalb dieses Builds. Browserabrufe gelten für die Sitzung. Bei Ableitungen stehen letzter Versuch und ältester erfolgreicher Eingangsabruf. Ein Erfolg bestätigt keine lückenlose Historie.</p></details>
  <div class="q-filters"><input type="search" aria-label="Suchen" placeholder="Indikator oder Quelle …">
  ${choices("state", "Alle Status")}${choices("area", "Alle Bereiche")}${choices("type", "Alle Typen")}${choices("license", "Alle Lizenzen")}</div>

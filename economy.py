@@ -47,7 +47,7 @@ def labour(u3, today):
         u3gap=monthly(avg, today, distance) if avg else [],
         **{
             f"u3change{n}": monthly(
-                u3, today, lambda g: g(0) - g(n) if g(n) != None else None
+                u3, today, lambda g: g(0) - g(n) if g(n) is not None else None
             )
             for n in (3, 6, 12)
         },

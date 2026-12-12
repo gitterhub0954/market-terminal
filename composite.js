@@ -327,6 +327,12 @@ function completePair(id, row, data = series) {
     );
   return (
     id === "fdStress" &&
+    !Object.keys(data).some(
+      (k) =>
+        k !== "fdFail" &&
+        k.startsWith("fd") &&
+        data[k]?.at(-1)?.date > row.date,
+    ) &&
     ["fdNCO", "fdCover"].every(
       (k) => data[k]?.at(-1)?.date === row.date && !stale(k, row),
     )
