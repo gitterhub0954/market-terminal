@@ -20,7 +20,7 @@ def metadata(sid):
 
 if __name__ == '__main__':
     errors, descriptions = [], []
-    for sid in [entry[0] for entry in FRED.values()] + list(REFERENCE_ONLY):
+    for sid in [entry[0] for entry in FRED.values()] + ['CPATAX'] + list(REFERENCE_ONLY):
         try:
             description = metadata(sid)
         except (OSError, KeyError, TypeError, ValueError) as exc:

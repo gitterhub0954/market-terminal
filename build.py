@@ -191,6 +191,7 @@ def rate_basket(curves):
 
 
 def build():
+    import fundamentals
     key = os.getenv('FRED_API_KEY')
     if not key:
         raise SystemExit('Missing FRED_API_KEY')
@@ -224,15 +225,26 @@ def build():
         print(f"::notice::CFTC {len(cot)} series, spread through {cot['cotGap'][-1]['date']}")
     except (OSError, KeyError, TypeError, ValueError):
         errors.append('CFTC TFF')
-    site = Path('_site')
+    research = fundamentals.snapshot(TODAY)
+    try:
+        research['editions'] = fundamentals.vintage_history(key, TODAY, fetch)
+        research['metadata']['editions'] = dict(source='ALFRED CPATAX', frequency='quarter', unit='USD bn SAAR',
+                                                horizon=None, published=None)
+        print(f"::notice::ALFRED CPATAX {len(research['editions'])} observations across vintages")
+    except (OSError, KeyError, ValueError, TypeError):
+        research['errors'].append('ALFRED CPATAX')
+    write_site(series, errors, research)
+
+
+def write_site(series, errors, research, site=Path('_site')):
     site.mkdir(exist_ok=True)
-    for name in ('index.html', 'style.css', 'app.js', 'providers.js', 'proxy.js', 'composite.js', 'model.js', 'indicators.js', 'local.html', 'local.js'):
+    for name in ('index.html', 'style.css', 'app.js', 'providers.js', 'proxy.js', 'composite.js', 'valuation.js', 'fundamentals.js', 'model.js', 'indicators.js', 'local.html', 'local.js'):
         shutil.copyfile(name, site / name)
     for name in ('manifest.json', 'icon.png'):
         if Path(name).exists():
             shutil.copyfile(name, site / name)
     payload = dict(updated=datetime.now(timezone.utc).isoformat(timespec='minutes'),
-                   series=series, errors=errors)
+                   series=series, errors=errors, fundamentals=research)
     (site / 'data.json').write_text(json.dumps(payload, allow_nan=False, separators=(',', ':')))
 
 

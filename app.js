@@ -252,6 +252,9 @@ function render() {
     case "Internals":
       c.innerHTML = `<section class="panel" id="positioning"></section><div id="cot-proxy"></div><h2>Positionsbreite · vier Indexfutures</h2><p class="muted">Anteile der Asset Manager im S&amp;P 500, Nasdaq 100, DJIA und S&amp;P 400. Kein Maß für die Kursentwicklung der Indexmitglieder.</p>${grid(positionBasket.map(find))}<h2>Aktienbreite &amp; Optionen</h2>${providerPanel(tab)}<h2>VIX · Laufzeitstruktur</h2>${widgetShell("risk")}${grid([find("vixFunds"), find("profits")])}<h2>Krypto-Stimmung</h2>${fngShell()}${gaps}`;
       break;
+    case "Fundamentals":
+      c.innerHTML = '<div id="fundamentals"></div>';
+      break;
     case "Rotation":
       c.innerHTML =
         "<h2>Sektor- und Faktorrotation</h2>" + rotationShell() + sectorGrid();
@@ -296,6 +299,7 @@ function render() {
     c.insertAdjacentHTML("beforeend", fileLink);
   mountWidgets();
   mountPanel();
+  mountFundamentals();
   mountComposite();
   mountProxy();
   mountRotation();
@@ -357,6 +361,7 @@ async function load() {
       ? stamp.toISOString().slice(0, 16).replace("T", " ") + " UTC"
       : "unbekannt";
     series = clean;
+    fundamentalSnapshot = data.fundamentals || {};
     const old = Object.keys(series).filter((id) =>
       stale(id, series[id].at(-1)),
     ).length;
@@ -376,6 +381,7 @@ async function load() {
 }
 if (document.querySelector("#refresh")) {
   document.querySelector("#refresh").onclick = () => {
+    resetValuation();
     fngError = false;
     fngFetched = 0;
     load();
