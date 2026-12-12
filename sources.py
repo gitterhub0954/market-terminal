@@ -94,11 +94,11 @@ for key, owner, url, terms, note in [
         owner,
         url,
         [terms, GOV, API, "https://fred.stlouisfed.org/legal/"],
-        "US-Bundesstatistik · Public Domain / API Terms",
-        note + " Nur benannte amtliche Reihen ohne Copyright-Vermerk.",
-        "Restricted",
-        ALL,
-        "API-Key serverseitig · ≤ 90 Anfragen/min gesamt, bei 429 Stopp",
+        "FRED / ALFRED · Additional Terms (l)",
+        "Abrufweg gesperrt. Speicherung, Cache, Archiv und Weitergabe nicht freigegeben.",
+        "Prohibited",
+        (),
+        "Kein Abruf",
         owner + " via " + service + ", Federal Reserve Bank of St. Louis",
     )
 
@@ -430,10 +430,6 @@ def permitted(name):
 def authorize(url):
     u = urlsplit(url)
     base = u._replace(query="").geturl()
-    if base in (FRED, FRED + "/observations"):
-        sid = parse_qs(u.query).get("series_id")
-        if any(sid == [v["code"]] and permitted(k) for k, v in FED.items()):
-            return
     if base in [NY + p for p in NY_PATHS] and permitted("rrp"):
         return
     if (

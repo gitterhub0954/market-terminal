@@ -606,19 +606,7 @@ def write_site(data, site=Path("_site")):
 
 
 def build():
-    key = os.getenv("FRED_API_KEY")
-    if not key:
-        raise SystemExit("Missing FRED_API_KEY")
-    cache_path = Path(".observations/state.json")
-    cache = json.loads(cache_path.read_text()) if cache_path.exists() else {}
-    data = collect(key, cache)
-    report(data)
-    if not data["series"]:
-        raise SystemExit("No usable inputs")
-    write_site(data)
-    cache_path.parent.mkdir(exist_ok=True)
-    cache_path.write_text(json.dumps(cache, allow_nan=False, separators=(",", ":")))
+    raise SystemExit("Data builds suspended pending direct-source review")
 
-
-if __name__ == "__main__":
+if __name__=="__main__":
     build()

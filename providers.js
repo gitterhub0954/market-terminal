@@ -351,10 +351,6 @@ const panels = {
     ["VIX 3M", "CBOE:VIX3M"],
     ["VIX 6M", "CBOE:VIX6M"],
     ["MOVE", "TVC:MOVE"],
-    ["High Yield OAS", "FRED:BAMLH0A0HYM2"],
-    ["US Corporate OAS (IG)", "FRED:BAMLC0A0CM"],
-    ["CCC & Lower OAS", "FRED:BAMLH0A3HYC"],
-    ["Single-B OAS", "FRED:BAMLH0A2HYB"],
   ],
   Internals: [
     ["S&P 500 über 50-Tage-Linie", "INDEX:S5FI"],
