@@ -215,7 +215,9 @@ def ny_series(name):
         batch = []
         for row in (data['repo']['operations'] if repo else data['refRates']):
             if repo:
-                if (row['operationType'],row['term'],row['auctionStatus']) != ('Reverse Repo','Overnight','Results'):
+                if row['operationType']=='Repo' or row['term']!='Overnight':
+                    continue
+                if (row['operationType'],row['operationMethod'],row['auctionStatus']) != ('Reverse Repo','Fixed Rate','Results'):
                     raise ValueError('Unexpected operation')
                 d = day(row['operationDate'])
                 value = row['totalAmtAccepted']/1e9
