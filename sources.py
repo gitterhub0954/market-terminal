@@ -95,3 +95,54 @@ def allowed(key, action):
 
 
 NY_PATHS = ('rates/unsecured/effr/search.json','rp/reverserepo/all/results/search.json')
+
+# id, series, rights group, provider frequency, original unit, scale
+FED = {}
+for group, frequency, unit, factor, mapping in [
+    ('treasury','D','Percent',1,'us2:DGS2 us5:DGS5 us10:DGS10 us30:DGS30 real:DFII10 real5:DFII5'),
+    ('board','D','U.S. Dollars to One Euro',1,'eurusd:DEXUSEU'),
+    ('board','D','Index Jan 2006=100',1,'usd:DTWEXBGS'),
+    ('board','D','Percent',1,'cpaa:DCPN30 cpa2:RIFSPPNA2P2D30NB'),
+    ('board','W','Millions of U.S. Dollars',1e-6,'fedassets:WALCL'),
+    ('board','W','Millions of U.S. Dollars',.001,'tga:WTREGEN'),
+    ('labor','W','Number',1,'claims:ICSA'),
+    ('labor','M','Percent',1,'unemp:UNRATE'),
+    ('bea','M','Index 2017=100',1,'pce:PCEPILFE'),
+    ('bea','Q','Billions of Dollars',1,'profits:CP'),
+    ('vintage','Q','Percent',1,'tight:DRTSCILM late:DRBLACBS'),
+    ('nipa','Q','Billions of Dollars',1,'adjusted:CPATAX')]:
+    for pair in mapping.split():
+        name, code = pair.split(':')
+        FED[name] = dict(source=group, code=code, freq=frequency, unit=unit, factor=factor)
+
+COT_IDS = ('cotGap cotManagers cotSmall vixFunds btcManagers posAbove10 posAbove40 posNet posExtremes '
+           'tech financials industry energy health staples utilities positioning fear spFunds').split()
+COIN_IDS = 'btc ratio realized ma200 drawdown mvrv'.split()
+SOURCES = {k:[v['source']] for k,v in FED.items()}
+SOURCES.update({k:['cot'] for k in COT_IDS})
+SOURCES.update({k:['coin'] for k in COIN_IDS})
+SOURCES.update(fed=['ny'], rrp=['ny'], liq=['board','ny'], cpRisk=['board'], creditStress=['vintage'],
+               adjustedGrowth=['nipa'], nfci=['chicago'], nfcicredit=['chicago'], sahm=['sahm'], brent=['brent'])
+SOURCES.update({k:['treasury'] for k in ['ratevol','rateBasket','be5','be10','curve']})
+VINTAGES = ('tight','late','adjusted')
+BROWSER = {'tv': ['embed'], 'alt':['fetch','display','publish']}
+
+
+def permitted(name):
+    return name in SOURCES and all(allowed(k,a) for k in SOURCES[name] for a in ALL)
+
+
+def authorize(url):
+    u = urlsplit(url)
+    base = u._replace(query='').geturl()
+    if base in (FRED, FRED+'/observations'):
+        sid = parse_qs(u.query).get('series_id')
+        if any(sid == [v['code']] and permitted(k) for k,v in FED.items()):
+            return
+    if base in [NY+p for p in NY_PATHS] and permitted('rrp'):
+        return
+    if url == ARCHIVE and permitted('btc'):
+        return
+    if base == CFTC and permitted('cotManagers'):
+        return
+    raise PermissionError('Unreviewed source or operation')
