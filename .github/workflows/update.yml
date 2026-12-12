@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - run: python3 tests/sources_live.py
+      - run: python3 -m tests.sources_live
 
   fred-metadata:
     if: github.event_name == 'workflow_dispatch'
