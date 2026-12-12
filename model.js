@@ -1,0 +1,502 @@
+const spec = [
+  [
+    "btc",
+    "Bitcoin",
+    "Crypto",
+    "USD",
+    null,
+    "Kryptomarkt",
+    "Hohe Volatilität; Preis allein zeigt keine Unterbewertung.",
+  ],
+  [
+    "eurusd",
+    "EUR/USD",
+    "Markets",
+    "USD",
+    null,
+    "Währung",
+    "Währungsrisiko für Euro-Anleger.",
+    "DEXUSEU",
+  ],
+  [
+    "nfci",
+    "Chicago Fed NFCI",
+    "Credit",
+    "Index",
+    null,
+    "Finanzbedingungen",
+    "Positiv bedeutet straffer als historischer Durchschnitt.",
+    "NFCI",
+  ],
+  [
+    "nfcicredit",
+    "Chicago Fed Credit Subindex",
+    "Credit",
+    "Index",
+    null,
+    "Kreditbedingungen",
+    "Positive Werte: straffer als langfristiger Durchschnitt; kein High Yield Spread.",
+    "NFCICREDIT",
+  ],
+  [
+    "be5",
+    "Breakeven-Inflation 5Y",
+    "Macro",
+    "%",
+    null,
+    "Inflationserwartung",
+    "Marktbasierte Inflationskompensation inklusive Risikoprämien.",
+    "T5YIE",
+  ],
+  [
+    "be10",
+    "Breakeven-Inflation 10Y",
+    "Macro",
+    "%",
+    null,
+    "Inflationserwartung",
+    "Marktbasierte Inflationskompensation inklusive Risikoprämien.",
+    "T10YIE",
+  ],
+  [
+    "us30",
+    "US Treasury 30Y",
+    "Macro",
+    "%",
+    null,
+    "Zinsen",
+    "Langfristige nominale US-Staatsanleiherendite.",
+    "DGS30",
+  ],
+  [
+    "sahm",
+    "Sahm Rule (real time)",
+    "Macro",
+    "PP",
+    null,
+    "Arbeitsmarkt",
+    "Ab 0,50 PP historisches Rezessionssignal, keine Gewissheit.",
+    "SAHMREALTIME",
+  ],
+  [
+    "fed",
+    "Fed Funds effektiv",
+    "Macro",
+    "%",
+    null,
+    "Geldpolitik",
+    "Effektiver Tagesgeldsatz, nicht Zielband.",
+    "DFF",
+  ],
+  [
+    "us2",
+    "US Treasury 2Y",
+    "Macro",
+    "%",
+    null,
+    "Zinsen",
+    "Reagiert auf erwartete Geldpolitik.",
+    "DGS2",
+  ],
+  [
+    "us10",
+    "US Treasury 10Y",
+    "Macro",
+    "%",
+    null,
+    "Zinsen",
+    "Langfristiger Diskontsatz.",
+    "DGS10",
+  ],
+  [
+    "real",
+    "US Realzins 10Y",
+    "Macro",
+    "%",
+    null,
+    "Realzinsen",
+    "Reale Finanzierungskosten.",
+    "DFII10",
+  ],
+  [
+    "curve",
+    "10Y minus 2Y",
+    "Macro",
+    "PP",
+    null,
+    "Zinsstruktur",
+    "Nicht isoliert als Rezessionssignal interpretieren.",
+    "T10Y2Y",
+  ],
+  [
+    "pce",
+    "Core PCE YoY",
+    "Macro",
+    "%",
+    null,
+    "Inflation",
+    "Kerninflation; monatliche Veröffentlichung.",
+    "PCEPILFE",
+    1,
+    "yoy",
+  ],
+  [
+    "claims",
+    "Initial Jobless Claims",
+    "Macro",
+    "Personen",
+    null,
+    "Arbeitsmarkt",
+    "Wöchentliche Erstanträge.",
+    "ICSA",
+  ],
+  [
+    "unemp",
+    "Arbeitslosenquote",
+    "Macro",
+    "%",
+    null,
+    "Arbeitsmarkt",
+    "Monatlicher US-Arbeitsmarkt.",
+    "UNRATE",
+  ],
+  [
+    "liq",
+    "Net Liquidity Proxy",
+    "Liquidity",
+    "Bio. USD",
+    null,
+    "Liquidität",
+    "Fed-Bilanz abzüglich TGA und ON RRP, jeweils letzter Stand am oder vor dem Stichtag (max. 6 Tage alt).",
+  ],
+  [
+    "fedassets",
+    "Fed-Bilanz",
+    "Liquidity",
+    "Bio. USD",
+    null,
+    "Zentralbankbilanz",
+    "Wöchentliche Fed-Bilanzsumme.",
+    "WALCL",
+    0.000001,
+  ],
+  [
+    "tga",
+    "Treasury General Account",
+    "Liquidity",
+    "Mrd. USD",
+    null,
+    "Staatskonto",
+    "Wöchentlicher TGA-Bestand.",
+    "WTREGEN",
+    0.001,
+  ],
+  [
+    "rrp",
+    "Overnight Reverse Repo",
+    "Liquidity",
+    "Mrd. USD",
+    null,
+    "Geldmarkt",
+    "Tägliche ON-RRP-Nutzung.",
+    "RRPONTSYD",
+  ],
+  [
+    "usd",
+    "Breiter USD-Index",
+    "Liquidity",
+    "Index",
+    null,
+    "Dollar",
+    "Breiter handelsgewichteter Dollar, nicht DXY.",
+    "DTWEXBGS",
+  ],
+  [
+    "mvrv",
+    "MVRV Z-Score ∗",
+    "Crypto",
+    "Index",
+    null,
+    "On-Chain",
+    "Eigene Näherung. Marktkapitalisierung minus abgeleitete Realized Cap, geteilt durch die laufende Standardabweichung der Marktkapitalisierung seit Datenbeginn (Population, mind. 365 Werte).",
+  ],
+];
+let tab = "Overview",
+  series = {},
+  selected = "us10",
+  range = "3M";
+const tabs = [
+  "Overview",
+  "Markets",
+  "Macro",
+  "Credit",
+  "Liquidity",
+  "Internals",
+  "Rotation",
+  "Crypto",
+  "Research",
+];
+const fmt = (n, u) =>
+  Number(n).toLocaleString("de-AT", {
+    maximumFractionDigits:
+      u === "Personen"
+        ? 0
+        : u === "USD" && Math.abs(n) < 5
+          ? 4
+          : u === "Bio. USD"
+            ? 3
+            : 2,
+    minimumFractionDigits: 0,
+  }) + (u === "Punkte" || u === "Personen" || u === "Index" ? "" : " " + u);
+const esc = (s) =>
+  String(s).replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
+function values(s) {
+  return series[s[0]] || [];
+}
+function segment(a, r) {
+  if (!a.length) return a;
+  if (r === "Max") return a;
+  let days = { "1M": 31, "3M": 93, "1Y": 366, "5Y": 1827 }[r];
+  let end = Date.parse(a.at(-1).date);
+  return a.filter((x) => Date.parse(x.date) >= end - days * 86400000);
+}
+function percentile(a) {
+  if (a.length < 2) return null;
+  const last = a.at(-1),
+    cut = new Date(last.date + "T00:00:00Z");
+  cut.setUTCFullYear(cut.getUTCFullYear() - 5);
+  const ref = a.slice(0, -1).filter((x) => Date.parse(x.date) >= +cut);
+  if (ref.length < 30) return null;
+  let below = 0,
+    equal = 0;
+  for (const x of ref) {
+    if (x.value < last.value) below++;
+    else if (x.value === last.value) equal++;
+  }
+  return {
+    p: (100 * (below + equal / 2)) / ref.length,
+    n: ref.length,
+    start: ref[0].date,
+    end: ref.at(-1).date,
+  };
+}
+
+// Descriptive only: these rankings are not return probabilities or calibrated signals.
+const regimeDims = [
+  ["credit", "Kreditmarkt", 25],
+  ["liquidity", "Liquidität", 20],
+  ["earnings", "Unternehmensgewinne", 20],
+  ["rates", "Geldpolitik", 15],
+  ["breadth", "Marktbreite", 10],
+  ["sentiment", "Sentiment", 10],
+];
+function priorAt(a, t) {
+  let lo = 0,
+    hi = a.length;
+  while (lo < hi) {
+    const m = (lo + hi) >> 1;
+    if (Date.parse(a[m].date) <= t) lo = m + 1;
+    else hi = m;
+  }
+  return a[lo - 1];
+}
+function changes(a, days) {
+  const ms = 86400000;
+  return a.flatMap((x) => {
+    const t = Date.parse(x.date) - days * ms,
+      b = priorAt(a, t);
+    return b && t - Date.parse(b.date) <= 10 * ms
+      ? [{ date: x.date, value: x.value - b.value }]
+      : [];
+  });
+}
+function regimeModel() {
+  const liq = changes(series.liq || [], 91),
+    real = series.real || [];
+  const l = percentile(liq),
+    r = percentile(real);
+  const out = {};
+  const cr = series.nfcicredit || [],
+    q = percentile(cr);
+  if (q && !stale("nfcicredit", cr.at(-1)))
+    out.credit = {
+      value: 100 - q.p,
+      n: q.n,
+      date: cr.at(-1).date,
+      detail:
+        "NFCI Credit (Proxy): " +
+        fmt(cr.at(-1).value, "Index") +
+        "; Rang P" +
+        Math.round(q.p) +
+        " (invertiert)",
+    };
+  if (l && !stale("liq", liq.at(-1)))
+    out.liquidity = {
+      value: l.p,
+      n: l.n,
+      date: liq.at(-1).date,
+      detail:
+        "13-Wochen-Veränderung: " +
+        fmt(liq.at(-1).value, "Bio. USD") +
+        "; Rang P" +
+        Math.round(l.p),
+    };
+  if (r && !stale("real", real.at(-1)))
+    out.rates = {
+      value: 100 - r.p,
+      n: r.n,
+      date: real.at(-1).date,
+      detail:
+        "10Y-Realzins: " +
+        fmt(real.at(-1).value, "%") +
+        "; Rang P" +
+        Math.round(r.p) +
+        " (invertiert)",
+    };
+  let coverage = 0,
+    sum = 0;
+  for (const [id, , w] of regimeDims) {
+    if (out[id]) {
+      coverage += w;
+      sum += out[id].value * w;
+    }
+  }
+  return { out, coverage, partial: coverage ? sum / coverage : null };
+}
+spec.push(
+  [
+    "brent",
+    "Brent Spot",
+    "Markets",
+    "USD/bbl",
+    null,
+    "Energie",
+    "Europäischer Spotpreis pro Barrel, zeitverzögert. Steigende Preise können die Inflation erhöhen.",
+    "DCOILBRENTEU",
+  ],
+  [
+    "profits",
+    "US-Gewinne YoY",
+    "Internals",
+    "%",
+    null,
+    "Unternehmen",
+    "BEA, Gewinne nach Steuern mit Bestands- und Kapitalverzehranpassung, Veränderung zum Vorjahr. Rückblickend und revidierbar, keine EPS-Revisionen.",
+    "CP",
+  ],
+  [
+    "ratevol",
+    "10Y-Volatilität",
+    "Credit",
+    "BP",
+    null,
+    "MOVE-Ersatz",
+    "Realisierte Volatilität der 20 jüngsten Tagesänderungen der 10J-Rendite in Basispunkten, annualisiert (√252). Kein impliziter MOVE-Index.",
+    "DGS10",
+  ],
+  [
+    "ratio",
+    "Bitcoin MVRV",
+    "Crypto",
+    "x",
+    null,
+    "On-Chain",
+    "Marktkapitalisierung geteilt durch Realized Cap. Über 1 liegt der Marktwert über der Bewertung zum letzten Transfer.",
+  ],
+  [
+    "realized",
+    "Realized Price ∗",
+    "Crypto",
+    "USD",
+    null,
+    "On-Chain",
+    "BTC-Kurs geteilt durch MVRV. Eigene Annäherung an die mittlere Kostenbasis der Coins.",
+  ],
+  [
+    "ma200",
+    "200-Wochen-Linie",
+    "Crypto",
+    "USD",
+    null,
+    "Trend",
+    "Durchschnitt der letzten 200 lückenlosen Sonntagsschlusskurse in UTC. Langfristiger Trendfilter.",
+  ],
+  [
+    "drawdown",
+    "BTC Drawdown",
+    "Crypto",
+    "%",
+    null,
+    "Risiko",
+    "Prozentualer Abstand vom höchsten Tagesschluss seit Beginn der verfügbaren Historie.",
+  ],
+);
+const DAY = 86400000;
+const frequency = (id) =>
+  id === "profits"
+    ? "Quartal"
+    : ["sahm", "pce", "unemp"].includes(id)
+      ? "Monat"
+      : [
+            "cot",
+            "ma200",
+            "nfci",
+            "nfcicredit",
+            "liq",
+            "fedassets",
+            "tga",
+            "claims",
+          ].includes(id)
+        ? "Woche"
+        : "Tag";
+function validDate(d) {
+  return (
+    typeof d === "string" &&
+    /^\d{4}-\d\d-\d\d$/.test(d) &&
+    Date.parse(d) <= Date.now() &&
+    new Date(d).toISOString().slice(0, 10) === d
+  );
+}
+function stale(id, row) {
+  return (
+    !row ||
+    Math.floor(Date.now() / DAY) - Date.parse(row.date) / DAY >
+      { Tag: 7, Woche: 14, Monat: 75, Quartal: 190 }[frequency(id)]
+  );
+}
+function normalize(payload) {
+  const result = {};
+  for (const [id] of spec) {
+    const rows = payload?.series?.[id];
+    if (!Array.isArray(rows)) continue;
+    const byDate = new Map();
+    for (const r of rows)
+      if (validDate(r?.date) && Number.isFinite(r.value)) byDate.set(r.date, r);
+    if (byDate.size)
+      result[id] = [...byDate.values()].sort((a, b) =>
+        a.date.localeCompare(b.date),
+      );
+  }
+  if (!Object.keys(result).length) throw Error("Keine gültigen Zeitreihen");
+  return result;
+}
+function changeAt(rows, id, days) {
+  const last = rows.at(-1);
+  if (!last) return null;
+  const target = Date.parse(last.date) - days * DAY;
+  const prev = days ? priorAt(rows, target) : rows.at(-2);
+  if (
+    !prev ||
+    (days &&
+      target - Date.parse(prev.date) >
+        { Tag: 5, Woche: 7, Monat: 32, Quartal: 93 }[frequency(id)] * DAY)
+  )
+    return null;
+  return last.value - prev.value;
+}
