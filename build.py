@@ -188,10 +188,12 @@ def build():
             errors.append(sid)
         time.sleep(.65)
     if errors:
+        print('::error::Incomplete FRED build: ' + ', '.join(errors))
         raise SystemExit('Incomplete FRED build: ' + ', '.join(errors))
     series['liq'] = liquidity(series['fedassets'], series['tga'], series['rrp'])
     series['ratevol'] = rate_vol(series['us10'])
     series.update(coin_data(errors))
+    print('::notice::FRED series: %d. BTC through %s. Warnings: %s' % (len(FRED), series['btc'][-1]['date'], errors))
     if any(len(rows) < 30 for rows in series.values()):
         raise SystemExit('Insufficient derived data')
     site = Path('_site')

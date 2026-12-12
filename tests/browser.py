@@ -180,6 +180,12 @@ if __name__ == '__main__':
                 opts['executable_path']=shutil.which('chromium')
             browser = getattr(pw,engine).launch(**opts)
             for size in SIZES:
-                test(browser,engine,*size,f'http://127.0.0.1:{server.server_port}/')
+                try:
+                    test(browser,engine,*size,f'http://127.0.0.1:{server.server_port}/')
+                except Exception as exc:
+                    import traceback
+                    trace = [f.lineno for f in traceback.extract_tb(exc.__traceback__) if f.filename == __file__]
+                    print(f'::error::{engine} {size} {type(exc).__name__} at tests/browser.py {trace}')
+                    raise
             browser.close()
     server.shutdown()
