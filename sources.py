@@ -4,10 +4,8 @@ from urllib.parse import parse_qs, urlsplit
 
 VERSION = "0.8.1"
 CHECKED = "2026-12-12"
-FRED = "https://api.stlouisfed.org/fred/series"
 CFTC = "https://publicreporting.cftc.gov/resource/gpe5-46if.json"
 ARCHIVE = "https://raw.githubusercontent.com/coinmetrics/data/master/csv/btc.csv"
-API = "https://fred.stlouisfed.org/docs/api/terms_of_use.html"
 GOV = "https://www.law.cornell.edu/uscode/text/17/105"
 BOARD = "https://www.federalreserve.gov/disclaimer.htm"
 POLICY = {}
@@ -43,64 +41,25 @@ def register(
     )
 
 
-for key, owner, url, terms, note in [
-    (
-        "board",
-        "Federal Reserve Board",
-        "https://www.federalreserve.gov/releases/",
-        BOARD,
-        "H.4.1, H.10 und CP. Nur amtliche Aggregate. Wochenmittel WTREGEN und Mittwochstand WALCL unterscheiden sich.",
-    ),
-    (
-        "treasury",
-        "US Treasury / Federal Reserve Board",
-        "https://home.treasury.gov/resource-center/data-chart-center/interest-rates",
-        BOARD,
-        "H.15 Renditen konstanter Laufzeit. Geschäftstage, kein Total Return.",
-    ),
-    (
-        "bea",
-        "Bureau of Economic Analysis",
-        "https://www.bea.gov/data/income-saving/corporate-profits",
-        GOV,
-        "NIPA und Core PCE, revidierbar. CP ohne IVA und CCAdj.",
-    ),
-    (
-        "labor",
-        "US Department of Labor / BLS",
-        "https://www.bls.gov/cps/",
-        "https://www.dol.gov/general/aboutdol/copyright",
-        "Saisonbereinigte Arbeitslosenquote und Erstanträge, revidierbar.",
-    ),
-    (
-        "vintage",
-        "Federal Reserve Board",
-        "https://www.federalreserve.gov/data.htm",
-        BOARD,
-        "SLOOS und Zahlungsverzug. Gültigkeit auf Tagesbasis, keine Uhrzeiten.",
-    ),
-    (
-        "nipa",
-        "Bureau of Economic Analysis",
-        "https://www.bea.gov/data/income-saving/corporate-profits",
-        GOV,
-        "CPATAX mit IVA und CCAdj, saisonbereinigte Jahresrate, Gültigkeit in ALFRED.",
-    ),
-]:
-    service = "ALFRED" if key in ("vintage", "nipa") else "FRED"
-    register(
-        key,
-        service,
-        owner,
-        url,
-        [terms, GOV, API, "https://fred.stlouisfed.org/legal/"],
-        "FRED / ALFRED · Additional Terms (l)",
-        "Abrufweg gesperrt. Speicherung, Cache, Archiv und Weitergabe nicht freigegeben.",
-        "Prohibited",
-        (),
-        "Kein Abruf",
-        owner + " via " + service + ", Federal Reserve Bank of St. Louis",
-    )
+LEGAL = "https://fred.stlouisfed.org/legal/"
+for key in ("fred", "alfred"):
+    register(key,key.upper(),"Federal Reserve Bank of St. Louis und jeweilige Datenlieferanten",LEGAL,[LEGAL],"Additional Terms of Use for the FRED API (l)","Sämtliche Wege gesperrt. Keine Speicherung, Zwischenspeicherung, Archivierung, Integration oder Weitergabe.", "Prohibited")
+
+UST="https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml"
+CURVES={"nominal":dict(us2="BC_2YEAR",us5="BC_5YEAR",us10="BC_10YEAR",us30="BC_30YEAR"),"real":dict(real="TC_10YEAR",real5="TC_5YEAR")}
+def curve_url(job,year):
+    prefix="real_" if job=="real" else ""
+    return f"{UST}?data=daily_treasury_{prefix}yield_curve&field_tdr_date_value={year}"
+
+register("treasury","US Treasury · XML","US Department of the Treasury",UST,[GOV,"https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml"],"17 USC $105 · amtliche Zinskurven","Nur eigene Par-Yield- und Real-Par-Yield-Reihen des Treasury aus dem XML-Dienst. Prozent p. a., Geschäftstage. Kein Total Return, keine Empfehlung.","Approved",ALL,"7 Jahresdateien pro Kurve je Lauf, sequenziell, höchstens ein Retry")
+
+BEA="https://apps.bea.gov/national/Release/TXT/NipaData"
+NIPA={"monthly":BEA+"M.txt","quarterly":BEA+"Q.txt"}
+register("bea","BEA · NIPA","U.S. Bureau of Economic Analysis", "https://www.bea.gov/open-data",[GOV,"https://www.bea.gov/help/guidelines-for-citing-bea","https://www.bea.gov/about/policies-and-information/data-dissemination"],"17 USC $105 · amtliche NIPA-Aggregate","Revidierbar, keine historischen Erststände. Nur amtliche NIPA-Statistik aus dem öffentlichen Textdownload. Eigene Wachstumsraten, keine Billigung durch BEA.","Approved",ALL,"Je eine Monats- und Quartalsdatei pro Lauf, ein technischer Retry")
+register("board","Federal Reserve Board","Board of Governors","https://www.federalreserve.gov/releases/",[BOARD,GOV],"Direktweg ungeklärt","H.4.1, H.10 und CP. Downloadprüfung gescheitert. Keine Ersatzquelle.")
+register("vintage","Board · historische Veröffentlichungen","Board of Governors","https://www.federalreserve.gov/data.htm",[BOARD,GOV],"Archiv ungeklärt","SLOOS und Zahlungsverzug. Keine verifizierten ursprünglichen Veröffentlichungsstände.")
+register("labor","DOL · ETA","Department of Labor","https://oui.doleta.gov/unemploy/claims.asp",["https://www.dol.gov/general/aboutdol/copyright",GOV],"Bundesstatistik · eingeschränkt","Rohdaten nach Bundesstaat ersetzen die nationale saisonbereinigte Reihe nicht.","Restricted",("display",))
+register("bls","BLS · CPS","Bureau of Labor Statistics","https://www.bls.gov/cps/",["https://www.bls.gov/developers/termsOfService.htm","https://www.dol.gov/general/aboutdol/copyright"],"API-Bedingungen ungeklärt","LNS14000000 erreichbar, API-Bedingungen nicht verifizierbar. Kein Betrieb.")
 
 register(
     "cot",
@@ -192,7 +151,7 @@ for key, provider, owner, url, terms, reason in [
         "brent",
         "FRED · EIA",
         "EIA und Preislieferanten",
-        "https://fred.stlouisfed.org/series/DCOILBRENTEU",
+        LEGAL,
         "https://www.eia.gov/about/copyrights_reuse.php",
         "Drittanbieterrechte für Brent nicht eindeutig ausgeschlossen.",
     ),
@@ -200,8 +159,8 @@ for key, provider, owner, url, terms, reason in [
         "sahm",
         "FRED · Sahm",
         "Claudia Sahm",
-        "https://fred.stlouisfed.org/series/SAHMREALTIME",
-        API,
+        LEGAL,
+        LEGAL,
         "Keine gesicherte Weiterveröffentlichung fremder Echtzeitstände.",
     ),
     (
@@ -216,7 +175,7 @@ for key, provider, owner, url, terms, reason in [
         "ice",
         "FRED · ICE",
         "ICE Data Indices / BofA",
-        "https://fred.stlouisfed.org/series/BAMLH0A0HYM2",
+        LEGAL,
         "https://www.ice.com/terms-of-use",
         "Keine Rechte zur eigenen Weiterveröffentlichung.",
     ),
@@ -317,7 +276,7 @@ for key, provider, owner, url, terms, reason in [
         [terms] if terms else [],
         "Keine Projektfreigabe",
         reason,
-        "Prohibited" if key in ("yardeni", "chicago") else "Unclear",
+        "Prohibited" if key in ("yardeni", "chicago","brent","ice","sahm") else "Unclear",
     )
 
 NY = "https://markets.newyorkfed.org/api/"
@@ -339,7 +298,7 @@ register(
 def allowed(key, action):
     p = POLICY.get(key, {})
     return bool(
-        p.get("status") in ("Approved", "Restricted")
+        key not in {"fred", "alfred"} and "fred" not in p.get("provider","").lower() and "stlouisfed.org" not in p.get("url","").lower() and p.get("status") in ("Approved", "Restricted")
         and p.get("checked")
         and p.get("credit")
         and p.get("terms")
@@ -350,14 +309,14 @@ def allowed(key, action):
 NY_PATHS = ("rates/unsecured/effr/search.json", "rp/results/search.json")
 
 # id, series, rights group, provider frequency, original unit, scale
-FED = {}
+DEFINITIONS = {}
 for group, frequency, unit, factor, mapping in [
     (
         "treasury",
         "D",
         "Percent",
         1,
-        "us2:DGS2 us5:DGS5 us10:DGS10 us30:DGS30 real:DFII10 real5:DFII5",
+        " ".join(f"{k}:{v}" for curve in CURVES.values() for k,v in curve.items()),
     ),
     ("board", "D", "U.S. Dollars to One Euro", 1, "eurusd:DEXUSEU"),
     ("board", "D", "Index Jan 2006=100", 1, "usd:DTWEXBGS"),
@@ -365,15 +324,15 @@ for group, frequency, unit, factor, mapping in [
     ("board", "W", "Millions of U.S. Dollars", 1e-6, "fedassets:WALCL"),
     ("board", "W", "Millions of U.S. Dollars", 0.001, "tga:WTREGEN"),
     ("labor", "W", "Number", 1, "claims:ICSA"),
-    ("labor", "M", "Percent", 1, "unemp:UNRATE"),
-    ("bea", "M", "Index 2017=100", 1, "pce:PCEPILFE"),
-    ("bea", "Q", "Billions of Dollars", 1, "profits:CP"),
+    ("bls", "M", "Percent", 1, "unemp:LNS14000000"),
+    ("bea", "M", "Index", 1, "pce:DPCCRG"),
+    ("bea", "Q", "Millions of Dollars SAAR", 0.001, "profits:A055RC adjusted:A551RC"),
     ("vintage", "Q", "Percent", 1, "tight:DRTSCILM late:DRBLACBS"),
-    ("nipa", "Q", "Billions of Dollars", 1, "adjusted:CPATAX"),
+
 ]:
     for pair in mapping.split():
         name, code = pair.split(":")
-        FED[name] = dict(
+        DEFINITIONS[name] = dict(
             source=group, code=code, freq=frequency, unit=unit, factor=factor
         )
 
@@ -399,7 +358,7 @@ COT_IDS = [
     "spFunds",
 ]
 COIN_IDS = ["btc", "ratio", "realized", "ma200", "drawdown", "mvrv"]
-SOURCES = {k: [v["source"]] for k, v in FED.items()}
+SOURCES = {k: [v["source"]] for k, v in DEFINITIONS.items()}
 SOURCES.update({k: ["cot"] for k in COT_IDS})
 SOURCES.update({k: ["coin"] for k in COIN_IDS})
 SOURCES.update(
@@ -408,7 +367,7 @@ SOURCES.update(
     liq=["board", "ny"],
     cpRisk=["board"],
     creditStress=["vintage"],
-    adjustedGrowth=["nipa"],
+    adjustedGrowth=["bea"],
     nfci=["chicago"],
     nfcicredit=["chicago"],
     sahm=["sahm"],
@@ -417,12 +376,16 @@ SOURCES.update(
 SOURCES.update(
     {k: ["treasury"] for k in ["ratevol", "rateBasket", "be5", "be10", "curve"]}
 )
-VINTAGES = ("tight", "late", "adjusted")
+JOBS = {**{k:list(v) for k,v in CURVES.items()}, "monthly":["pce"],"quarterly":["profits","adjusted"],"fed":["fed"],"rrp":["rrp"],"cot":[i for i in COT_IDS if i!="fear"],"coin":COIN_IDS}
+DERIVED = dict(ratevol=["us10"],rateBasket=["us2","us5","us10","us30"],be10=["us10","real"],be5=["us5","real5"],curve=["us10","us2"],adjustedGrowth=["adjusted"],fear=["cotManagers","vixFunds"])
+ORIGINS = {i:j for j,ids in JOBS.items() for i in ids}
+ORIGINS.update({i:"derived" for i in DERIVED})
+
 BROWSER = {"tv": ["embed"], "alt": ["fetch", "display", "publish"]}
 
 
 def permitted(name):
-    return bool(SOURCES.get(name)) and all(
+    return name in ORIGINS and bool(SOURCES.get(name)) and all(permitted(i) for i in DERIVED.get(name,())) and all(
         allowed(k, a) for k in SOURCES[name] for a in ALL
     )
 
@@ -430,6 +393,13 @@ def permitted(name):
 def authorize(url):
     u = urlsplit(url)
     base = u._replace(query="").geturl()
+    if "stlouisfed.org" in url.lower() or u.scheme != "https" or u.fragment or u.username:
+        raise PermissionError("Blocked route")
+    for job,link in NIPA.items():
+        if url==link and all(permitted(i) for i in JOBS[job]): return
+    if base==UST:
+        year=parse_qs(u.query).get("field_tdr_date_value",[""])[0]
+        if len(year)==4 and year.isdigit() and any(url==curve_url(job,year) and all(permitted(i) for i in JOBS[job]) for job in CURVES):return
     if base in [NY + p for p in NY_PATHS] and permitted("rrp"):
         return
     if (
@@ -500,7 +470,7 @@ MODELS = {
     ),
     "creditStress": dict(
         version=VERSION,
-        universe="DRTSCILM / DRBLACBS",
+        enabled=False, universe="SLOOS / Geschäftskredite · strukturell",
         weights=[0.5, 0.5],
         directions=[1, 1],
         frequency="Q",
@@ -526,6 +496,6 @@ MODELS = {
         ),
         horizon=None,
         unit="0–100",
-        eligible=["liquidity", "rates"],
+        eligible=["rates"],
     ),
 }

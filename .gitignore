@@ -3,3 +3,5 @@ __pycache__/
 test-results/
 .observations/
 audit.json
+
+_site_direct/

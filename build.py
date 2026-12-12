@@ -1,5 +1,5 @@
-"""Generate the static site. Only the FRED step needs a secret."""
-
+"""Static site from direct, allowlisted feeds only."""
+import re
 import csv
 import io
 import json
@@ -13,16 +13,13 @@ from bisect import bisect_right
 from datetime import UTC, date, datetime, timedelta
 from itertools import pairwise
 from pathlib import Path
-from statistics import StatisticsError, correlation, stdev
+from statistics import stdev
 from urllib.error import HTTPError
 
 import analytics
 import positioning
 import sources as registry
 
-# Historical definitions used in offline unit tests. Network access is separate.
-FRED = {k: (r["code"], r["factor"]) for k, r in registry.FED.items()}
-FRED["rrp"] = ("RRPONTSYD", 1)
 TODAY = datetime.now(UTC).date()
 
 
@@ -80,42 +77,6 @@ def day(value):
 
 def point(d, v):
     return {"date": d.isoformat(), "value": v}
-
-
-def fred(name, key):
-    sid, factor = FRED[name]
-    query = urllib.parse.urlencode(
-        dict(
-            series_id=sid,
-            api_key=key,
-            file_type="json",
-            observation_start=(
-                TODAY - timedelta(days=3653 if name == "profits" else 2200)
-            ).isoformat(),
-            units="pc1" if name in ("pce", "profits") else "lin",
-        )
-    )
-    data = json.loads(
-        fetch("https://api.stlouisfed.org/fred/series/observations?" + query)
-    )
-    if data.get("count", len(data["observations"])) != len(data["observations"]):
-        raise ValueError("Truncated response")
-    if "units" in data and data["units"] != (
-        "pc1" if name in ("pce", "profits") else "lin"
-    ):
-        raise ValueError("Unexpected transformation")
-    rows = {}
-    for row in data["observations"]:
-        d, v = day(row["date"]), number(row["value"])
-        if d and v is not None:
-            if d in rows:
-                raise ValueError("Duplicate observation")
-            rows[d] = v * factor
-        elif "count" in data and (not d or row["value"] != "."):
-            raise ValueError("Invalid data")
-    if len(rows) < 30:
-        raise ValueError("Insufficient history")
-    return [point(d, rows[d]) for d in sorted(rows)]
 
 
 def liquidity(assets, treasury, repo):
@@ -210,23 +171,6 @@ def rate_basket(curves):
         for i in range(len(curves))
     ]
     return aligned(vols, lambda *xs: sum(xs) / len(xs))
-
-
-def metadata(name, key):
-    entry = registry.FED[name]
-    query = urllib.parse.urlencode(
-        dict(series_id=entry["code"], api_key=key, file_type="json")
-    )
-    (row,) = json.loads(fetch(registry.FRED + "?" + query))["seriess"]
-    if (row["id"], row["frequency_short"], row["units"]) != (
-        entry["code"],
-        entry["freq"],
-        entry["unit"],
-    ):
-        raise ValueError("Unexpected definition")
-    if "copyright" in row.get("notes", "").lower():
-        raise PermissionError("Terms require review")
-    return row["title"]
 
 
 def now():
@@ -344,197 +288,120 @@ def ny_series(name):
     return sorted(result, key=lambda r: r["date"])
 
 
+def treasury_year(text,job,year):
+    from defusedxml.ElementTree import fromstring, ParseError
+    try:
+        feed=fromstring(text)
+    except ParseError as error:
+        raise ValueError("Invalid Treasury XML") from error
+    if feed.tag!="{http://www.w3.org/2005/Atom}feed" or feed.find("{*}link[@rel='next']") is not None:
+        raise ValueError("Unexpected or partial feed")
+    columns=registry.CURVES[job]
+    result={i:[] for i in columns}
+    seen=set()
+    for entry in feed.findall("{*}entry"):
+        fields=entry.find("{*}content/{*}properties")
+        if fields is None:
+            raise ValueError("Missing Treasury fields")
+        row={f.tag.split("}")[-1]:f.text for f in fields}
+        d=day(row["NEW_DATE"][:10])
+        if len(row)!=len(fields) or not d or d.year!=year or d in seen:
+            raise ValueError("Invalid Treasury date or duplicate")
+        seen.add(d)
+        for k,code in columns.items():
+            if row[code] is None:continue
+            v=number(row[code])
+            if v is None or not -10<=v<=40:raise ValueError("Invalid Treasury rate")
+            result[k].append(point(d,v))
+    return {i:analytics.validate(sorted(rows,key=lambda r:r["date"]),TODAY) for i,rows in result.items()}
+
+def treasury(job):
+    result={i:[] for i in registry.CURVES[job]}
+    for year in range(TODAY.year-6,TODAY.year+1):
+        batch=treasury_year(fetch(registry.curve_url(job,year)),job,year)
+        for i,rows in batch.items():
+            if year<TODAY.year and len(rows)<230:
+                raise ValueError("Incomplete Treasury year")
+            result[i].extend(rows)
+    return result
+
+def nipa(job):
+    monthly=job=="monthly"
+    rows=csv.reader(io.StringIO(fetch(registry.NIPA[job])))
+    if next(rows,None)!=["%SeriesCode","Period","Value"]:raise ValueError("Wrong NIPA format")
+    names={registry.DEFINITIONS[i]["code"]:i for i in registry.JOBS[job]}
+    out={i:[] for i in names.values()}
+    for row in rows:
+        if not row or row[0] not in names:continue
+        code,period,raw=row
+        year=int(period[:4])
+        if year<TODAY.year-12:continue
+        n=int(period[5:])
+        if period!=(f"{year}M{n:02}" if monthly else f"{year}Q{n}") or not 1<=n<=(12 if monthly else 4):raise ValueError("Invalid period")
+        d=date(year,n if monthly else 3*n-2,1)
+        if (d.replace(month=d.month+ (1 if monthly else 3)) if d.month< (12 if monthly else 10) else date(year+1,1,1))>TODAY:
+            raise ValueError("Unfinished period")
+        if raw in ("","---","..."):continue
+        if not re.fullmatch(r"-?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?",raw):raise ValueError("Invalid NIPA value")
+        i=names[code]
+        out[i].append(point(d,float(raw.replace(",",""))*registry.DEFINITIONS[i]["factor"]))
+    for i,values in out.items():
+        analytics.validate(values,TODAY,40,(10,500) if monthly else (-20000,20000))
+        if i!="adjusted":
+            out[i]=analytics.annual_change(values)
+    return out
+
+
 def permissions():
     return dict(
-        sources=registry.POLICY,
-        ids=registry.SOURCES,
-        definitions=registry.FED,
-        release=dict(
-            run=int(os.getenv("GITHUB_RUN_ID", "0")),
-            attempt=int(os.getenv("GITHUB_RUN_ATTEMPT", "0")),
-        ),
-        models=registry.MODELS,
-        version=registry.VERSION,
-        browser=registry.BROWSER,
-    )
+        schema="direct-v1",sources=registry.POLICY,ids=registry.SOURCES,definitions=registry.DEFINITIONS,
+        release=dict(run=int(os.getenv("GITHUB_RUN_ID","0")),attempt=int(os.getenv("GITHUB_RUN_ATTEMPT","0"))),
+        models=registry.MODELS,version=registry.VERSION,browser=registry.BROWSER)
 
+def calculate(name,series):
+    inputs=[series[k] for k in registry.DERIVED[name]]
+    if name=="fear":return analytics.fear(*inputs)
+    if name=="adjustedGrowth":return analytics.annual_change(*inputs)
+    if name=="ratevol":return rate_vol(*inputs)
+    if name=="rateBasket":return rate_basket(inputs)
+    if name in ("be5","be10","curve"):return aligned(inputs,lambda a,b:a-b)
+    raise PermissionError("Unknown calculation")
 
-def collect(key, cache=None):
-    import fundamentals
+def collect():
+    series,attempts={},{}
+    def load(job):
+        if job in registry.CURVES:return treasury(job)
+        if job in registry.NIPA:return nipa(job)
+        if job in ("fed","rrp"):return {job:ny_series(job)}
+        if job=="coin":return coin_data()
+        if job=="cot":return positioning.calculate(json.loads(fetch(positioning.query(TODAY))), TODAY)
+        raise PermissionError("Unknown job")
 
-    series, attempts, vintages = {}, {}, {}
-    cache = {} if cache is None else cache
-
-    def request(job, ids, loader, hours=0):
-        if not all(registry.permitted(k) for k in ids):
-            return
-        old = cache.get(job, {})
-        info = attempts[job] = dict(
-            ids=list(ids), attempt=now(), success=old.get("success"), error=None
-        )
+    for job,ids in registry.JOBS.items():
+        if not all(registry.permitted(k) for k in ids):continue
+        info=attempts[job]=dict(ids=list(ids),attempt=now(),success=None,error=None)
         try:
-            if (
-                hours
-                and old.get("success")
-                and old.get("rows")
-                and timedelta(0)
-                <= datetime.now(UTC) - datetime.fromisoformat(old["success"])
-                < timedelta(hours=hours)
-            ):
-                rows = old["rows"]
-                info.update(attempt=old["attempt"], cached=True)
-            else:
-                rows = loader()
-            output = {}
-            if job in registry.VINTAGES:
-                if not rows or any(
-                    not day(r["validFrom"]) or not day(r["date"]) for r in rows
-                ):
-                    raise ValueError("Invalid editions")
-                analytics.first_editions(rows)
-                current = {
-                    r["date"]: r
-                    for r in rows
-                    if r["validTo"]
-                    >= str(TODAY if not info.get("cached") else old["success"][:10])
-                }
-                output[job] = [current[d] for d in sorted(current)]
-            else:
-                output = rows
-            if set(output) - set(ids) or not output:
-                raise ValueError("Unknown series")
-            for k, values in output.items():
-                bounds = {
-                    "tight": (-100, 100),
-                    "late": (0, 100),
-                    "unemp": (0, 100),
-                    "btc": (0.000001, 1e10),
-                }
-                analytics.validate(values, TODAY, 2, bounds.get(k, (-1e12, 1e12)))
-            if job in registry.VINTAGES:
-                vintages[job] = rows
+            output=load(job)
+            if set(output)-set(ids) or not output:raise ValueError("Unknown series")
+            for k,values in output.items():
+                analytics.validate(values,TODAY,2,(0.000001,1e10) if k=="btc" else (-1e12,1e12))
             series.update(output)
-            if not info.get("cached"):
-                info["success"] = now()
-                cache[job] = dict(
-                    attempt=info["attempt"],
-                    success=info["success"],
-                    rows=rows if hours else None,
-                )
-        except (
-            OSError,
-            ValueError,
-            TypeError,
-            KeyError,
-            IndexError,
-            AttributeError,
-            ArithmeticError,
-        ) as e:
-            info["error"] = type(e).__name__
-            print(
-                "::warning::"
-                + job
-                + " "
-                + info["error"]
-                + " "
-                + str(getattr(e, "code", ""))
-            )
-
-    def federal(name):
-        metadata(name, key)
-        if name in registry.VINTAGES:
-            return fundamentals.vintage_history(
-                key, TODAY, fetch, registry.FED[name]["code"]
-            )
-        return {name: fred(name, key)}
-
-    for name, definition in registry.FED.items():
-        request(
-            name,
-            [name],
-            lambda name=name: federal(name),
-            dict(M=20, Q=20, W=10).get(definition["freq"], 0),
-        )
-    for k in ("fed", "rrp"):
-        request(k, [k], lambda k=k: {k: ny_series(k)})
-    request(
-        "cot",
-        registry.COT_IDS,
-        lambda: positioning.calculate(
-            json.loads(fetch(positioning.query(TODAY))), TODAY
-        ),
-        10,
-    )
-    request("coin", registry.COIN_IDS, coin_data)
-
-    def derive(name, inputs, fn):
+            info["success"]=now()
+        except (OSError,ValueError,TypeError,KeyError,IndexError,AttributeError,ArithmeticError,csv.Error) as e:
+            info["error"]=type(e).__name__
+            print("::warning::"+job+" "+info["error"]+" "+str(getattr(e,"code","")))
+    for name,inputs in registry.DERIVED.items():
         if registry.permitted(name) and all(k in series for k in inputs):
-            values = fn(*[series[k] for k in inputs])
-            if values:
-                series[name] = analytics.validate(values, TODAY)
-
-    derive(
-        "liq",
-        ["fedassets", "tga", "rrp"],
-        lambda *a: aligned(a, lambda b, t, r: b - (t + r) / 1000),
-    )
-    derive("ratevol", ["us10"], rate_vol)
-    derive("rateBasket", ["us2", "us5", "us10", "us30"], lambda *a: rate_basket(a))
-    for name, left, right in [
-        ("cpRisk", "cpa2", "cpaa"),
-        ("be10", "us10", "real"),
-        ("be5", "us5", "real5"),
-        ("curve", "us10", "us2"),
-    ]:
-        derive(
-            name,
-            [left, right],
-            lambda a, b, name=name: aligned(
-                [a, b], lambda x, y: (x - y) * (100 if name == "cpRisk" else 1)
-            ),
-        )
-    derive("adjustedGrowth", ["adjusted"], analytics.annual_change)
-    derive("fear", ["cotManagers", "vixFunds"], analytics.fear)
-    derive(
-        "creditStress",
-        ["tight", "late"],
-        lambda *_: analytics.stress(vintages["tight"], vintages["late"]),
-    )
-    return dict(
-        updated=now(),
-        series=series,
-        attempts=attempts,
-        editions=vintages,
-        errors=[k for k, v in attempts.items() if v["error"]],
-        **permissions(),
-    )
+            values=calculate(name,series)
+            if values:series[name]=analytics.validate(values,TODAY)
+    return dict(updated=now(),series=series,attempts=attempts,origins={i:registry.ORIGINS[i] for i in series},
+        errors=[k for k,v in attempts.items() if v["error"]],**permissions())
 
 
 def report(data):
-    lines = []
-    for k, rows in data["series"].items():
-        lines.append(
-            f"{k} {len(rows)} {rows[0]['date']} {rows[-1]['date']} {rows[-1]['value']:.4g}"
-        )
-    print(
-        "::notice::Registered series "
-        + str(len(data["series"]))
-        + " / failures "
-        + str(data["errors"])
-    )
-    print("::notice::Series n first last value | " + " | ".join(lines))
-    for k in ("fear", "creditStress", "adjustedGrowth"):
-        rows = data["series"].get(k, [])
-        print("::notice::" + k + " " + json.dumps(rows[-1:]))
-        if len(rows) > 2 and "ranks" in rows[-1]:
-            try:
-                rho = correlation(*zip(*(r["ranks"] for r in rows)))
-                print(
-                    f"::notice::{k} correlation of directed ranks {rho:.3f}, n={len(rows)}"
-                )
-            except StatisticsError:
-                print(f"::warning::{k} degenerate ranks")
-    print("::notice::Editions " + str({k: len(v) for k, v in data["editions"].items()}))
+    lines=[f"{k} {len(rows)} {rows[0]['date']} {rows[-1]['date']}" for k,rows in data["series"].items()]
+    print("::notice::Registered series "+str(len(lines))+" / failures "+str(data["errors"]))
+    print("::notice::Series n first last | "+" | ".join(lines))
 
 
 ASSETS = (
@@ -552,11 +419,11 @@ ASSETS = (
 )
 
 
-def write_site(data, site=Path("_site")):
+def write_site(data, site=Path("_site_direct")):
     if set(data) != {
         "series",
         "attempts",
-        "editions",
+        "origins",
         "updated",
         "errors",
         *permissions(),
@@ -564,29 +431,43 @@ def write_site(data, site=Path("_site")):
         raise ValueError("Unregistered payload")
     if any(data[k] != v for k, v in permissions().items()):
         raise PermissionError("Registry changed")
-    if any(
-        k not in registry.VINTAGES or not registry.permitted(k)
-        for k in data["editions"]
-    ):
-        raise PermissionError("Invalid vintage")
-    for k, rows in data["series"].items():
-        if not registry.permitted(k):
-            raise PermissionError("Series blocked")
+    if set(data["series"])!=set(data["origins"]): raise PermissionError("Origin mismatch")
+    if data["errors"]!=[k for k,a in data["attempts"].items() if a["error"]]:raise PermissionError("Invalid diagnostics")
+    datetime.fromisoformat(data["updated"])
+    for job,info in data["attempts"].items():
+        if (job not in registry.JOBS or set(info)!={"ids","success","error","attempt"}
+            or info["ids"]!=registry.JOBS[job] or not all(registry.permitted(i) for i in info["ids"])
+            or bool(info["success"])==bool(info["error"])):
+            raise PermissionError("Unexpected job")
+        datetime.fromisoformat(info["attempt"])
+        if info["success"]:datetime.fromisoformat(info["success"])
+        elif not re.fullmatch("[A-Za-z]+",info["error"]):raise PermissionError("Invalid job error")
+    for k,rows in data["series"].items():
+        origin=data["origins"][k]
+        if not registry.permitted(k) or origin!=registry.ORIGINS[k]:raise PermissionError("Series blocked")
+        if origin=="derived":
+            if not all(i in data["series"] for i in registry.DERIVED[k]) or rows!=calculate(k,data["series"]):raise PermissionError("Invalid derivation")
+        elif not data["attempts"].get(origin,{}).get("success"):raise PermissionError("Missing receipt")
         analytics.validate(rows, TODAY)
         extra = {
             "cotGap": {"managers", "small", "funds"},
             "positioning": {"parts", "managers", "small", "vix"},
-            "creditStress": {"ranks", "parts", "readings", "available"},
             "fear": {"ranks", "parts", "readings", "available"},
         }
-        keys = {"date", "value"} | (
-            {"validFrom", "validTo"} if k in registry.VINTAGES else extra.get(k, set())
-        )
-        if any(set(r) != keys for r in rows):
-            raise PermissionError("Unregistered field")
+        keys={"date","value"}|extra.get(k,set())
+        if any(set(r)!=keys for r in rows):raise PermissionError("Unregistered field")
+        for r in rows:
+            for field in extra.get(k,()):
+                v=r[field]
+                if field=="available" and v is None:continue
+                size={"parts":3 if k=="positioning" else 2,"ranks":2,"readings":2}.get(field)
+                values=v if size else [v]
+                if not isinstance(values,list) or len(values)!=(size or 1) or not all(type(x) in (float,int) and math.isfinite(x) for x in values):
+                    raise PermissionError("Unexpected detail")
+    if site.is_symlink():raise PermissionError("Unexpected public directory")
     site.mkdir(exist_ok=True)
     if any(
-        p.is_symlink() or p.name not in (*ASSETS, "data.json") for p in site.iterdir()
+        p.is_symlink() or p.name not in (*ASSETS, "direct-v1.json") for p in site.iterdir()
     ):
         raise PermissionError("Unexpected public file")
     for name in ASSETS:
@@ -594,19 +475,22 @@ def write_site(data, site=Path("_site")):
     payload = json.dumps(
         data, allow_nan=False, separators=(",", ":"), ensure_ascii=False
     )
-    if os.getenv("FRED_API_KEY") and os.environ["FRED_API_KEY"] in payload:
-        raise PermissionError("Unexpected credential")
-    (site / "data.json").write_text(payload)
+    (site / "direct-v1.json").write_text(payload)
     print(
         "::notice::Site bytes "
         + str(sum(p.stat().st_size for p in site.iterdir()))
-        + " / data.json "
-        + str((site / "data.json").stat().st_size)
+        + " / direct-v1.json "
+        + str((site / "direct-v1.json").stat().st_size)
     )
 
 
 def build():
-    raise SystemExit("Data builds suspended pending direct-source review")
+    start=time.monotonic()
+    data=collect()
+    if not data["series"]:raise SystemExit("No usable direct data")
+    write_site(data)
+    report(data)
+    print(f"::notice::Build seconds {time.monotonic()-start:.1f}")
 
 if __name__=="__main__":
     build()

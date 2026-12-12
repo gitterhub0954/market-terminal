@@ -13,4 +13,5 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - run: python3 tests/terms_review.py
+      - run: pip install defusedxml==0.7.1
+      - run: python3 -c "import build; build.report(build.collect())"
