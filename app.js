@@ -281,7 +281,7 @@ function render() {
       c.innerHTML =
         '<section id="creditStress" class="panel independent"></section><h2>Kreditbedingungen &amp; Zinsrisiko</h2>' +
         grid(group) +
-        "<p class='muted'>Die Zinsvolatilität beruht auf Treasury-Renditen. Commercial-Paper-Spreads und OAS sind deaktiviert.</p><h2>Volatilität &amp; Credit Spreads</h2>" +
+        "<p class='muted'>Die Zinsvolatilität beruht auf Treasury-Renditen. Commercial-Paper-Spreads und OAS sind deaktiviert.</p><h2>Implizite Volatilität</h2>" +
         providerPanel(tab) +
         `<button data-tab="Rotation" data-credit-pair="1">HYG und LQD vergleichen →</button>`;
       break;

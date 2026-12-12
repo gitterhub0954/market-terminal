@@ -1,6 +1,7 @@
 """Static site from direct, allowlisted feeds only."""
 
 import re
+from copy import deepcopy
 import csv
 import io
 import json
@@ -381,16 +382,16 @@ def nipa(job):
 def permissions():
     return dict(
         schema="direct-v1",
-        sources=registry.POLICY,
-        ids=registry.SOURCES,
-        definitions=registry.DEFINITIONS,
+        sources=deepcopy(registry.POLICY),
+        ids=deepcopy(registry.SOURCES),
+        definitions=deepcopy(registry.DEFINITIONS),
         release=dict(
             run=int(os.getenv("GITHUB_RUN_ID", "0")),
             attempt=int(os.getenv("GITHUB_RUN_ATTEMPT", "0")),
         ),
-        models=registry.MODELS,
+        models=deepcopy(registry.MODELS),
         version=registry.VERSION,
-        browser=registry.BROWSER,
+        browser=deepcopy(registry.BROWSER),
     )
 
 
@@ -560,7 +561,9 @@ def write_site(data, site=Path("_site_direct")):
         for r in rows:
             for field in extra.get(k, ()):
                 v = r[field]
-                if field == "available" and v is None:
+                if field == "available":
+                    if v is not None:
+                        raise PermissionError("Unverified vintage")
                     continue
                 size = {
                     "parts": 3 if k == "positioning" else 2,
@@ -584,6 +587,10 @@ def write_site(data, site=Path("_site_direct")):
         for p in site.iterdir()
     ):
         raise PermissionError("Unexpected public file")
+    for name in ASSETS:
+        text = Path(name).read_text().lower()
+        if any(token in text for token in registry.DENIED_ASSET_TOKENS):
+            raise PermissionError("Blocked static reference")
     for name in ASSETS:
         shutil.copyfile(name, site / name)
     payload = json.dumps(

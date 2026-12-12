@@ -109,18 +109,60 @@ function receipt(id, data) {
 function verifiedSnapshot(data) {
   return (
     data?.schema === "direct-v1" &&
-    !("editions" in data || "cache" in data || "fundamentals" in data) &&
+    Object.keys(data).every((k) =>
+      [
+        "schema",
+        "series",
+        "sources",
+        "ids",
+        "definitions",
+        "release",
+        "models",
+        "version",
+        "browser",
+        "updated",
+        "origins",
+        "attempts",
+        "errors",
+      ].includes(k),
+    ) &&
+    Object.keys(data.origins).length === Object.keys(data.series).length &&
+    data.models.regime.eligible.length === 1 &&
+    data.models.regime.eligible[0] === "rates" &&
+    data.models.creditStress.enabled === false &&
+    ["fred", "alfred"].every(
+      (k) =>
+        data.sources[k]?.status === "Prohibited" &&
+        !Object.values(data.sources[k].permissions).some(Boolean),
+    ) &&
     Object.keys(data.attempts).every(
       (j) =>
         Object.hasOwn(directJobs, j) &&
         JSON.stringify(data.attempts[j].ids) ===
           JSON.stringify(directJobs[j]) &&
-        !data.attempts[j].cached,
+        Object.keys(data.attempts[j]).every((key) =>
+          ["ids", "success", "error", "attempt"].includes(key),
+        ),
     ) &&
     Object.keys(data.series).every(
       (id) =>
         receipt(id, data) &&
-        data.series[id].every((r) => !("validFrom" in r || "validTo" in r)),
+        data.series[id].every(
+          (r) =>
+            Object.keys(r).every(
+              (k) =>
+                k === "date" ||
+                k === "value" ||
+                (id === "fear"
+                  ? ["parts", "ranks", "readings", "available"]
+                  : id === "positioning"
+                    ? ["parts", "managers", "small", "vix"]
+                    : id === "cotGap"
+                      ? ["managers", "small", "funds"]
+                      : []
+                ).includes(k),
+            ) && r.available == null,
+        ),
     )
   );
 }
@@ -288,7 +330,9 @@ function directory() {
           ? "Berechnung"
           : "Original";
     const state = disabled(id)
-      ? OFF
+      ? id === "claims"
+        ? OPEN
+        : OFF
       : jobs.some((a) => a.error)
         ? FAIL
         : !last
@@ -322,16 +366,12 @@ function directory() {
       first: rows[0]?.date,
       n: rows.length,
       gaps: missing(rows, id),
-      vintage: last?.validFrom || last?.available?.slice().sort().at(-1),
+      vintage: "—",
       back: !last
         ? "—"
-        : id === "creditStress"
-          ? "Erststände · Tagesauflösung"
-          : last.validFrom
-            ? "Vintages verfügbar"
-            : cotCodes[id] || id === "fear"
-              ? "Berichtslag · revidierbar"
-              : "Revidierbar · Zeitpunkt offen",
+        : cotCodes[id] || id === "fear"
+          ? "Berichtslag · revidierbar"
+          : "Revidierbar · Zeitpunkt offen",
     });
   }
   const fg = fngRows || [];
@@ -428,7 +468,7 @@ function directory() {
         { freq: "Jahr" },
       );
   for (const [area, name, k] of openIndicators)
-    row("open" + name, name, area, [k], OPEN, OPEN);
+    row("open" + name, name, area, [k], OPEN, k === "ice" ? OFF : OPEN);
   for (const name of ["Bitcoin Ende 2027", "S&P 500 Ende 2027"])
     row(name, name, "Research", [], STATIC, STATIC, { back: "Ausgeschlossen" });
   const m = regimeModel();
@@ -436,7 +476,7 @@ function directory() {
     "regime",
     "Market Regime Score",
     "Research",
-    ["treasury", "board", "ny", "chicago"],
+    ["treasury"],
     "Composite",
     PART,
     { back: "Teilscore · " + m.coverage + " %" },
@@ -602,12 +642,7 @@ function sourceDetails(rows) {
       );
       const stats = attempts
         .map(
-          ([id, v]) =>
-            id +
-            " · " +
-            (v.error || (v.cached ? "Cache" : "OK")) +
-            " " +
-            stamp(v.attempt),
+          ([id, v]) => id + " · " + (v.error || "OK") + " " + stamp(v.attempt),
         )
         .join(" / ");
       return `<details class="panel"><summary>${esc(p.provider + " · " + p.owner)} · ${p.status}</summary>

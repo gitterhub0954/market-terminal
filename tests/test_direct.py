@@ -89,6 +89,24 @@ class Compliance(unittest.TestCase):
                 self.assertNotIn(word, content, file)
         self.assertNotIn("fundamentals.js", build.ASSETS)
 
+    def test_blocked_static_input_never_reaches_pages(self):
+        data = dict(
+            **build.permissions(),
+            updated=build.now(),
+            series={},
+            errors=[],
+            origins={},
+            attempts={},
+        )
+        for token in ("FRED:HY", "https://alfred.stlouisfed.org/", "./data.json"):
+            with (
+                TemporaryDirectory() as root,
+                patch("pathlib.Path.read_text", return_value=token),
+            ):
+                with self.assertRaises(PermissionError):
+                    build.write_site(data, Path(root))
+                self.assertFalse(list(Path(root).iterdir()))
+
     def test_publication_requires_job_and_origin(self):
         now = build.now()
         rows = [dict(date="2025-01-02", value=1), dict(date="2025-01-03", value=2)]
@@ -121,6 +139,11 @@ class Compliance(unittest.TestCase):
             ]:
                 with self.assertRaises((PermissionError, ValueError)):
                     build.write_site(dict(base, **extra), site)
+            poisoned = build.permissions()
+            poisoned["ids"]["real"] = ["fred"]
+            with self.assertRaises(PermissionError):
+                build.write_site(dict(base, **poisoned), site)
+            self.assertEqual(sources.SOURCES["real"], ["treasury"])
             for key in ("cached", "vintage", "rows"):
                 other = deepcopy(base)
                 other["attempts"]["real"][key] = True

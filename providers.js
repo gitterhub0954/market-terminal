@@ -365,7 +365,6 @@ function providerPanel(name) {
  <div class="ranges">${panels[name].map(([label], j) => `<button data-provider="${j}" class="${i === j ? "active" : ""}">${label}</button>`).join("")}</div>
  <div id="provider"></div>
  <small>Anzeige durch TradingView, ggf. verzögert. Symbol, Region und Datenlizenz bestimmen die Verfügbarkeit. Keine Übernahme ins Modell.
- ${name === "Credit" ? "Die ICE-BofA-Reihen zeigen optionsbereinigte US-Kreditspreads in Prozentpunkten (1 PP = 100 BP). CCC und niedriger sowie Single-B werden einzeln angezeigt." : ""}
  ${name === "Internals" ? "S5FI und S5TH zeigen die Anteile über dem 50- bzw. 200-Tage-Mittel. Ein hohes Put/Call-Verhältnis deutet auf mehr Absicherung hin." : ""}</small></section>`;
 }
 function watchEmbed(script, host) {

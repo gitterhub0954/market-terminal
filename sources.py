@@ -42,6 +42,7 @@ def register(
 
 
 LEGAL = "https://fred.stlouisfed.org/legal/"
+DENIED_ASSET_TOKENS = ("stlouisfed.org", "fred:", "fred_api_key", "./data.json")
 for key in ("fred", "alfred"):
     register(
         key,
@@ -70,12 +71,12 @@ register(
     "treasury",
     "US Treasury · XML",
     "US Department of the Treasury",
-    UST,
+    "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve",
     [
         GOV,
-        "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml",
+        "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_real_yield_curve",
     ],
-    "17 USC $105 · amtliche Zinskurven",
+    "17 USC §105 · amtliche Zinskurven",
     "Nur eigene Par-Yield- und Real-Par-Yield-Reihen des Treasury aus dem XML-Dienst. Prozent p. a., Geschäftstage. Kein Total Return, keine Empfehlung.",
     "Approved",
     ALL,
@@ -94,7 +95,7 @@ register(
         "https://www.bea.gov/help/guidelines-for-citing-bea",
         "https://www.bea.gov/about/policies-and-information/data-dissemination",
     ],
-    "17 USC $105 · amtliche NIPA-Aggregate",
+    "17 USC §105 · amtliche NIPA-Aggregate",
     "Revidierbar, keine historischen Erststände. Nur amtliche NIPA-Statistik aus dem öffentlichen Textdownload. Eigene Wachstumsraten, keine Billigung durch BEA.",
     "Approved",
     ALL,
@@ -152,7 +153,7 @@ register(
     "TFF Futures Only. Nur aggregierte amtliche Positionszahlen. Berichtstag vor Veröffentlichung, nachträglich korrigierbar.",
     "Approved",
     ALL,
-    "Socrata ohne Token, IP-Drosselung · maximal ein Bericht je 10 h plus ein technischer Retry",
+    "Socrata ohne Token, IP-Drosselung · ein Bericht je Lauf plus ein technischer Retry",
 )
 register(
     "coin",
@@ -518,8 +519,9 @@ def authorize(url):
             )
         ):
             return
-    if base in [NY + p for p in NY_PATHS] and permitted("rrp"):
-        return
+    for i, job in enumerate(("fed", "rrp")):
+        if base == NY + NY_PATHS[i] and permitted(job):
+            return
     if (
         base == COMMUNITY
         and permitted("btc")

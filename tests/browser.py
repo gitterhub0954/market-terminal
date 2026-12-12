@@ -47,15 +47,14 @@ def feed():
     from build import permissions
     from analytics import pair
     fear=[pair(date.fromisoformat(r['date']),[30+i%60,75-i%40],[4,2]) for i,r in enumerate(weekly)]
-    credit=[pair(date.fromisoformat(r['date']),[10+i%70,80-i%30],[3,2],[r['date']]*2) for i,r in enumerate(weekly[::-13][::-1])]
-    data=dict(**permissions(),series=dict(fear=fear,creditStress=credit,tight=credit,late=credit,adjusted=credit,adjustedGrowth=credit,us10=daily, real=daily, liq=weekly, nfcicredit=weekly,
-                            curve=daily, fed=daily, brent=daily, btc=daily, nfci=weekly,
-                            pce=daily[::30], claims=weekly, usd=daily, be5=daily,
+    data=dict(**permissions(),series=dict(fear=fear,adjusted=weekly[::13],adjustedGrowth=weekly[::13],us10=daily, real=daily,
+                            curve=daily, fed=daily, btc=daily,
+                            pce=daily[::30], be5=daily,
                             profits=weekly[::13], ratevol=daily, cotGap=pairs, positioning=scores, cotManagers=weekly,
                             cotSmall=weekly, vixFunds=weekly, tech=weekly, btcManagers=weekly,
                             posAbove40=positions(25), posAbove10=positions(-25,100),
                             posNet=positions(2,-4), posExtremes=positions(-1,2),
-                            cpRisk=daily, rateBasket=daily, cpaa=daily, cpa2=daily, us5=daily),
+                            rateBasket=daily, us5=daily),
                 errors=[],updated=ago(0))
     import sources
     data['attempts']={job:dict(ids=ids,attempt=ago(0),success=ago(0),error=None) for job,ids in sources.JOBS.items()}
@@ -327,6 +326,15 @@ def check_model(page):
     }""")
     assert page.evaluate("""() => {
         const bad=structuredClone(snapshot);
+        bad.history={};
+        if(verifiedSnapshot(bad))return false;
+        delete bad.history;
+        bad.sources.fred.status="Approved";
+        if(verifiedSnapshot(bad))return false;
+        bad.sources.fred.status="Prohibited";
+        bad.series.real[0].validFrom="2020-01-01";
+        if(verifiedSnapshot(bad))return false;
+        delete bad.series.real[0].validFrom;
         bad.editions={adjusted:[]};
         if(verifiedSnapshot(bad))return false;
         delete bad.editions;
@@ -587,6 +595,9 @@ def test(browser, engine, w, h, url):
         page.set_input_files('#files', [
             dict(name=f'file{i}.csv',mimeType='text/csv',buffer=text.encode())
             for i,text in enumerate(contents)])
+    assert page.evaluate("""() => ["observation_date,VIXCLS","DATE,BAMLH0A0HYM2"].every(header=>{
+      try{parseFiles([header]);return false}catch{return true}
+    })""")
     select_csv([
         'DATE,VIX_SPOT,VIX3M,PUTS,CALLS,BULL,BEAR,SPREAD_CCC,ADV,DEC,HIGHS,LOWS,HYG,LQD,BTC_ETF_FLOW\n'
         '2025-01-03,18,21,30,20,45,20,7.5,340,180,25,30,80,100,-3.5\n'
