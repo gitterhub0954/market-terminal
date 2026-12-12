@@ -250,6 +250,13 @@ def ny_series(name):
             if not d or not start<=d<=end:
                 raise ValueError('Invalid NY date')
             batch.append(point(d,value))
+        if repo:
+            from collections import Counter
+            counts=Counter(r['date'] for r in batch)
+            ambiguous={d for d,n in counts.items() if n>1}
+            if ambiguous:
+                print('::warning::Excluded multiple ON RRP operations '+str(sorted(ambiguous))[:300])
+                batch=[r for r in batch if r['date'] not in ambiguous]
         result.extend(analytics.validate(sorted(batch,key=lambda r:r['date']),TODAY,200,
                                          (0,10000) if repo else (-10,100)))
         end = start-timedelta(days=1)
