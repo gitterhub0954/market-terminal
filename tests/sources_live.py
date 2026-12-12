@@ -34,3 +34,5 @@ def audit():
 
 if __name__ == '__main__':
     audit()
+    from tests.fundamental_sources import review
+    review()
