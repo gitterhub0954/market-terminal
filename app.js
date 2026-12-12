@@ -105,7 +105,7 @@ function card(s) {
   const r = { Tag: "3M", Woche: "1Y", Monat: "5Y", Quartal: "Max" }[
     frequency(id)
   ];
-  return `<button class="panel metric" data-id="${id}">
+  return `<button class="panel metric" ${id === "cotGap" ? 'data-tab="Internals"' : `data-id="${id}"`}>
  <div class="metric-head">${name}<svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" stroke="var(--muted)" stroke-width="1.5" fill="none"><path d="M3 13 13 3M4 3h9v9"/></svg></div>
  ${
    last
@@ -247,10 +247,10 @@ function render() {
  <h2>Marktüberblick</h2>${grid(overview.map(find))}
  <h2>Marktpreise</h2>${widgetShell("overview")}
  <button data-tab="Rotation">Sektor- und Faktorrotation →</button>
- <h2>Positionierung &amp; Stimmung</h2>${positioningShell()}${fngShell()}${gaps}`;
+ <h2>Krypto-Stimmung</h2>${fngShell()}${gaps}`;
       break;
     case "Internals":
-      c.innerHTML = `${positioningGrid()}<h2>Positionsbreite · vier Indexfutures</h2><p class="muted">Anteile der Asset Manager im S&amp;P 500, Nasdaq 100, DJIA und S&amp;P 400. Kein Maß für die Kursentwicklung der Indexmitglieder.</p>${grid(positionBasket.map(find))}<h2>Aktienbreite &amp; Optionen</h2>${providerPanel(tab)}<h2>VIX · Laufzeitstruktur</h2>${widgetShell("risk")}${grid([find("profits")])}<h2>Positionierung &amp; Stimmung</h2>${positioningShell()}${fngShell()}${gaps}`;
+      c.innerHTML = `<div id="cot-proxy"></div><h2>Positionsbreite · vier Indexfutures</h2><p class="muted">Anteile der Asset Manager im S&amp;P 500, Nasdaq 100, DJIA und S&amp;P 400. Kein Maß für die Kursentwicklung der Indexmitglieder.</p>${grid(positionBasket.map(find))}<h2>Aktienbreite &amp; Optionen</h2>${providerPanel(tab)}<h2>VIX · Laufzeitstruktur</h2>${widgetShell("risk")}${grid([find("vixFunds"), find("profits")])}<h2>Krypto-Stimmung</h2>${fngShell()}${gaps}`;
       break;
     case "Rotation":
       c.innerHTML =
@@ -296,7 +296,7 @@ function render() {
     c.insertAdjacentHTML("beforeend", fileLink);
   mountWidgets();
   mountPanel();
-  mountCot();
+  mountProxy();
   mountRotation();
   mountFng();
 }
@@ -375,8 +375,6 @@ if (document.querySelector("#refresh")) {
   document.querySelector("#refresh").onclick = () => {
     fngError = false;
     fngFetched = 0;
-    cotError = false;
-    cotRows = null;
     load();
   };
   render();

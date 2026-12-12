@@ -32,12 +32,18 @@ def feed():
     daily = [dict(date=ago(i), value=4.1 + sin(i/21)*.16+sin(i/7)*.07+sin(i*1.7)*.03)
              for i in reversed(range(750))]
     weekly = [dict(date=ago(7*i), value=5.9 + sin(i/20)*.4+sin(i/3)*.06) for i in reversed(range(280))]
+    # UI fixture only. The --built run consumes real rank_history output.
+    pairs = []
+    for i, row in enumerate(weekly):
+        a = 48 + 28*sin(i/4) + 10*sin(i*1.6)
+        b = 53 + 30*sin(i/6+1) + 12*sin(i*1.1)
+        pairs.append(dict(date=row['date'], managers=a, small=b, funds=52+40*sin(i/5), value=a-b))
     def positions(scale, offset=0):
         return [dict(date=r['date'],value=offset + scale * (i % 5)) for i,r in enumerate(weekly)]
     return dict(series=dict(us10=daily, real=daily, liq=weekly, nfcicredit=weekly,
                             curve=daily, fed=daily, brent=daily, btc=daily, nfci=weekly,
                             pce=daily[::30], claims=weekly, usd=daily, be5=daily,
-                            profits=weekly[::13], ratevol=daily, cotGap=weekly, cotManagers=weekly,
+                            profits=weekly[::13], ratevol=daily, cotGap=pairs, cotManagers=weekly,
                             cotSmall=weekly, vixFunds=weekly, tech=weekly, btcManagers=weekly,
                             posAbove40=positions(25), posAbove10=positions(-25,100),
                             posNet=positions(2,-4), posExtremes=positions(-1,2),
@@ -45,12 +51,71 @@ def feed():
                 errors=[], updated=ago(0))
 
 
-def cot():
-    return [dict(report_date_as_yyyy_mm_dd=ago(i*7), open_interest_all=1000,
-                 asset_mgr_positions_long=500+i, asset_mgr_positions_short=220,
-                 nonrept_positions_long_all=180, nonrept_positions_short_all=300+i,
-                 lev_money_positions_long=100, lev_money_positions_short=80+i)
-            for i in range(530)]
+def check_proxy(page):
+    root = page.locator('#cot-proxy')
+    assert page.locator('#content > :first-child').get_attribute('id') == 'cot-proxy'
+    assert root.locator('svg').count() == 2
+    assert root.locator('.zone-high,.zone-low').count() == 2
+    assert root.locator('path[data-trace=funds]').count() == 0
+    assert not root.locator('#cot-funds').is_checked()
+    assert page.evaluate("""() => {
+        const a=series.cotGap;
+        return a.length >= 250 && a.every(r=>isRank(r.managers)&&isRank(r.small)
+            && (r.funds===null||isRank(r.funds)) && r.value===r.managers-r.small)
+    }""")
+    assert page.evaluate("""() => ['managers','small','value'].every(k=>
+        document.querySelector('.proxy-legend .proxy-'+k+' strong').textContent ===
+          rankLabel(k,series.cotGap.at(-1)[k]))""")
+    slider = root.locator('input[type=range]')
+    lengths = []
+    for yr in [1,3,5]:
+        root.locator(f'[data-cot-years="{yr}"]').click()
+        lengths.append(int(slider.get_attribute('max')))
+        assert root.locator('.ranges .active').inner_text() == f'{yr}J'
+    assert 0 < lengths[0] < lengths[1] < lengths[2]
+    assert root.locator('[data-plot=ranks] text').all_text_contents() == ['0','20','40','60','80','100']
+    before = root.locator('[data-trace=value]').get_attribute('d')
+    root.locator('#cot-funds').check()
+    assert root.locator('[data-trace=funds]').is_visible()
+    assert root.locator('[data-trace=value]').get_attribute('d') == before
+    slider.press('Home')
+    first = root.locator('output time').inner_text()
+    for plot, fraction in [('ranks', .28), ('difference', .72)]:
+        svg = root.locator(f'[data-plot={plot}]')
+        point = {'x':int(svg.bounding_box()['width']*fraction),'y':45}
+        if page.viewport_size['width'] < 1300:
+            svg.tap(position=point)
+        else:
+            svg.click(position=point)
+        assert abs(int(slider.input_value())/lengths[-1]-fraction)<.15
+        assert root.locator('output time').inner_text() != first
+        assert page.evaluate("""() => {
+          const lines=document.querySelectorAll('.proxy-cursor');
+          const row=series.cotGap.find(x=>x.date===document.querySelector('#cot-proxy time').textContent)
+          return lines[0].getAttribute('x1')===lines[1].getAttribute('x1') &&
+            ['managers','small','funds','value'].every(k=>
+              document.querySelector('#cot-proxy output .proxy-'+k).textContent.endsWith(rankLabel(k,row[k])))
+        }""")
+    root.screenshot(path=OUTPUT/f'{"build" if LIVE else "simulation"}-{page.context.browser.browser_type.name}-{page.viewport_size["width"]}-funds.png')
+    root.locator('#cot-funds').uncheck()
+    assert not root.locator('[data-trace=funds]').count()
+    root.locator('summary').click()
+    root.locator('[data-id=cotManagers]').click()
+    assert 'Netto' in page.inner_text('dialog details') or 'Long minus Short' in page.inner_text('dialog details')
+    page.click('dialog form button')
+    root.locator('summary').click()
+    if not LIVE:
+        # A broken pair must leave a gap in both plots. Missing funds are optional.
+        page.evaluate('''() => {
+            window.savedPairs = series.cotGap;
+            series.cotGap = series.cotGap.map((r,i) =>
+                ({...r, funds:null, managers:i===270 ? -1 : r.managers}));
+            mountProxy()
+        }''')
+        assert root.locator('#cot-funds').is_disabled()
+        for key in ['managers','small','value']:
+            assert root.locator(f'[data-trace={key}]').get_attribute('d').count('M') == 2
+        page.evaluate('series.cotGap = window.savedPairs; delete window.savedPairs; mountProxy()')
 
 
 def check_model(page):
@@ -90,7 +155,6 @@ def check_model(page):
           {date:"2099-01-01",value:3},{date:d,value:null},{date:d,value:Infinity}]}}).real
     }''') == [dict(date='2024-01-01', value=5)]
     assert page.evaluate('parseFng({data:[{value:null,timestamp:1},{value:110,timestamp:1}]}).length') == 0
-    assert page.evaluate('parseCot([{open_interest_all:0}]).length') == 0
     assert page.evaluate('changes([{date:"2024-01-01",value:4},{date:"2024-04-01",value:7}],91)[0].value') == 3
     assert page.evaluate('deltaText(0.5,"%")').endswith(' PP')
     if not LIVE:
@@ -124,8 +188,6 @@ def test(browser, engine, w, h, url):
         if 'alternative.me' in u:
             return r.fulfill(json={'data':[dict(timestamp=1700000000+i*86400,value=str(i%100))
                                           for i in range(400)]} if mode[0]=='ok' else {})
-        if 'cftc.gov' in u:
-            return r.fulfill(json=cot() if mode[0]=='ok' else [])
         return r.abort()
     page.route('**/*', route)
     page.goto(url)
@@ -144,7 +206,7 @@ def test(browser, engine, w, h, url):
         fits()
         if tab in ('Internals','Credit'):
             shot(tab.lower())
-        for key in {'Internals':['cotGap','posAbove40'], 'Rotation':['tech'],
+        for key in {'Internals':['posAbove40'], 'Rotation':['tech'],
                     'Credit':['cpRisk','rateBasket'], 'Crypto':['btcManagers']}.get(tab, []):
             page.click(f'[data-id="{key}"]')
             page.click('dialog [data-range="5Y"]')
@@ -182,14 +244,7 @@ def test(browser, engine, w, h, url):
             assert '%' in page.inner_text('dialog output')
             assert 'PP' in page.inner_text('dialog .deltas')
             page.click('dialog form button')
-            page.wait_for_selector('#cot-chart svg')
-            for yr in [1,3,5]:
-                page.click(f'[data-cot-years="{yr}"]')
-            page.click('[data-cot-mode="raw"]')
-            assert 'Netto-Position' in page.inner_text('#cot-chart')
-            page.click('[data-cot-mode="rank"]')
-            assert page.evaluate('cotRows.at(-1).a') == 28
-            assert 'P0' in page.inner_text('#cot-chart')
+            check_proxy(page)
         if tab == 'Rotation':
             assert page.locator('[data-rotation]').count() >= 7
             for i in range(page.locator('[data-rotation]').count()):
@@ -213,12 +268,17 @@ def test(browser, engine, w, h, url):
     page.reload()
     page.wait_for_selector('#status:text("Keine Demo-Daten")')
     page.wait_for_selector('[data-fng-retry]')
-    page.wait_for_selector('[data-cot-retry]')
     mode[0]='ok'
-    page.click('[data-cot-retry]')
     page.click('[data-fng-retry]')
-    page.wait_for_selector('#cot-chart svg')
     page.wait_for_selector('#fng-chart svg')
+    page.click('nav [data-tab="Internals"]')
+    page.wait_for_selector('#cot-proxy .warn')
+    assert not page.locator('#cot-proxy svg').count()
+    page.click('#cot-proxy .proxy-body button')
+    page.wait_for_selector('#cot-proxy svg')
+    page.click('nav [data-tab="Overview"]')
+    page.click('.metric[data-tab="Internals"]')
+    assert page.is_visible('#cot-proxy svg')
     page.goto(url+'local.html')
     requests = []
     page.on('request',lambda r:requests.append(r.url))
@@ -264,7 +324,8 @@ if __name__ == '__main__':
     server = ThreadingHTTPServer(('127.0.0.1',0),partial(Handler,directory=ROOT))
     threading.Thread(target=server.serve_forever,daemon=True).start()
     with sync_playwright() as pw:
-        for engine in os.getenv('BROWSERS','chromium').split(','):
+        default = 'chromium,webkit' if LIVE and os.getenv('CI') else 'chromium'
+        for engine in os.getenv('BROWSERS', default).split(','):
             opts = {}
             if engine=='chromium' and not os.getenv('CI') and shutil.which('chromium'):
                 opts['executable_path']=shutil.which('chromium')

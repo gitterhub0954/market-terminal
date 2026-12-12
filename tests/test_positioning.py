@@ -4,7 +4,7 @@ from statistics import stdev
 from math import sqrt
 
 from build import aligned, point, rate_basket
-from positioning import SP, VIX, INDICES, SECTORS, calculate, rank
+from positioning import SP, VIX, INDICES, SECTORS, calculate, rank, rank_history
 
 START = date(2018, 1, 2)
 TODAY = date(2026, 1, 1)
@@ -31,6 +31,22 @@ class Positioning(unittest.TestCase):
         self.assertEqual(calculate(rows+[report(251)], TODAY)['cotGap'][0], result['cotGap'][0])
         del rows[5]['nonrept_positions_long_all']
         self.assertNotIn('cotGap', calculate(rows, TODAY))
+
+    def test_secondary_funds_do_not_change_pair(self):
+        rows = [report(i) for i in range(251)]
+        last, = calculate(rows, TODAY)['cotGap']
+        self.assertEqual((last['managers'], last['small'], last['funds']), (100, 0, 50))
+        for index in (0, -1):
+            partial = rows.copy()
+            partial[index] = dict(rows[index], lev_money_positions_long='')
+            self.assertEqual(calculate(partial, TODAY)['cotGap'], [dict(last, funds=None)])
+
+    def test_calendar_window_excludes_old_and_current(self):
+        end = date(2024, 2, 29)
+        previous = {end - timedelta(weeks=n): 1 for n in range(1,251)}
+        recent = {**previous, end: 2, date(2019, 2, 27): 3}
+        row = rank_history(recent, {d:1 for d in recent}, {})[-1]
+        self.assertEqual((row['managers'],row['small'],row['value']), (100,50,50))
 
     def test_missing_and_invalid(self):
         rows = [report(0, VIX), dict(report(1), open_interest_all='0'),

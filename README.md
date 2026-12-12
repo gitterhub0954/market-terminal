@@ -1,6 +1,8 @@
-# Market Intelligence · V0.7
+# Market Intelligence · V0.7.1
 
 Persönliches, nicht kommerzielles Research-Dashboard für GitHub Pages. Keine Orderfunktionen, keine persönlichen Finanzdaten. Alle bereitgestellten Kurse und Beobachtungen sind zeitverzögert.
+
+**Neu in V0.7.1** · „Internals“ öffnet den **Smart/Dumb Money Proxy – CFTC**. Der Chart zeigt zunächst ein Jahr. Die Schalter 1J, 3J und 5J ändern den Ausschnitt beider Charts. Antippen, Maus oder Schieberegler wählen eine gemeinsame Berichtswoche. Leveraged Funds sind optional. Der Build verwendet ausschließlich die automatischen CFTC-Berichte. Ohne gültige Rangpaare erscheint ein Hinweis. Der Proxy ist kein SentimenTrader-Originalindex. Seine Prognosekraft ist noch nicht validiert.
 
 **Neu in V0.7** · 16 CFTC-Auswertungen, drei zusätzliche Fed-Reihen, zwei Kredit- und Zinsproxies, erweiterte Anbietercharts und eine getrennte lokale CSV-Auswertung. [Methoden, Datenrechte, Grenzen und Dateiformat](docs/indicators-v07.md)
 
@@ -24,10 +26,10 @@ python3 -m unittest discover -s tests -v
 python3 -m pip install playwright==1.56.0
 python3 -m playwright install --with-deps chromium webkit
 BROWSERS=chromium,webkit python3 tests/browser.py
-python3 tests/browser.py --built
+BROWSERS=chromium,webkit python3 tests/browser.py --built
 ```
 
-Der erste Browserlauf simuliert alle Datenquellen. Der zweite setzt einen vollständigen Build voraus und liest dessen Daten. In beiden Läufen werden externe Widget-Aufrufe abgefangen. Bei manuellem Start protokolliert der Workflow die offiziellen FRED-Titel, Einheiten, Frequenzen und Saisonbereinigungen für die 24 importierten Reihen und fünf Referenzen. Er prüft zusätzlich in Chromium, ob CFTC und Alternative.me parsebare Daten liefern und ob TradingView einen Frame einbettet. Fehler dieser externen Zusatzdienste werden separat gemeldet. Eine geladene Einbettung belegt keinen bestimmten lizenzpflichtigen Kurs. Die Bildschirmgrößen sind CSS-Viewports, keine physischen Geräte.
+Der erste Browserlauf simuliert alle Datenquellen. Der zweite setzt einen vollständigen Build voraus und liest dessen Daten. In beiden Läufen werden externe Widget-Aufrufe abgefangen. Bei manuellem Start protokolliert der Workflow die offiziellen FRED-Titel, Einheiten, Frequenzen und Saisonbereinigungen für die 24 importierten Reihen und fünf Referenzen. Er prüft das CFTC-Schema und die Ränge anhand der Originalantwort. Chromium prüft zusätzlich die CFTC-Rangpaare im fertigen Build, die Antwort von Alternative.me und die Einbettung von TradingView. Fehler dieser externen Zusatzdienste werden separat gemeldet. Eine geladene Einbettung belegt keinen bestimmten lizenzpflichtigen Kurs. Die Bildschirmgrößen sind CSS-Viewports, keine physischen Geräte.
 
 ## Quellen und Grenzen
 
