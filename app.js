@@ -29,7 +29,7 @@ function regimeView(full = false) {
     })
     .join(
       "",
-    )}</div></details><p class="regime-note">Teilscore aus vorhandenen Dimensionen, kein vollständiges Markturteil. Kein Handelsindikator.</p><details ${full ? "open" : ""}><summary>Methodik und Grenzen</summary><p>Kredit: 100 minus Perzentil des Chicago Fed NFCI Credit Subindex (Proxy, kein Credit Spread). Liquidität: Perzentil der absoluten 91-Tage-Veränderung des US-Net-Liquidity-Proxys. Realzinsen: 100 minus Perzentil des 10-jährigen US-Realzinses. Referenz: bis zu fünf Jahre vor dem letzten Datenpunkt, mindestens 30 Beobachtungen. Gleichstände zählen halb. Höhere Liquiditätsdynamik und niedrigere Realzinsen gelten im Modell als relativ unterstützend. Das ist eine vereinfachte Annahme, nicht universell gültig.</p><p>Teilscore = Summe der verfügbaren gewichteten Dimensionswerte / Summe ihrer Gewichte. Ursprüngliche Gewichte sind vorläufig. Fehlende Dimensionen erhalten weder null noch 50 Punkte; der vollständige Score bleibt leer. Pro Dimension zählt nur eine Reihe. Ab 15 Tagen Alter bei Wochenwerten bzw. 8 Tagen bei Realzinsen entfällt die Dimension. CP misst die Veränderung bereits erzielter Nachsteuergewinne ohne IVA und CCAdj. Für die Gewinndimension fehlen Revisionen der Gewinnerwartungen. CFTC und Crypto-Sentiment messen keine allgemeine Marktstimmung. Datenstände können voneinander abweichen. Kein Backtest; revidierte FRED-Daten sind keine Point-in-Time-Historie.</p></details></div>`;
+    )}</div></details><p class="regime-note">Teilscore aus vorhandenen Dimensionen, kein vollständiges Markturteil. Kein Handelsindikator.</p><details ${full ? "open" : ""}><summary>Methodik und Grenzen</summary><p>Kredit: 100 minus Perzentil des Chicago Fed NFCI Credit Subindex (Proxy, kein Credit Spread). Liquidität: Perzentil der absoluten 91-Tage-Veränderung des US-Net-Liquidity-Proxys. Realzinsen: 100 minus Perzentil des 10-jährigen US-Realzinses. Referenz: bis zu fünf Jahre vor dem letzten Datenpunkt, mindestens 30 Beobachtungen. Gleichstände zählen halb. Höhere Liquiditätsdynamik und niedrigere Realzinsen gelten im Modell als relativ unterstützend. Das ist eine vereinfachte Annahme, nicht universell gültig.</p><p>Teilscore = Summe der verfügbaren gewichteten Dimensionswerte / Summe ihrer Gewichte. Ursprüngliche Gewichte sind vorläufig. Fehlende Dimensionen erhalten weder null noch 50 Punkte; der vollständige Score bleibt leer. Pro Dimension zählt nur eine Reihe. Ab 15 Tagen Alter bei Wochenwerten bzw. 8 Tagen bei Realzinsen entfällt die Dimension. CP misst die Veränderung bereits erzielter Nachsteuergewinne ohne IVA und CCAdj. Für die Gewinndimension fehlen Revisionen der Gewinnerwartungen. Die CFTC-Rangdifferenz erfasst auch Absicherungsgeschäfte. Vier teils überlappende Indexfutures messen keine Kursbreite der Einzelaktien. Beide bleiben wie Crypto-Sentiment außerhalb des Modells. Datenstände können voneinander abweichen. Kein Backtest; revidierte FRED-Daten sind keine Point-in-Time-Historie.</p></details></div>`;
 }
 
 function percentileView(a, full = false, id) {
@@ -58,7 +58,7 @@ function freshness(id, row) {
 const find = (id) => spec.find((s) => s[0] === id);
 const deltaText = (v, u) =>
   v === null ? "—" : (v > 0 ? "+" : "") + fmt(v, u === "%" ? "PP" : u);
-function plot(rows, large = false) {
+function plot(rows, large, id) {
   if (rows.length < 2) return '<p class="muted">Zu wenig Daten im Zeitraum</p>';
   const w = large ? 600 : 180,
     h = large ? 155 : 42,
@@ -75,12 +75,27 @@ function plot(rows, large = false) {
       : p + ((hi - r.value) * (h - 2 * p)) / (hi - lo)
     ).toFixed(2),
   ]);
-  const line = points.join(" ");
+  const chunks = [[]];
+  const gap =
+    { Tag: 5, Woche: 10, Monat: 45, Quartal: 110 }[frequency(id)] * DAY;
+  points.forEach((point, i) => {
+    if (i && Date.parse(rows[i].date) - Date.parse(rows[i - 1].date) > gap)
+      chunks.push([]);
+    chunks.at(-1).push(point);
+  });
   return `<svg class="${large ? "chart" : "spark"}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Zeitreihe von ${rows[0].date} bis ${rows.at(-1).date}">
  ${large ? [0.1, 0.35, 0.6, 0.85].map((y) => `<path d="M0 ${h * y}H${w}" stroke="var(--line)" stroke-dasharray="4 5"/>`).join("") : ""}
- <polygon points="${p},${h} ${line} ${w - p},${h}" fill="currentColor" opacity=".07"/>
- <polyline points="${line}" fill="none" stroke="currentColor" stroke-width="${large ? 2 : 1.55}" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
- ${large ? `<line class="cross" x1="${w - p}" x2="${w - p}" y1="0" y2="${h}" stroke="currentColor" stroke-dasharray="3 3"/><circle cx="${w - p}" cy="${points.at(-1)[1]}" r="4" fill="currentColor"/>` : ""}</svg>`;
+ ${large ? `<polyline points="${points.join(" ")}" visibility="hidden"/>` : ""}
+ ${chunks
+   .map((chunk) =>
+     chunk.length === 1
+       ? `<circle cx="${chunk[0][0]}" cy="${chunk[0][1]}" r="2" fill="currentColor"/>`
+       : `
+ <polygon points="${chunk[0][0]},${h} ${chunk.join(" ")} ${chunk.at(-1)[0]},${h}" fill="currentColor" opacity=".07"/>
+ <polyline points="${chunk.join(" ")}" fill="none" stroke="currentColor" stroke-width="${large ? 2 : 1.55}" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`,
+   )
+   .join("")}
+ ${large ? `<line class="cross" x1="${w - p}" x2="${w - p}" y1="0" y2="${h}" stroke="currentColor" stroke-dasharray="3 3"/><circle class="marker" cx="${w - p}" cy="${points.at(-1)[1]}" r="4" fill="currentColor"/>` : ""}</svg>`;
 }
 function card(s) {
   const [id, name, , u] = s,
@@ -96,13 +111,16 @@ function card(s) {
    last
      ? `<div class="value">${fmt(last.value, u)}</div>
  <small class="${delta > 0 ? "good" : delta < 0 ? "bad" : ""}">Δ ${deltaText(delta, u)}</small>
- ${plot(segment(rows, r))}
+ ${plot(segment(rows, r), false, id)}
  <small>${last.date} · ${frequency(id)}${freshness(id, last)}</small>
  ${percentileView(rows, false, id)}`
      : '<div class="value">—</div><small>Keine Daten verfügbar</small>'
  }</button>`;
 }
 function source(s) {
+  if (s[2] === "Lokal") return "Eigene CSV · " + s[8];
+  const extra = newSource(s[0]);
+  if (extra) return extra;
   if (s[0] === "liq")
     return "FRED · WALCL, WTREGEN, RRPONTSYD · eigene Berechnung";
   if (s[7])
@@ -141,7 +159,7 @@ function chart(s, full = false) {
  <div class="row plot-heading"><h2>${name}</h2><div class="ranges">${["1M", "3M", "1Y", "5Y", "Max"].map((r) => `<button data-range="${r}" class="${r === range ? "active" : ""}">${r}</button>`).join("")}</div></div>
  ${
    last
-     ? `<output>${last.date} · ${fmt(last.value, u)}</output>${plot(a, true)}
+     ? `<output>${last.date} · ${fmt(last.value, u)}</output>${plot(a, true, id)}
  ${
    a.length > 1
      ? `<input type="range" min="0" max="${a.length - 1}" value="${a.length - 1}" aria-label="Historischen Datenpunkt wählen">
@@ -164,8 +182,8 @@ function inspectPoint(input) {
     point = svg.querySelector("polyline").points.getItem(+input.value);
   for (const attr of ["x1", "x2"])
     svg.querySelector(".cross").setAttribute(attr, point.x);
-  svg.querySelector("circle").setAttribute("cx", point.x);
-  svg.querySelector("circle").setAttribute("cy", point.y);
+  svg.querySelector(".marker").setAttribute("cx", point.x);
+  svg.querySelector(".marker").setAttribute("cy", point.y);
 }
 document.addEventListener("input", (e) => {
   if (e.target.matches(".focus input")) inspectPoint(e.target);
@@ -196,6 +214,8 @@ const overview = [
   "real",
   "liq",
   "nfcicredit",
+  "cotGap",
+  "cpRisk",
   "fed",
   "curve",
   "brent",
@@ -206,9 +226,11 @@ const overview = [
   "claims",
   "usd",
 ];
+const fileLink =
+  '<details class="panel"><summary>Eigene Marktdaten auswerten</summary><p>Für lizenzierte Reihen und Bitcoin-Spot-ETF-Flüsse steht die <a href="local.html" target="_blank" rel="noopener">lokale CSV-Auswertung</a> bereit. Die Daten bleiben im separaten Tab.</p></details>';
 const gaps = `<details class="panel"><summary>Datenlücken und Abgrenzung</summary>
 <p>Für SentimenTrader Confidence, AAII Bull/Bear, CNN Fear &amp; Greed, Forward-EPS und Forward-KGV ist keine zur Weitergabe freigegebene Historie hinterlegt. Die <a href="https://sentimentrader.com/dumb-money">Confidence-Methodik</a>, die <a href="https://www.aaii.com/sentiment-survey">AAII-Umfrage</a> und der <a href="https://www.cnn.com/markets/fear-and-greed">CNN-Index</a> bleiben beim Anbieter. Die CFTC misst Positionierung. Alternative.me misst die Stimmung am Kryptomarkt.</p>
-<p>Die ETF-Vergleiche unter Rotation zeigen Kursentwicklungen. Equal Weight vs. S&amp;P 500 ist ein Hinweis auf Marktbreite, kein Anteil der Aktien über dem 200-Tage-Mittel.</p></details>`;
+<p>NAAIM erhebt Aktienquoten. Die Positionsquoten der CFTC haben eine andere Bezugsgröße. Die ETF-Vergleiche unter Rotation zeigen Kursentwicklungen. Equal Weight vs. S&amp;P 500 ist ein Hinweis auf Marktbreite, kein Anteil der Aktien über dem 200-Tage-Mittel.</p></details>`;
 function render() {
   const nav = document.querySelector("#nav"),
     c = document.querySelector("#content");
@@ -228,10 +250,11 @@ function render() {
  <h2>Positionierung &amp; Stimmung</h2>${positioningShell()}${fngShell()}${gaps}`;
       break;
     case "Internals":
-      c.innerHTML = `<h2>Marktbreite &amp; Optionen</h2>${providerPanel(tab)}${grid(group)}<h2>Positionierung &amp; Stimmung</h2>${positioningShell()}${fngShell()}${gaps}`;
+      c.innerHTML = `${positioningGrid()}<h2>Positionsbreite · vier Indexfutures</h2><p class="muted">Anteile der Asset Manager im S&amp;P 500, Nasdaq 100, DJIA und S&amp;P 400. Kein Maß für die Kursentwicklung der Indexmitglieder.</p>${grid(positionBasket.map(find))}<h2>Aktienbreite &amp; Optionen</h2>${providerPanel(tab)}<h2>VIX · Laufzeitstruktur</h2>${widgetShell("risk")}${grid([find("profits")])}<h2>Positionierung &amp; Stimmung</h2>${positioningShell()}${fngShell()}${gaps}`;
       break;
     case "Rotation":
-      c.innerHTML = "<h2>Sektor- und Faktorrotation</h2>" + rotationShell();
+      c.innerHTML =
+        "<h2>Sektor- und Faktorrotation</h2>" + rotationShell() + sectorGrid();
       break;
     case "Research":
       c.innerHTML = `<h2>Research Lab</h2>${regimeView(true)}
@@ -248,9 +271,9 @@ function render() {
       c.innerHTML =
         "<h2>Kreditbedingungen &amp; Zinsrisiko</h2>" +
         grid(group) +
-        "<h2>Volatilität &amp; Credit Spreads</h2>" +
+        "<p class='muted'>Die Proxys nutzen kurzfristige Geldmarktzinsen und realisierte Schwankungen. Originale OAS und MOVE sind nur über den Anbieter sichtbar, sofern verfügbar.</p><h2>Volatilität &amp; Credit Spreads</h2>" +
         providerPanel(tab) +
-        `<details class="panel"><summary>Originalquellen bei FRED</summary><div class="tvlinks">${[
+        `<button data-tab="Rotation" data-credit-pair="1">HYG und LQD vergleichen →</button><details class="panel"><summary>Originalquellen bei FRED</summary><div class="tvlinks">${[
           ["VIX", "VIXCLS"],
           ["High Yield", "BAMLH0A0HYM2"],
           ["Investment Grade", "BAMLC0A0CM"],
@@ -264,11 +287,13 @@ function render() {
           .join("")}</div></details>`;
       break;
     case "Crypto":
-      c.innerHTML = `<h2>Bitcoin &amp; On-Chain</h2>${grid(group)}<p class="muted">∗ Eigene Näherungen mit Coin Metrics Community. ETF-Nettoflüsse fehlen mangels einer freigegebenen Historie.</p>${fngShell()}${widgetShell("crypto")}`;
+      c.innerHTML = `<h2>Bitcoin &amp; On-Chain</h2>${grid(group)}<p class="muted">∗ Eigene Näherungen mit Coin Metrics Community. Der CFTC-Anteil zeigt Futures-Positionen. Für Spot-ETF-Flüsse fehlt eine zur Weitergabe freigegebene Historie.</p>${fngShell()}${widgetShell("crypto")}`;
       break;
     default:
       c.innerHTML = `<h2>${tab}</h2>${grid(group)}`;
   }
+  if (["Research", "Credit", "Internals", "Crypto", "Rotation"].includes(tab))
+    c.insertAdjacentHTML("beforeend", fileLink);
   mountWidgets();
   mountPanel();
   mountCot();
@@ -290,6 +315,7 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b) return;
   if (b.dataset.tab) {
+    if (b.dataset.creditPair) rotationIndex = 6;
     tab = b.dataset.tab;
     render();
     document
@@ -345,12 +371,14 @@ async function load() {
   }
   render();
 }
-document.querySelector("#refresh").onclick = () => {
-  fngError = false;
-  fngFetched = 0;
-  cotError = false;
-  cotRows = null;
+if (document.querySelector("#refresh")) {
+  document.querySelector("#refresh").onclick = () => {
+    fngError = false;
+    fngFetched = 0;
+    cotError = false;
+    cotRows = null;
+    load();
+  };
+  render();
   load();
-};
-render();
-load();
+}

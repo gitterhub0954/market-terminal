@@ -16,6 +16,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  source-review:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 -m tests.sources_live
+
   fred-metadata:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest

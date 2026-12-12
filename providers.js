@@ -15,11 +15,16 @@ const watchlists = {
     ["FX:EURUSD", "EUR/USD"],
     ["TVC:DXY", "DXY"],
   ],
-  risk: [],
+  risk: [
+    ["CBOE:VIX9D", "9 Tage"],
+    ["CBOE:VIX", "30 Tage"],
+    ["CBOE:VIX3M", "3 Monate"],
+    ["CBOE:VIX6M", "6 Monate"],
+  ],
   crypto: [["BITSTAMP:BTCUSD", "Bitcoin"]],
 };
 function widgetShell(k) {
-  return `<div class="tvwrap"><div data-widget="${k}"></div><details><summary>Einzelne Symbole</summary><div class="tvlinks">${watchlists[k].map(([symbol, label]) => `<a href="https://www.tradingview.com/symbols/${symbol.replace(":", "-")}/" target="_blank" rel="noopener">${label} ↗</a>`).join("")}</div></details><div class="tvnote">Marktdaten via TradingView; ggf. verzögert. S&P 500 und Nasdaq 100: CFD-Kursindikationen, keine offiziellen Indexstände. Verfügbarkeit je nach Region und Lizenz.</div></div>`;
+  return `<div class="tvwrap"><div data-widget="${k}"></div><details><summary>Einzelne Symbole</summary><div class="tvlinks">${watchlists[k].map(([symbol, label]) => `<a href="https://www.tradingview.com/symbols/${symbol.replace(":", "-")}/" target="_blank" rel="noopener">${label} ↗</a>`).join("")}</div></details><div class="tvnote">Marktdaten via TradingView; ggf. verzögert. ${k === "risk" ? "Implizite S&P-500-Volatilität für vier Horizonte. Kurze Laufzeiten über langen deuten auf kurzfristigen Absicherungsdruck hin. Keine VIX-Futures-Kurve." : "S&P 500 und Nasdaq 100: CFD-Kursindikationen, keine offiziellen Indexstände."} Verfügbarkeit je nach Region und Lizenz.</div></div>`;
 }
 function mountWidgets() {
   document.querySelectorAll("[data-widget]").forEach((el) => {
@@ -473,6 +478,26 @@ const rotationPairs = [
     "Ergänzender Kreditmarktvergleich. Unterschiedliche Duration und Ausschüttungen beeinflussen die Kurse; kein Ersatz für Credit Spreads.",
   ],
 ];
+for (const [ticker, label] of Object.entries({
+  XLK: "Technologie",
+  XLF: "Finanzen",
+  XLV: "Gesundheit",
+  XLY: "Zyklischer Konsum",
+  XLP: "Basiskonsum",
+  XLE: "Energie",
+  XLI: "Industrie",
+  XLB: "Materialien",
+  XLU: "Versorger",
+  XLRE: "Immobilien",
+  XLC: "Kommunikation",
+})) {
+  rotationPairs.push([
+    label + " vs. S&P 500",
+    "AMEX:" + ticker,
+    "AMEX:SPY",
+    "US-Sektor-ETF relativ zum breiten US-Markt. Liegt die Hauptlinie höher, hat der Sektor im gewählten Zeitraum stärker abgeschnitten.",
+  ]);
+}
 let rotationIndex = 0;
 function rotationShell() {
   return `<div class="panel"><div class="tag">INTERMARKET · ETF-KURSVERGLEICH</div><div class="ranges">${rotationPairs.map((p, i) => `<button data-rotation="${i}" class="${i === rotationIndex ? "active" : ""}">${esc(p[0])}</button>`).join("")}</div><div id="rotation-chart"></div><p class="muted" style="font-size:12px">Prozentuale Kursentwicklung ab Beginn des gewählten Zeitraums in USD. Kein Total Return, keine berechnete Ratio. Externe TradingView-Daten können verzögert oder nicht verfügbar sein; kein Einfluss auf den Regime Score.</p></div>`;
@@ -547,6 +572,9 @@ const panels = {
   ],
   Credit: [
     ["VIX", "CBOE:VIX"],
+    ["VIX 9T", "CBOE:VIX9D"],
+    ["VIX 3M", "CBOE:VIX3M"],
+    ["VIX 6M", "CBOE:VIX6M"],
     ["MOVE", "TVC:MOVE"],
     ["High Yield OAS", "FRED:BAMLH0A0HYM2"],
     ["US Corporate OAS (IG)", "FRED:BAMLC0A0CM"],
@@ -554,6 +582,7 @@ const panels = {
     ["Single-B OAS", "FRED:BAMLH0A2HYB"],
   ],
   Internals: [
+    ["S&P 500 über 50-Tage-Linie", "INDEX:S5FI"],
     ["S&P 500 über 200-Tage-Linie", "INDEX:S5TH"],
     ["Put/Call gesamt", "USI:PCC"],
   ],
@@ -566,7 +595,7 @@ function providerPanel(name) {
  <div id="provider"></div>
  <small>Anzeige durch TradingView, ggf. verzögert. Symbol, Region und Datenlizenz bestimmen die Verfügbarkeit. Keine Übernahme ins Modell.
  ${name === "Credit" ? "Die ICE-BofA-Reihen zeigen optionsbereinigte US-Kreditspreads in Prozentpunkten (1 PP = 100 BP). CCC und niedriger sowie Single-B werden einzeln angezeigt." : ""}
- ${name === "Internals" ? "S5TH misst den Anteil über dem 200-Tage-Mittel. Ein hohes Put/Call-Verhältnis deutet auf mehr Absicherung hin." : ""}</small></section>`;
+ ${name === "Internals" ? "S5FI und S5TH zeigen die Anteile über dem 50- bzw. 200-Tage-Mittel. Ein hohes Put/Call-Verhältnis deutet auf mehr Absicherung hin." : ""}</small></section>`;
 }
 function watchEmbed(script, host) {
   script.onerror = () => {

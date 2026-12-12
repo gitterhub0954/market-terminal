@@ -1,4 +1,5 @@
 """Generate the static site. Only the FRED step needs a secret."""
+import positioning
 import csv
 import io
 import json
@@ -24,7 +25,8 @@ FRED = {
     'nfcicredit': ('NFCICREDIT', 1), 'be5': ('T5YIE', 1),
     'be10': ('T10YIE', 1), 'us30': ('DGS30', 1),
     'sahm': ('SAHMREALTIME', 1), 'brent': ('DCOILBRENTEU', 1),
-    'profits': ('CP', 1),
+    'profits': ('CP', 1), 'us5': ('DGS5', 1),
+    'cpaa': ('DCPN30', 1), 'cpa2': ('RIFSPPNA2P2D30NB', 1),
 }
 ARCHIVE = 'https://raw.githubusercontent.com/coinmetrics/data/master/csv/btc.csv'
 COMMUNITY = 'https://community-api.coinmetrics.io/v4/timeseries/asset-metrics'
@@ -173,6 +175,21 @@ def coin_data(errors):
     return bitcoin(records)
 
 
+def aligned(inputs, transform):
+    """Match actual observation dates only, with no interpolation."""
+    maps = [{x['date']: x['value'] for x in rows} for rows in inputs]
+    common = set.intersection(*(set(m) for m in maps))
+    return [{'date': d, 'value': transform(*(m[d] for m in maps))} for d in sorted(common)]
+
+
+def rate_basket(curves):
+    # Compute volatility on the same yield dates for every tenor.
+    common = aligned(curves, lambda *xs: xs)
+    vols = [rate_vol([dict(date=x['date'], value=x['value'][i]) for x in common])
+            for i in range(len(curves))]
+    return aligned(vols, lambda *xs: sum(xs) / len(xs))
+
+
 def build():
     key = os.getenv('FRED_API_KEY')
     if not key:
@@ -192,13 +209,24 @@ def build():
         raise SystemExit('Incomplete FRED build: ' + ', '.join(errors))
     series['liq'] = liquidity(series['fedassets'], series['tga'], series['rrp'])
     series['ratevol'] = rate_vol(series['us10'])
+    series['rateBasket'] = rate_basket([series[k] for k in ('us2', 'us5', 'us10', 'us30')])
+    series['cpRisk'] = aligned([series['cpa2'], series['cpaa']], lambda a, b: (a - b) * 100)
     series.update(coin_data(errors))
     print('::notice::FRED series: %d. BTC through %s. Warnings: %s' % (len(FRED), series['btc'][-1]['date'], errors))
     if any(len(rows) < 30 for rows in series.values()):
         raise SystemExit('Insufficient derived data')
+    try:
+        reports = json.loads(fetch(positioning.query(TODAY)))
+        cot = positioning.calculate(reports, TODAY)
+        if not cot.get('cotGap'):
+            raise ValueError('Missing paired observations')
+        series.update(cot)
+        print(f"::notice::CFTC {len(cot)} series, spread through {cot['cotGap'][-1]['date']}")
+    except (OSError, KeyError, TypeError, ValueError):
+        errors.append('CFTC TFF')
     site = Path('_site')
     site.mkdir(exist_ok=True)
-    for name in ('index.html', 'style.css', 'app.js', 'providers.js', 'model.js'):
+    for name in ('index.html', 'style.css', 'app.js', 'providers.js', 'model.js', 'indicators.js', 'local.html', 'local.js'):
         shutil.copyfile(name, site / name)
     for name in ('manifest.json', 'icon.png'):
         if Path(name).exists():

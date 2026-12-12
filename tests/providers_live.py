@@ -21,5 +21,15 @@ with sync_playwright() as pw:
         print('::notice::TradingView iframe mounted. No quote validation.')
     except Exception:
         print('::warning::TradingView iframe unavailable')
+    # Only check widget mounting. Do not copy or parse provider quotes.
+    for tab, selector in [('Internals', '[data-widget=risk] iframe'),
+                          ('Rotation', '#rotation-chart iframe'),
+                          ('Credit', '#provider iframe')]:
+        page.click(f'nav [data-tab="{tab}"]')
+        try:
+            page.wait_for_selector(selector, timeout=15000)
+            print(f'::notice::{tab} iframe mounted, quotes unverified')
+        except Exception:
+            print(f'::warning::{tab} iframe not available')
     browser.close()
 server.shutdown()
