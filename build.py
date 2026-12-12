@@ -202,6 +202,27 @@ def now():
     return datetime.now(timezone.utc).isoformat(timespec='seconds')
 
 
+def coin_extension(records):
+    latest = max(d for r in records if (d:=day(r['time'][:10])) and number(r.get('PriceUSD')))
+    extra=[]
+    while latest < TODAY-timedelta(days=1):
+        end=min(TODAY,latest+timedelta(days=999))
+        query=urllib.parse.urlencode(dict(assets='btc',metrics='PriceUSD,CapMrktCurUSD,CapMVRVCur',
+            frequency='1d',page_size=1000,start_time=latest+timedelta(days=1),end_time=end))
+        block=json.loads(fetch(registry.COMMUNITY+'?'+query))['data']
+        if not block or any(r['asset']!='btc' or not day(r['time'][:10]) for r in block):
+            raise ValueError('Invalid BTC extension')
+        extra.extend(r for r in block if latest<day(r['time'][:10])<=end and day(r['time'][:10])<TODAY)
+        latest=end
+    return extra
+
+
+def coin_data():
+    rows=list(csv.DictReader(io.StringIO(fetch(registry.ARCHIVE))))
+    rows.extend(coin_extension(rows))
+    return bitcoin(rows)
+
+
 def ny_series(name):
     repo = name == 'rrp'
     result = []
@@ -291,7 +312,7 @@ def collect(key, cache=None):
     for k in ('fed','rrp'):
         request(k,[k],lambda:{k:ny_series(k)})
     request('cot',registry.COT_IDS,lambda:positioning.calculate(json.loads(fetch(positioning.query(TODAY))), TODAY),10)
-    request('coin',registry.COIN_IDS,lambda:bitcoin(csv.DictReader(io.StringIO(fetch(registry.ARCHIVE)))))
+    request('coin',registry.COIN_IDS,coin_data)
 
     def derive(name, inputs, fn):
         if registry.permitted(name) and all(k in series for k in inputs):

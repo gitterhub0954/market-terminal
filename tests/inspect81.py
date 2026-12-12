@@ -1,10 +1,8 @@
-import urllib.request,re,html
-from build import ny_series
-for url in ('https://docs.coinmetrics.io/coinmetrics/packages/coin-metrics-community-data','https://docs.coinmetrics.io/packages/coin-metrics-community-data'):
+from build import ny_series, coin_data
+import traceback
+for fn in [lambda:ny_series('rrp'),lambda:coin_data()['btc']]:
     try:
-        raw=urllib.request.urlopen(url,timeout=10).read().decode('utf8','ignore')
-        s=' '.join(html.unescape(re.sub('<[^>]*>',' ',re.sub('(?is)<(script|style).*?</\\1>','',raw))).split())
-        print('::notice::'+url+' '+s[:50]+' '+' '.join(re.findall('(?i).{0,80}(?:creative commons|cc by|non-commercial|license|per 6 seconds).{0,170}',s)[:7]))
-    except Exception as e: print('::notice::'+url+' '+str(e))
-rows=ny_series('rrp')
-print('::notice::ON RRP '+str(len(rows))+' '+str(rows[-1]))
+        rows=fn()
+        print('::notice::'+str(len(rows))+' '+str(rows[-1]['date']))
+    except Exception as e:
+        print('::warning::'+str(e)+' '+str(traceback.extract_tb(e.__traceback__)[-3:]))

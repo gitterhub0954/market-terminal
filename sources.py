@@ -62,7 +62,6 @@ for key, provider, owner, url, terms, reason in [
     ('shiller','DataHub · Shiller','Robert Shiller, S&P DJI und weitere','https://www.econ.yale.edu/~shiller/data.htm','https://github.com/datasets/s-and-p-500#license','ODC-PDDL für Zusammenstellung. Keine eindeutige Freigabe der Ursprungsdaten.'),
     ('nyu','NYU Stern','Aswath Damodaran und kommerzielle Datenlieferanten','https://pages.stern.nyu.edu/adamodar/New_Home_Page/datacurrent.html','https://pages.stern.nyu.edu/adamodar/New_Home_Page/datahistory.html#rules','Usage Rules für Analysen klären automatisches Archivieren und Weiterverteilung der Drittinhalte nicht.'),
     ('spf','SPF','Philadelphia Fed und Umfrageteilnehmer','https://www.philadelphiafed.org/surveys-and-data/cprof','https://www.philadelphiafed.org/about-us/privacy-notice','Appropriate Use für Forschung klärt automatischen Weitervertrieb nicht.'),
-    ('cmapi','Community API','Coin Metrics','https://community-api.coinmetrics.io/','https://docs.coinmetrics.io/','Nur Archiv explizit geprüft. Keine ergänzenden API-Abfragen.'),
     ('brent','FRED · EIA','EIA und Preislieferanten','https://fred.stlouisfed.org/series/DCOILBRENTEU','https://www.eia.gov/about/copyrights_reuse.php','Drittanbieterrechte für Brent nicht eindeutig ausgeschlossen.'),
     ('sahm','FRED · Sahm','Claudia Sahm','https://fred.stlouisfed.org/series/SAHMREALTIME',API,'Keine gesicherte Weiterveröffentlichung fremder Echtzeitstände.'),
     ('french','Dartmouth','Fama, French und CRSP','https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html',None,'Copyright-Vermerk und CRSP-Daten, keine Freigabe der öffentlichen historischen Portfolios.'),
@@ -141,8 +140,18 @@ def authorize(url):
             return
     if base in [NY+p for p in NY_PATHS] and permitted('rrp'):
         return
+    if base == COMMUNITY and permitted('btc') and parse_qs(u.query).get('assets') == ['btc']:
+        return
     if url == ARCHIVE and permitted('btc'):
         return
     if base == CFTC and permitted('cotManagers'):
         return
     raise PermissionError('Unreviewed source or operation')
+
+COMMUNITY = 'https://community-api.coinmetrics.io/v4/timeseries/asset-metrics'
+register('cmapi','Coin Metrics Community API','Coin Metrics',COMMUNITY,
+         ['https://docs.coinmetrics.io/packages/coin-metrics-community-data','https://creativecommons.org/licenses/by-nc/4.0/'],
+         'CC BY-NC 4.0','Nur nichtkommerziell. Lückenergänzung nach dem BTC-Archiv, abgeschlossene UTC-Tage.',
+         'Restricted',ALL,'10 je 6 Sekunden je IP, Projekt höchstens 1 je 0,75 s')
+for name in COIN_IDS:
+    SOURCES[name].append('cmapi')
