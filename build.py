@@ -10,10 +10,10 @@ import time
 import urllib.parse
 import urllib.request
 from bisect import bisect_right
-from itertools import pairwise
 from datetime import UTC, date, datetime, timedelta
+from itertools import pairwise
 from pathlib import Path
-from statistics import stdev
+from statistics import StatisticsError, correlation, stdev
 from urllib.error import HTTPError
 
 import analytics
@@ -264,13 +264,23 @@ def coin_extension(records):
     return extra
 
 
-def coin_data():
-    rows = list(csv.DictReader(io.StringIO(fetch(registry.ARCHIVE))))
-    rows.extend(coin_extension(rows))
+def price_days(rows):
+    # The archive includes a trailing metric-only day. Reject duplicates
+    # within each response before joining disjoint completed price dates.
     dates = [r["time"][:10] for r in rows]
     if len(set(dates)) != len(dates) or any(not day(d) for d in dates):
         raise ValueError("Invalid or duplicate BTC date")
-    return bitcoin(rows)
+    return [
+        r
+        for r in rows
+        if day(r["time"][:10]) < TODAY and (number(r.get("PriceUSD")) or 0) > 0
+    ]
+
+
+def coin_data():
+    rows = price_days(list(csv.DictReader(io.StringIO(fetch(registry.ARCHIVE)))))
+    extension = price_days(coin_extension(rows))
+    return bitcoin(rows + extension)
 
 
 def ny_series(name):
@@ -506,10 +516,24 @@ def report(data):
         lines.append(
             f"{k} {len(rows)} {rows[0]['date']} {rows[-1]['date']} {rows[-1]['value']:.4g}"
         )
+    print(
+        "::notice::Registered series "
+        + str(len(data["series"]))
+        + " / failures "
+        + str(data["errors"])
+    )
     print("::notice::Series n first last value | " + " | ".join(lines))
     for k in ("fear", "creditStress", "adjustedGrowth"):
         rows = data["series"].get(k, [])
         print("::notice::" + k + " " + json.dumps(rows[-1:]))
+        if len(rows) > 2 and "ranks" in rows[-1]:
+            try:
+                rho = correlation(*zip(*(r["ranks"] for r in rows)))
+                print(
+                    f"::notice::{k} correlation of directed ranks {rho:.3f}, n={len(rows)}"
+                )
+            except StatisticsError:
+                print(f"::warning::{k} degenerate ranks")
     print("::notice::Editions " + str({k: len(v) for k, v in data["editions"].items()}))
 
 

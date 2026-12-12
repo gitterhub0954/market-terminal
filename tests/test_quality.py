@@ -239,3 +239,14 @@ class ClosedInputs(unittest.TestCase):
             self.assertFalse(sources.permitted("liq"))
             with self.assertRaises(PermissionError):
                 sources.authorize(sources.NY + sources.NY_PATHS[0])
+
+    def test_trailing_archive_day_without_price_and_genuine_duplicate(self):
+        csv = "time,PriceUSD\n2020-05-23,12\n2020-05-24,\n"
+        extra = [dict(time="2020-05-24T00:00:00Z", PriceUSD="13")]
+        with (
+            patch.object(build, "fetch", return_value=csv),
+            patch.object(build, "coin_extension", return_value=extra),
+        ):
+            self.assertEqual([r["value"] for r in build.coin_data()["btc"]], [12, 13])
+        with self.assertRaises(ValueError):
+            build.price_days(extra * 2)
