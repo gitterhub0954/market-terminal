@@ -207,7 +207,7 @@ const overview = [
   "usd",
 ];
 const gaps = `<details class="panel"><summary>Datenlücken und Abgrenzung</summary>
-<p>Für SentimenTrader Confidence, AAII Bull/Bear, CNN Fear &amp; Greed, Forward-EPS und Forward-KGV ist keine zur Weitergabe freigegebene Historie hinterlegt. Die CFTC misst Positionierung. Alternative.me misst die Stimmung am Kryptomarkt.</p>
+<p>Für SentimenTrader Confidence, AAII Bull/Bear, CNN Fear &amp; Greed, Forward-EPS und Forward-KGV ist keine zur Weitergabe freigegebene Historie hinterlegt. Die <a href="https://sentimentrader.com/dumb-money">Confidence-Methodik</a>, die <a href="https://www.aaii.com/sentiment-survey">AAII-Umfrage</a> und der <a href="https://www.cnn.com/markets/fear-and-greed">CNN-Index</a> bleiben beim Anbieter. Die CFTC misst Positionierung. Alternative.me misst die Stimmung am Kryptomarkt.</p>
 <p>Die ETF-Vergleiche unter Rotation zeigen Kursentwicklungen. Equal Weight vs. S&amp;P 500 ist ein Hinweis auf Marktbreite, kein Anteil der Aktien über dem 200-Tage-Mittel.</p></details>`;
 function render() {
   const nav = document.querySelector("#nav"),
@@ -249,7 +249,19 @@ function render() {
         "<h2>Kreditbedingungen &amp; Zinsrisiko</h2>" +
         grid(group) +
         "<h2>Volatilität &amp; Credit Spreads</h2>" +
-        providerPanel(tab);
+        providerPanel(tab) +
+        `<details class="panel"><summary>Originalquellen bei FRED</summary><div class="tvlinks">${[
+          ["VIX", "VIXCLS"],
+          ["High Yield", "BAMLH0A0HYM2"],
+          ["Investment Grade", "BAMLC0A0CM"],
+          ["CCC und niedriger", "BAMLH0A3HYC"],
+          ["B", "BAMLH0A2HYB"],
+        ]
+          .map(
+            ([label, id]) =>
+              `<a href="https://fred.stlouisfed.org/series/${id}">${label}</a>`,
+          )
+          .join("")}</div></details>`;
       break;
     case "Crypto":
       c.innerHTML = `<h2>Bitcoin &amp; On-Chain</h2>${grid(group)}<p class="muted">∗ Eigene Näherungen mit Coin Metrics Community. ETF-Nettoflüsse fehlen mangels einer freigegebenen Historie.</p>${fngShell()}${widgetShell("crypto")}`;

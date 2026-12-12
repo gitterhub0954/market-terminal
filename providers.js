@@ -70,13 +70,18 @@ const cotSource = "https://publicreporting.cftc.gov/resource/gpe5-46if.json";
 function cotNumber(row, ...keys) {
   for (const key of keys) {
     const v = row[key];
-    if (v !== undefined && v !== null && v !== "" && Number.isFinite(Number(v)))
+    if (
+      ["string", "number"].includes(typeof v) &&
+      String(v).trim() &&
+      Number.isFinite(Number(v))
+    )
       return Number(v);
   }
   return NaN;
 }
 function parseCot(raw) {
-  return raw
+  const parsed = raw
+    .filter((r) => r && typeof r === "object")
     .map((r) => {
       const oi = cotNumber(r, "open_interest_all");
       const al = cotNumber(
@@ -99,8 +104,16 @@ function parseCot(raw) {
           "nonrept_positions_short_all",
           "nonrept_positions_short",
         );
-      const ll = cotNumber(r, "lev_money_positions_long"),
-        ls = cotNumber(r, "lev_money_positions_short");
+      const ll = cotNumber(
+          r,
+          "lev_money_positions_long",
+          "lev_money_positions_long_all",
+        ),
+        ls = cotNumber(
+          r,
+          "lev_money_positions_short",
+          "lev_money_positions_short_all",
+        );
       return {
         date: String(r.report_date_as_yyyy_mm_dd || "").slice(0, 10),
         a: oi > 0 ? (100 * (al - as)) / oi : NaN,
@@ -116,6 +129,7 @@ function parseCot(raw) {
         Number.isFinite(x.b),
     )
     .sort((a, b) => a.date.localeCompare(b.date));
+  return [...new Map(parsed.map((r) => [r.date, r])).values()];
 }
 function positioningShell() {
   return `<div class="panel" style="margin-bottom:14px"><div class="tag">SENTIMENT · ORIGINAL & POSITIONIERUNG</div><h2 style="margin:8px 0">Smart Money / Dumb Money Confidence</h2><p class="muted">Original von SentimenTrader: noch nicht angebunden. Der folgende CFTC-Chart ist eine unabhängige Positionierungsanalyse, nicht das Original.</p><div style="border-top:1px solid var(--line);padding-top:12px"><div class="tag">UNABHÄNGIGER CFTC-CHART · WÖCHENTLICH</div><h2 style="margin:8px 0">S&P 500 Futures: Positionierung</h2><div class="ranges">${[1, 3, 5].map((y) => `<button data-cot-years="${y}" class="${cotYears === y ? "active" : ""}">${y}J</button>`).join("")}</div><div class="ranges"><button data-cot-mode="rank" class="${cotMode === "rank" ? "active" : ""}">5J-Rang (0–100)</button><button data-cot-mode="raw" class="${cotMode === "raw" ? "active" : ""}">Netto-Position (%)</button></div><div id="cot-chart" aria-live="polite">Daten werden geladen …</div><p class="muted" style="font-size:12px">Netto-Position (Long minus Short) in % des gesamten Open Interest. Asset Manager/Institutionelle, nicht meldepflichtige Trader und Leveraged Funds. In der Rangansicht wird jede Gruppe mit ihrer eigenen Vorgeschichte verglichen (rollierende fünf Jahre, mindestens 250 Wochenwerte). P90 bedeutet relativ hohe Netto-Positionierung, nicht 90 % Kaufwahrscheinlichkeit. Keine Gleichsetzung mit Smart/Dumb Money; Hedge-Positionen und andere Strategien beeinflussen die Daten. 5J-Ränge beziehen sich auf die jeweilige Gruppe, nicht auf den gewählten Chartzeitraum. Kein Teil des Market Regime Score.</p><a href="https://publicreportinghub.cftc.gov/d/gpe5-46if" target="_blank" rel="noopener">Quelle: CFTC TFF – Futures Only, 13874A ↗</a></div></div>`;
@@ -210,7 +224,21 @@ function drawCot() {
       : "Kein Rang verfügbar";
   let ticks = rankMode ? [0, 25, 50, 75, 100] : [lo, (hi + lo) / 2, hi];
   if (!rankMode && lo < 0 && hi > 0) ticks = [lo, 0, hi];
-  el.innerHTML = `<div class="regime-grid">${groups.map(([k, n, c]) => `<div class="regime-item"><small>${n}</small><div style="font-size:20px;color:${c}">${rankMode ? (Number.isFinite(last[k]) ? "P" + Math.round(last[k]) : "—") : fmt(raw[k])}</div><small>${rankMode ? "Netto " + fmt(raw[k]) : pr(k)}</small></div>`).join("")}</div><svg viewBox="0 0 ${w} ${h}" style="display:block;width:100%;margin-top:12px" role="img" aria-label="Historische Futures-Positionierung">${rankMode ? `<rect x="${p}" y="${Y(100)}" width="${w - p - 10}" height="${Y(90) - Y(100)}" fill="#73bba4" opacity=".1"/><rect x="${p}" y="${Y(10)}" width="${w - p - 10}" height="${Y(0) - Y(10)}" fill="#e58d87" opacity=".1"/>` : ""}<g font-size="11" fill="#9ba9bd">${ticks.map((v) => `<line x1="${p}" x2="${w - 10}" y1="${Y(v)}" y2="${Y(v)}" stroke="#344051"/><text x="${p - 4}" y="${Y(v) + 4}" text-anchor="end">${Math.round(v)}${rankMode ? "" : "%"}</text>`).join("")}<text x="${p}" y="${h - 5}">${a[0].date}</text><text x="${w - 10}" y="${h - 5}" text-anchor="end">${last.date}</text></g>${groups.map(([k, n, c]) => `<path d="${path(k)}" fill="none" stroke="${c}" stroke-width="2"/>`).join("")}</svg><small>${cotError ? "Abruffehler · letzter Stand · " : ""}Positionsstand ${last.date} ${freshness("cot", last)} · ${a.length} Wochenbeobachtungen · ${rankMode ? "Rollierender 5J-Rang" : "Netto-Position / Open Interest"}</small>`;
+  el.innerHTML = `<div class="regime-grid">${groups.map(([k, n, c]) => `<div class="regime-item"><small>${n}</small><div style="font-size:20px;color:${c}">${rankMode ? (Number.isFinite(last[k]) ? "P" + Math.round(last[k]) : "—") : fmt(raw[k])}</div><small>${rankMode ? "Netto " + fmt(raw[k]) : pr(k)}</small><br><small>Δ Woche ${Number.isFinite(raw[k] - cotRows.at(-2)[k]) ? deltaText(raw[k] - cotRows.at(-2)[k], "PP") : "—"}</small></div>`).join("")}</div><svg viewBox="0 0 ${w} ${h}" style="display:block;width:100%;margin-top:12px" role="img" aria-label="Historische Futures-Positionierung">${rankMode ? `<rect x="${p}" y="${Y(100)}" width="${w - p - 10}" height="${Y(90) - Y(100)}" fill="#73bba4" opacity=".1"/><rect x="${p}" y="${Y(10)}" width="${w - p - 10}" height="${Y(0) - Y(10)}" fill="#e58d87" opacity=".1"/>` : ""}<g font-size="11" fill="#9ba9bd">${ticks.map((v) => `<line x1="${p}" x2="${w - 10}" y1="${Y(v)}" y2="${Y(v)}" stroke="#344051"/><text x="${p - 4}" y="${Y(v) + 4}" text-anchor="end">${Math.round(v)}${rankMode ? "" : "%"}</text>`).join("")}<text x="${p}" y="${h - 5}">${a[0].date}</text><text x="${w - 10}" y="${h - 5}" text-anchor="end">${last.date}</text></g>${groups.map(([k, n, c]) => `<path d="${path(k)}" fill="none" stroke="${c}" stroke-width="2"/>`).join("")}</svg><small>${cotError ? "Abruffehler · letzter Stand · " : ""}Positionsstand ${last.date} ${freshness("cot", last)} · ${a.length} Wochenbeobachtungen · ${rankMode ? "Rollierender 5J-Rang" : "Netto-Position / Open Interest"}</small>`;
+  historyReadout(el, a, X, (r) =>
+    groups
+      .map(
+        ([k, label]) =>
+          label +
+          " " +
+          (!Number.isFinite(r[k])
+            ? "—"
+            : rankMode
+              ? "P" + Math.round(r[k])
+              : fmt(r[k])),
+      )
+      .join(" · "),
+  );
 }
 let fngRows = null,
   fngError = false,
@@ -221,6 +249,12 @@ function parseFng(raw) {
   if (!Array.isArray(raw?.data)) throw Error("Missing data");
   const map = new Map();
   for (const row of raw.data) {
+    if (
+      !row ||
+      !["string", "number"].includes(typeof row.value) ||
+      !["string", "number"].includes(typeof row.timestamp)
+    )
+      continue;
     const v = Number(row.value),
       t = Number(row.timestamp) * 1000;
     if (
@@ -289,11 +323,9 @@ function drawFng() {
     .join(" ");
   const col =
     last.value <= 44 ? "#e58d87" : last.value <= 55 ? "#9ba9bd" : "#73bba4";
-  const old = fngRows
-    .filter((r) => Date.parse(r.date) <= end - 7 * 86400000)
-    .at(-1);
-  const change = old ? last.value - old.value : null;
-  el.innerHTML = `<div class="regime-top"><div><div class="regime-score" style="color:${col}">${last.value} / 100</div><strong style="color:${col}">${fngLabel(last.value)}</strong></div><div style="text-align:right"><small>7 Tage</small><div>${change === null ? "—" : (change > 0 ? "+" : "") + change + " Punkte"}</div></div></div><div class="bar" style="margin-top:12px"><i style="width:${last.value}%;background:${col}"></i></div><svg viewBox="0 0 ${w} ${h}" style="display:block;width:100%;margin-top:12px" role="img" aria-label="Historischer Crypto Fear and Greed Index, Skala 0 bis 100"><rect x="${p}" y="${Y(100)}" width="${w - p - 10}" height="${Y(75) - Y(100)}" fill="#73bba4" opacity=".1"/><rect x="${p}" y="${Y(25)}" width="${w - p - 10}" height="${Y(0) - Y(25)}" fill="#e58d87" opacity=".1"/><g font-size="11" fill="#9ba9bd">${[0, 25, 50, 75, 100].map((v) => `<line x1="${p}" x2="${w - 10}" y1="${Y(v)}" y2="${Y(v)}" stroke="#344051"/><text x="${p - 4}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`).join("")}<text x="${p}" y="${h - 5}">${a[0].date}</text><text x="${w - 10}" y="${h - 5}" text-anchor="end">${last.date}</text></g><polyline points="${points}" fill="none" stroke="#8eb3e6" stroke-width="2"/><circle cx="${X(last)}" cy="${Y(last.value)}" r="3" fill="${col}"/></svg><p class="muted" style="font-size:12px;margin:6px 0 12px">Datenstand ${last.date} ${freshness("fng", last)} · ${a.length} Tageswerte${fngError ? " · Neuer Abruf fehlgeschlagen, vorherige Daten bleiben sichtbar." : ""}</p>${percentileView(fngRows)}`;
+  const change = changeAt(fngRows, "fng", 7);
+  el.innerHTML = `<div class="regime-top"><div><div class="regime-score" style="color:${col}">${last.value} / 100</div><strong style="color:${col}">${fngLabel(last.value)}</strong></div><div style="text-align:right"><small>7 Tage</small><div>${change === null ? "—" : (change > 0 ? "+" : "") + change + " Punkte"}</div></div></div><div class="bar" style="margin-top:12px"><i style="width:${last.value}%;background:${col}"></i></div><svg viewBox="0 0 ${w} ${h}" style="display:block;width:100%;margin-top:12px" role="img" aria-label="Historischer Crypto Fear and Greed Index, Skala 0 bis 100"><rect x="${p}" y="${Y(100)}" width="${w - p - 10}" height="${Y(75) - Y(100)}" fill="#73bba4" opacity=".1"/><rect x="${p}" y="${Y(25)}" width="${w - p - 10}" height="${Y(0) - Y(25)}" fill="#e58d87" opacity=".1"/><g font-size="11" fill="#9ba9bd">${[0, 25, 50, 75, 100].map((v) => `<line x1="${p}" x2="${w - 10}" y1="${Y(v)}" y2="${Y(v)}" stroke="#344051"/><text x="${p - 4}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`).join("")}<text x="${p}" y="${h - 5}">${a[0].date}</text><text x="${w - 10}" y="${h - 5}" text-anchor="end">${last.date}</text></g><polyline points="${points}" fill="none" stroke="#8eb3e6" stroke-width="2"/><circle cx="${X(last)}" cy="${Y(last.value)}" r="3" fill="${col}"/></svg><p class="muted" style="font-size:12px;margin:6px 0 12px">Datenstand ${last.date} ${freshness("fng", last)} · ${a.length} Tageswerte${fngError ? " · Neuer Abruf fehlgeschlagen, vorherige Daten bleiben sichtbar." : ""}</p>Δ Vorwert ${deltaText(changeAt(fngRows, "fng", 0), "Punkte")} Punkte · Δ 30T ${deltaText(changeAt(fngRows, "fng", 30), "Punkte")} Punkte${percentileView(fngRows)}`;
+  historyReadout(el, a, X, (r) => r.value + " / 100");
 }
 function mountFng(force = false) {
   if (!document.querySelector("#fng-chart")) return;
@@ -568,4 +600,38 @@ function mountPanel() {
   const host = root.firstElementChild;
   watchEmbed(script, host);
   host.append(script);
+}
+
+function historyReadout(root, rows, X, label) {
+  const svg = root.querySelector("svg");
+  const cursor = document.createElementNS("http://www.w3.org/2000/svg", "line");
+  cursor.setAttribute("y1", "10");
+  cursor.setAttribute("y2", "160");
+  cursor.setAttribute("stroke", "currentColor");
+  cursor.setAttribute("stroke-dasharray", "3 4");
+  svg.append(cursor);
+  const output = document.createElement("output");
+  const slider = document.createElement("input");
+  slider.type = "range";
+  slider.min = 0;
+  slider.max = rows.length - 1;
+  slider.value = slider.max;
+  slider.setAttribute("aria-label", "Historischen Wert anzeigen");
+  const update = () => {
+    const r = rows[slider.value];
+    output.textContent = r.date + " · " + label(r);
+    for (const attr of ["x1", "x2"]) cursor.setAttribute(attr, X(r));
+  };
+  slider.oninput = update;
+  svg.after(slider, output);
+  svg.onpointerdown = svg.onpointermove = (e) => {
+    const rect = svg.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) * 550) / rect.width;
+    slider.value = rows.reduce(
+      (i, r, j) => (Math.abs(X(r) - x) < Math.abs(X(rows[i]) - x) ? j : i),
+      0,
+    );
+    update();
+  };
+  update();
 }
