@@ -287,12 +287,5 @@ function mountComposite() {
   }
   buttons.forEach((b) => (b.onclick = () => setRange(+b.dataset.years)));
   setRange(compositeYears);
-  let width = plot.clientWidth;
-  compositeObserver = new ResizeObserver(() => {
-    if (width !== plot.clientWidth) {
-      width = plot.clientWidth;
-      draw();
-    }
-  });
-  compositeObserver.observe(plot);
+  compositeObserver = observeChartWidth(plot, draw);
 }

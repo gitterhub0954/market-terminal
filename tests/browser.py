@@ -394,6 +394,9 @@ def test(browser, engine, w, h, url):
     page.click('#clear')
     assert page.evaluate('Object.keys(series).length') == 0
     assert not requests, requests
+    if errors:
+        message = ' '.join(errors[0].split())[:220].replace('%', '%25')
+        print(f'::error::{engine} {w}x{h} page error: {message}')
     assert not errors, errors
     page.close()
     print(engine,w,h,'OK',flush=True)

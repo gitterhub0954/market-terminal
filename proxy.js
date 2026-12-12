@@ -251,13 +251,21 @@ function mountProxy() {
         paint();
       }),
   );
-  let width = body.clientWidth;
-  proxyObserver = new ResizeObserver(() => {
-    if (width !== body.clientWidth && body.clientWidth > 0) {
-      width = body.clientWidth;
-      paint();
-    }
-  });
-  proxyObserver.observe(body);
+  proxyObserver = observeChartWidth(body, paint);
   paint();
+}
+
+// A redraw can change the panel's height. Wait for the next frame so WebKit
+// can finish delivering resize notifications before we write layout changes.
+function observeChartWidth(element, draw) {
+  let width = element.clientWidth;
+  const observer = new ResizeObserver(() => {
+    if (width === element.clientWidth || !element.clientWidth) return;
+    width = element.clientWidth;
+    requestAnimationFrame(() => {
+      if (element.isConnected && element.clientWidth) draw();
+    });
+  });
+  observer.observe(element);
+  return observer;
 }
