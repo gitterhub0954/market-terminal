@@ -37,7 +37,8 @@ def feed():
                             pce=daily[::30], claims=weekly, usd=daily, be5=daily,
                             profits=weekly[::13], ratevol=daily, cotGap=weekly, cotManagers=weekly,
                             cotSmall=weekly, vixFunds=weekly, tech=weekly, btcManagers=weekly,
-                            posAbove40=weekly, cpRisk=daily, rateBasket=daily),
+                            posAbove40=weekly, posAbove10=weekly, posNet=weekly, posExtremes=weekly,
+                            cpRisk=daily, rateBasket=daily, cpaa=daily, cpa2=daily, us5=daily),
                 errors=[], updated=ago(0))
 
 
@@ -71,6 +72,12 @@ def check_model(page):
     assert sorted(displayed) == sorted([sid, freq, unit] for (freq, unit), ids in expected.items()
                                        for sid in ids.split())
     assert page.evaluate("find('ratevol')[3] === 'BP' && find('ratevol')[7] === 'DGS10'")
+    assert page.evaluate('''() => {
+        const a=[{date:"2025-01-07",value:1},{date:"2025-01-28",value:2}];
+        const host=document.createElement("div");
+        host.innerHTML=plot(a,false,"tech");
+        return changeAt(a,"tech",0)===null && !host.querySelector("polyline")
+    }''')
     assert page.evaluate('regimeDims.map(d=>d[2])') == [25, 20, 20, 15, 10, 10]
     assert page.evaluate('percentile(Array(32).fill({date:"2025-01-01",value:1})).p') == 50
     assert page.evaluate('percentile(Array(30).fill({date:"2025-01-01",value:1}))') is None
@@ -132,6 +139,8 @@ def test(browser, engine, w, h, url):
         page.click(f'nav [data-tab="{tab}"]')
         assert page.inner_text('nav .active') == tab
         fits()
+        if tab in ('Internals','Credit'):
+            shot(tab.lower())
         for key in {'Internals':['cotGap','posAbove40'], 'Rotation':['tech'],
                     'Credit':['cpRisk','rateBasket'], 'Crypto':['btcManagers']}.get(tab, []):
             page.click(f'[data-id="{key}"]')
@@ -207,6 +216,42 @@ def test(browser, engine, w, h, url):
     page.click('[data-fng-retry]')
     page.wait_for_selector('#cot-chart svg')
     page.wait_for_selector('#fng-chart svg')
+    page.goto(url+'local.html')
+    requests = []
+    page.on('request',lambda r:requests.append(r.url))
+    def select_csv(contents):
+        page.set_input_files('#files', [
+            dict(name=f'file{i}.csv',mimeType='text/csv',buffer=text.encode())
+            for i,text in enumerate(contents)])
+    select_csv([
+        'DATE,VIXCLS,VIX3M,PUTS,CALLS,BULL,BEAR,BAMLH0A3HYC,ADV,DEC,HIGHS,LOWS,HYG,LQD,BTC_ETF_FLOW\n'
+        '2025-01-03,18,21,30,20,45,20,7.5,340,180,25,30,80,100,-3.5\n'
+        '2025-01-02,19,20,20,0,40,30,7.3,100,200,12,10,78,100,10',
+        'observation_date,BAMLH0A2HYB\n2025-01-03,4.25\n2025-01-01,3.8'])
+    page.wait_for_selector('[data-id=sumFlow]')
+    fits()
+    assert page.evaluate('Object.fromEntries(Object.entries(series).map(([k,a])=>[k,a.at(-1).value]))') == {
+        'vix':18,'vix3m':21,'vixSlope':3,'pc':1.5,'aaii':25,'ccc':325,'ad':60,
+        'highlow':-5,'hylqd':.8,'flow':-3.5,'sumFlow':6.5}
+    assert page.evaluate("""() => {
+        const d = parseFiles(["DATE,BAMLH0A0HYM2,BAMLC0A0CM,NAAIM,SMART,DUMB,CNN,S5FI,S5TH,RSP,SPY,MOVE\\n2025-01-03,3.55,0.75,-5,57,33,45,20,60,130,520,105"]).result
+        return Math.abs(d.hy[0].value-355)<1e-8 && d.ig[0].value===75 &&
+            d.naaim[0].value===-5 && d.equal[0].value===0.25 && d.above50[0].value===20 &&
+            d.above200[0].value===60 && d.smart[0].value===57 && d.dumb[0].value===33 &&
+            d.cnn[0].value===45 && d.move[0].value===105
+    }""")
+    assert page.evaluate('series.ccc.length===1 && series.pc.length===1')
+    page.click('[data-id=sumFlow]')
+    assert 'Mio. USD' in page.inner_text('dialog output')
+    page.click('dialog form button')
+    select_csv(['DATE,BTC_ETF_FLOW\n2025-01-01,1\n2025-01-02,\n2025-01-03,2'])
+    page.wait_for_selector('#status:text("Unvollständig")')
+    assert not page.locator('[data-id=sumFlow]').count()
+    select_csv(['DATE,BTC_ETF_FLOW\n2025-01-01,1\n2025-01-01,2'])
+    page.wait_for_selector('#status:text("fehlgeschlagen")')
+    page.click('#clear')
+    assert page.evaluate('Object.keys(series).length') == 0
+    assert not requests, requests
     assert not errors, errors
     page.close()
     print(engine,w,h,'OK',flush=True)

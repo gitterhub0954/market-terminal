@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'"
+    />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Lokale Daten · Market Intelligence</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="model.js"></script>
+    <script defer src="indicators.js"></script>
+    <script defer src="app.js"></script>
+    <script defer src="local.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <div class="tag">RESEARCH TERMINAL · V0.7</div>
+          <h1>Lokale Zeitreihen</h1>
+        </div>
+        <a href="./">Zurück</a>
+      </header>
+      <section class="panel" style="margin-top: 16px">
+        <p>
+          Nur Marktdaten verwenden, für deren Auswertung du berechtigt bist. Die
+          Dateien bleiben im Arbeitsspeicher dieses Tabs. Keine Übertragung,
+          keine Speicherung im Dashboard und kein Einfluss auf den Regime-Score.
+        </p>
+        <label for="files">Eine oder mehrere CSV-Dateien auswählen</label>
+        <p>
+          <input
+            style="max-width: 100%"
+            type="file"
+            id="files"
+            accept=".csv,text/csv"
+            multiple
+          />
+        </p>
+        <button id="clear">Daten entfernen</button>
+        <details>
+          <summary>Spalten und Einheiten</summary>
+          <p>
+            Erste Spalte DATE oder observation_date im Format JJJJ-MM-TT, danach
+            eine oder mehrere der folgenden Spalten. Komma als Trennzeichen,
+            Punkt als Dezimalzeichen. Leere Felder und einzelne Punkte sind
+            fehlende Werte. FRED-Exporte dürfen als separate Dateien ausgewählt
+            werden.
+          </p>
+          <p>
+            Prozentangaben in Prozentpunkten der Skala 0 bis 100. Bei Quotienten
+            und Differenzen müssen beide Werte vom gleichen Tag stammen. Für
+            Summen nur vollständige Handelstage eines unveränderten Universums
+            verwenden. Der Kalender wird nicht extern geprüft.
+          </p>
+          <div id="columns" style="overflow-wrap: anywhere"></div>
+        </details>
+      </section>
+      <div id="status" role="status">Noch keine Datei ausgewählt.</div>
+      <section id="content"></section>
+    </main>
+    <dialog id="detail" aria-label="Indikatordetails">
+      <form method="dialog"><button>Schließen ×</button></form>
+      <div id="detailContent"></div>
+    </dialog>
+  </body>
+</html>

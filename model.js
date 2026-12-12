@@ -435,7 +435,7 @@ spec.push(
 );
 const DAY = 86400000;
 const frequency = (id) =>
-  cotCodes[id]
+  cotCodes[id] || ["aaii", "naaim"].includes(id)
     ? "Woche"
     : id === "profits"
       ? "Quartal"

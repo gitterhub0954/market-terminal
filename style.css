@@ -851,3 +851,11 @@ footer {
     border-radius: 6px 6px 0 0;
   }
 }
+
+/* Keep four related indicators together on portrait tablets. */
+@media (min-width: 651px) and (max-width: 950px) {
+  .grid:has(> .metric:nth-child(4):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.metric-head { overflow-wrap: anywhere; }
