@@ -29,7 +29,7 @@ function regimeView(full = false) {
     })
     .join(
       "",
-    )}</div></details><p class="regime-note">Teilscore aus vorhandenen Dimensionen, kein vollständiges Markturteil. Kein Handelsindikator.</p><details ${full ? "open" : ""}><summary>Methodik und Grenzen</summary><p>NFCI Credit ist aus Lizenzgründen deaktiviert. Bisherige Kreditregel: 100 minus Perzentil des Chicago Fed NFCI Credit Subindex (Proxy, kein Credit Spread). Liquidität: Perzentil der absoluten 91-Tage-Veränderung des US-Net-Liquidity-Proxys. Realzinsen: 100 minus Perzentil des 10-jährigen US-Realzinses. Referenz: bis zu fünf Jahre vor dem letzten Datenpunkt, mindestens 30 Beobachtungen. Gleichstände zählen halb. Höhere Liquiditätsdynamik und niedrigere Realzinsen gelten im Modell als relativ unterstützend. Das ist eine vereinfachte Annahme, nicht universell gültig.</p><p>Teilscore = Summe der verfügbaren gewichteten Dimensionswerte / Summe ihrer Gewichte. Ursprüngliche Gewichte sind vorläufig. Fehlende Dimensionen erhalten weder null noch 50 Punkte; der vollständige Score bleibt leer. Pro Dimension zählt nur eine Reihe. Ab 15 Tagen Alter bei Wochenwerten bzw. 8 Tagen bei Realzinsen entfällt die Dimension. CP misst die Veränderung bereits erzielter Nachsteuergewinne ohne IVA und CCAdj. Für die Gewinndimension fehlen Revisionen der Gewinnerwartungen. Die CFTC-Rangdifferenz erfasst auch Absicherungsgeschäfte. Vier teils überlappende Indexfutures messen keine Kursbreite der Einzelaktien. Beide bleiben wie Crypto-Sentiment außerhalb des Modells. Datenstände können voneinander abweichen. Kein Backtest; revidierte FRED-Daten sind keine Point-in-Time-Historie.</p></details></div>`;
+    )}</div></details><p class="regime-note">Teilscore aus vorhandenen Dimensionen, kein vollständiges Markturteil. Kein Handelsindikator.</p><details ${full ? "open" : ""}><summary>Methodik und Grenzen</summary><p>Nur der direkte US-Treasury-Realzins kann derzeit zur Abdeckung beitragen (15 %). Kredit und Liquidität sind gesperrt. Der Teilscore entspricht 100 abzüglich des Perzentils des zehnjährigen Realzinses gegenüber bis zu fünf Jahren mit mindestens 30 früheren Beobachtungen. Gleichstände zählen halb. Bei veralteten oder fehlenden Werten entfällt die Abdeckung.</p><p>BEA-Gewinne sind revidierbare Istwerte. Gewinnrevisionen fehlen. Die experimentellen Positions- und Kreditmodelle bleiben außerhalb des Regime-Modells.</p></details></div>`;
 }
 
 function percentileView(a, full = false, id) {
@@ -121,10 +121,7 @@ function source(s) {
   if (s[2] === "Lokal") return "Eigene CSV · " + s[8];
   const extra = newSource(s[0]);
   if (extra) return extra;
-  if (s[0] === "liq")
-    return "FRED · WALCL, WTREGEN und New York Fed · Reverse Repo Operations. Eigene Berechnung.";
-  if (s[7])
-    return `<a href="https://fred.stlouisfed.org/series/${s[7]}" target="_blank" rel="noopener">FRED · ${s[7]} ↗</a>`;
+  if (s[7]) return "Kein freigegebener Abrufweg.";
   return '<a href="https://github.com/coinmetrics/data">Coin Metrics Community</a> · <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> · eigene Aufbereitung';
 }
 function chart(s, full = false) {
@@ -284,20 +281,9 @@ function render() {
       c.innerHTML =
         '<section id="creditStress" class="panel independent"></section><h2>Kreditbedingungen &amp; Zinsrisiko</h2>' +
         grid(group) +
-        "<p class='muted'>Die Proxys nutzen kurzfristige Geldmarktzinsen und realisierte Schwankungen. Originale OAS und MOVE sind nur über den Anbieter sichtbar, sofern verfügbar.</p><h2>Volatilität &amp; Credit Spreads</h2>" +
+        "<p class='muted'>Die Zinsvolatilität beruht auf Treasury-Renditen. Commercial-Paper-Spreads und OAS sind deaktiviert.</p><h2>Volatilität &amp; Credit Spreads</h2>" +
         providerPanel(tab) +
-        `<button data-tab="Rotation" data-credit-pair="1">HYG und LQD vergleichen →</button><details class="panel"><summary>Originalquellen bei FRED</summary><div class="tvlinks">${[
-          ["VIX", "VIXCLS"],
-          ["High Yield", "BAMLH0A0HYM2"],
-          ["Investment Grade", "BAMLC0A0CM"],
-          ["CCC und niedriger", "BAMLH0A3HYC"],
-          ["B", "BAMLH0A2HYB"],
-        ]
-          .map(
-            ([label, id]) =>
-              `<a href="https://fred.stlouisfed.org/series/${id}">${label}</a>`,
-          )
-          .join("")}</div></details>`;
+        `<button data-tab="Rotation" data-credit-pair="1">HYG und LQD vergleichen →</button>`;
       break;
     case "Crypto":
       c.innerHTML = `<h2>Bitcoin &amp; On-Chain</h2>${grid(group)}<p class="muted">∗ Eigene Näherungen mit Coin Metrics Community. Der CFTC-Anteil zeigt Futures-Positionen. Für Spot-ETF-Flüsse fehlt eine zur Weitergabe freigegebene Historie.</p>${fngShell()}${widgetShell("crypto")}`;
@@ -358,13 +344,15 @@ async function load() {
   refresh.disabled = true;
   status.textContent = "Daten werden geladen …";
   try {
-    const res = await fetch("./data.json", {
+    const res = await fetch("./direct-v1.json", {
       cache: "no-store",
+      redirect: "error",
       signal: AbortSignal.timeout(20000),
     });
     if (!res.ok) throw Error("HTTP " + res.status);
-    const data = await res.json(),
-      clean = normalize(data);
+    const data = await res.json();
+    if (!verifiedSnapshot(data)) throw Error("Herkunft nicht bestätigt");
+    const clean = normalize(data);
     const errors = Array.isArray(data.errors) ? data.errors : [];
     const stamp = new Date(data.updated);
     const ts = Number.isFinite(+stamp)

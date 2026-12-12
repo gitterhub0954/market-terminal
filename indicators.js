@@ -39,7 +39,7 @@ spec.push(
     null,
     "Zinsen",
     "Nominale US-Treasury-Rendite mit konstanter Laufzeit von fünf Jahren.",
-    "DGS5",
+    "BC_5YEAR",
   ],
   [
     "cpaa",
@@ -192,20 +192,39 @@ function newSource(id) {
         : "Reverse Repo Operations · Overnight") +
       "</a>"
     );
-  if (["curve", "be5", "be10"].includes(id))
+  if (
+    [
+      "curve",
+      "be5",
+      "be10",
+      "ratevol",
+      "rateBasket",
+      "us2",
+      "us5",
+      "us10",
+      "us30",
+      "real",
+      "real5",
+    ].includes(id)
+  )
     return (
-      "Eigene Differenz · H.15 via FRED · " +
-      { curve: "DGS10 − DGS2", be5: "DGS5 − DFII5", be10: "DGS10 − DFII10" }[id]
+      '<a href="https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve">US Treasury · Par Yield Curves</a> · ' +
+      ({
+        curve: "BC_10YEAR − BC_2YEAR",
+        be5: "BC_5YEAR − TC_5YEAR",
+        be10: "BC_10YEAR − TC_10YEAR",
+        ratevol: "Volatilität BC_10YEAR",
+        rateBasket: "Volatilität 2/5/10/30 Jahre",
+      }[id] || find(id)[7])
     );
-  if (id === "adjustedGrowth")
-    return "BEA · CPATAX via ALFRED, eigene Berechnung";
-
+  if (["pce", "profits", "adjusted", "adjustedGrowth"].includes(id))
+    return (
+      '<a href="https://www.bea.gov/open-data">BEA · NIPA</a> · ' +
+      (find(id)[7] || "A551RC") +
+      " · revidierbar, eigene Aufbereitung"
+    );
   if (cotCodes[id])
     return `<a href="https://publicreporting.cftc.gov/d/gpe5-46if">CFTC · TFF Futures Only</a> · ${cotCodes[id]} · Positionsstichtag, Veröffentlichung später. Ausfälle bleiben Lücken.`;
-  if (id === "cpRisk")
-    return "Federal Reserve Board via FRED · RIFSPPNA2P2D30NB und DCPN30";
-  if (id === "rateBasket")
-    return "Federal Reserve Board via FRED · DGS2, DGS5, DGS10 und DGS30";
 }
 function sectorGrid() {
   const ids = Object.keys(sectors);
@@ -241,7 +260,7 @@ spec.push(
     null,
     "Zinsen",
     "Inflationsindexierte US-Staatsanleihen, fünf Jahre konstante Laufzeit.",
-    "DFII5",
+    "TC_5YEAR",
   ],
   [
     "tight",
@@ -271,7 +290,7 @@ spec.push(
     null,
     "BEA",
     "US-Unternehmensgewinne nach Steuern mit Vorratsbewertungs- und Kapitalverzehranpassung. Saisonbereinigte Jahresrate.",
-    "CPATAX",
+    "A551RC",
   ],
   [
     "adjustedGrowth",
@@ -280,11 +299,11 @@ spec.push(
     "%",
     null,
     "BEA",
-    "CPATAX im Vergleich zum Vorjahresquartal, aktueller Datenstand.",
+    "A551RC im Vergleich zum Vorjahresquartal, aktueller Datenstand.",
   ],
   [
     "fear",
-    "Market Fear & Greed",
+    "Risk Appetite – Futures Positioning",
     "Internals",
     "Punkte",
     null,
@@ -293,11 +312,11 @@ spec.push(
   ],
   [
     "creditStress",
-    "Credit Stress Composite",
+    "Credit Stress Composite · Struktureller Kreditstress (quartalsweise)",
     "Credit",
     "Punkte",
     null,
     "Experiment",
-    "Erste gemeinsame ALFRED-Stände je Quartal.",
+    "Quartalsindikator für strukturellen Kreditstress. Keine kurzfristige Marktstressmessung.",
   ],
 );

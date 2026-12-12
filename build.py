@@ -1,4 +1,5 @@
 """Static site from direct, allowlisted feeds only."""
+
 import re
 import csv
 import io
@@ -288,120 +289,206 @@ def ny_series(name):
     return sorted(result, key=lambda r: r["date"])
 
 
-def treasury_year(text,job,year):
+def treasury_year(text, job, year):
     from defusedxml.ElementTree import fromstring, ParseError
+
     try:
-        feed=fromstring(text)
+        feed = fromstring(text)
     except ParseError as error:
         raise ValueError("Invalid Treasury XML") from error
-    if feed.tag!="{http://www.w3.org/2005/Atom}feed" or feed.find("{*}link[@rel='next']") is not None:
+    if (
+        feed.tag != "{http://www.w3.org/2005/Atom}feed"
+        or feed.find("{*}link[@rel='next']") is not None
+    ):
         raise ValueError("Unexpected or partial feed")
-    columns=registry.CURVES[job]
-    result={i:[] for i in columns}
-    seen=set()
+    columns = registry.CURVES[job]
+    result = {i: [] for i in columns}
+    seen = set()
     for entry in feed.findall("{*}entry"):
-        fields=entry.find("{*}content/{*}properties")
+        fields = entry.find("{*}content/{*}properties")
         if fields is None:
             raise ValueError("Missing Treasury fields")
-        row={f.tag.split("}")[-1]:f.text for f in fields}
-        d=day(row["NEW_DATE"][:10])
-        if len(row)!=len(fields) or not d or d.year!=year or d in seen:
+        row = {f.tag.split("}")[-1]: f.text for f in fields}
+        d = day(row["NEW_DATE"][:10])
+        if len(row) != len(fields) or not d or d.year != year or d in seen:
             raise ValueError("Invalid Treasury date or duplicate")
         seen.add(d)
-        for k,code in columns.items():
-            if row[code] is None:continue
-            v=number(row[code])
-            if v is None or not -10<=v<=40:raise ValueError("Invalid Treasury rate")
-            result[k].append(point(d,v))
-    return {i:analytics.validate(sorted(rows,key=lambda r:r["date"]),TODAY) for i,rows in result.items()}
+        for k, code in columns.items():
+            if row[code] is None:
+                continue
+            v = number(row[code])
+            if v is None or not -10 <= v <= 40:
+                raise ValueError("Invalid Treasury rate")
+            result[k].append(point(d, v))
+    return {
+        i: analytics.validate(sorted(rows, key=lambda r: r["date"]), TODAY)
+        for i, rows in result.items()
+    }
+
 
 def treasury(job):
-    result={i:[] for i in registry.CURVES[job]}
-    for year in range(TODAY.year-6,TODAY.year+1):
-        batch=treasury_year(fetch(registry.curve_url(job,year)),job,year)
-        for i,rows in batch.items():
-            if year<TODAY.year and len(rows)<230:
+    result = {i: [] for i in registry.CURVES[job]}
+    for year in range(TODAY.year - 6, TODAY.year + 1):
+        batch = treasury_year(fetch(registry.curve_url(job, year)), job, year)
+        for i, rows in batch.items():
+            if year < TODAY.year and len(rows) < 230:
                 raise ValueError("Incomplete Treasury year")
             result[i].extend(rows)
     return result
 
+
 def nipa(job):
-    monthly=job=="monthly"
-    rows=csv.reader(io.StringIO(fetch(registry.NIPA[job])))
-    if next(rows,None)!=["%SeriesCode","Period","Value"]:raise ValueError("Wrong NIPA format")
-    names={registry.DEFINITIONS[i]["code"]:i for i in registry.JOBS[job]}
-    out={i:[] for i in names.values()}
+    monthly = job == "monthly"
+    rows = csv.reader(io.StringIO(fetch(registry.NIPA[job])))
+    if next(rows, None) != ["%SeriesCode", "Period", "Value"]:
+        raise ValueError("Wrong NIPA format")
+    names = {registry.DEFINITIONS[i]["code"]: i for i in registry.JOBS[job]}
+    out = {i: [] for i in names.values()}
     for row in rows:
-        if not row or row[0] not in names:continue
-        code,period,raw=row
-        year=int(period[:4])
-        if year<TODAY.year-12:continue
-        n=int(period[5:])
-        if period!=(f"{year}M{n:02}" if monthly else f"{year}Q{n}") or not 1<=n<=(12 if monthly else 4):raise ValueError("Invalid period")
-        d=date(year,n if monthly else 3*n-2,1)
-        if (d.replace(month=d.month+ (1 if monthly else 3)) if d.month< (12 if monthly else 10) else date(year+1,1,1))>TODAY:
+        if not row or row[0] not in names:
+            continue
+        code, period, raw = row
+        year = int(period[:4])
+        if year < TODAY.year - 12:
+            continue
+        n = int(period[5:])
+        if period != (f"{year}M{n:02}" if monthly else f"{year}Q{n}") or not 1 <= n <= (
+            12 if monthly else 4
+        ):
+            raise ValueError("Invalid period")
+        d = date(year, n if monthly else 3 * n - 2, 1)
+        if (
+            d.replace(month=d.month + (1 if monthly else 3))
+            if d.month < (12 if monthly else 10)
+            else date(year + 1, 1, 1)
+        ) > TODAY:
             raise ValueError("Unfinished period")
-        if raw in ("","---","..."):continue
-        if not re.fullmatch(r"-?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?",raw):raise ValueError("Invalid NIPA value")
-        i=names[code]
-        out[i].append(point(d,float(raw.replace(",",""))*registry.DEFINITIONS[i]["factor"]))
-    for i,values in out.items():
-        analytics.validate(values,TODAY,40,(10,500) if monthly else (-20000,20000))
-        if i!="adjusted":
-            out[i]=analytics.annual_change(values)
+        if raw in ("", "---", "..."):
+            continue
+        if not re.fullmatch(r"-?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?", raw):
+            raise ValueError("Invalid NIPA value")
+        i = names[code]
+        out[i].append(
+            point(d, float(raw.replace(",", "")) * registry.DEFINITIONS[i]["factor"])
+        )
+    for i, values in out.items():
+        analytics.validate(values, TODAY, 40, (10, 500) if monthly else (-20000, 20000))
+        if i != "adjusted":
+            out[i] = analytics.annual_change(values)
     return out
 
 
 def permissions():
     return dict(
-        schema="direct-v1",sources=registry.POLICY,ids=registry.SOURCES,definitions=registry.DEFINITIONS,
-        release=dict(run=int(os.getenv("GITHUB_RUN_ID","0")),attempt=int(os.getenv("GITHUB_RUN_ATTEMPT","0"))),
-        models=registry.MODELS,version=registry.VERSION,browser=registry.BROWSER)
+        schema="direct-v1",
+        sources=registry.POLICY,
+        ids=registry.SOURCES,
+        definitions=registry.DEFINITIONS,
+        release=dict(
+            run=int(os.getenv("GITHUB_RUN_ID", "0")),
+            attempt=int(os.getenv("GITHUB_RUN_ATTEMPT", "0")),
+        ),
+        models=registry.MODELS,
+        version=registry.VERSION,
+        browser=registry.BROWSER,
+    )
 
-def calculate(name,series):
-    inputs=[series[k] for k in registry.DERIVED[name]]
-    if name=="fear":return analytics.fear(*inputs)
-    if name=="adjustedGrowth":return analytics.annual_change(*inputs)
-    if name=="ratevol":return rate_vol(*inputs)
-    if name=="rateBasket":return rate_basket(inputs)
-    if name in ("be5","be10","curve"):return aligned(inputs,lambda a,b:a-b)
+
+def calculate(name, series):
+    inputs = [series[k] for k in registry.DERIVED[name]]
+    if name == "fear":
+        return analytics.fear(*inputs)
+    if name == "adjustedGrowth":
+        return analytics.annual_change(*inputs)
+    if name == "ratevol":
+        return rate_vol(*inputs)
+    if name == "rateBasket":
+        return rate_basket(inputs)
+    if name in ("be5", "be10", "curve"):
+        return aligned(inputs, lambda a, b: a - b)
     raise PermissionError("Unknown calculation")
 
+
 def collect():
-    series,attempts={},{}
+    series, attempts = {}, {}
+
     def load(job):
-        if job in registry.CURVES:return treasury(job)
-        if job in registry.NIPA:return nipa(job)
-        if job in ("fed","rrp"):return {job:ny_series(job)}
-        if job=="coin":return coin_data()
-        if job=="cot":return positioning.calculate(json.loads(fetch(positioning.query(TODAY))), TODAY)
+        if job in registry.CURVES:
+            return treasury(job)
+        if job in registry.NIPA:
+            return nipa(job)
+        if job in ("fed", "rrp"):
+            return {job: ny_series(job)}
+        if job == "coin":
+            return coin_data()
+        if job == "cot":
+            return positioning.calculate(
+                json.loads(fetch(positioning.query(TODAY))), TODAY
+            )
         raise PermissionError("Unknown job")
 
-    for job,ids in registry.JOBS.items():
-        if not all(registry.permitted(k) for k in ids):continue
-        info=attempts[job]=dict(ids=list(ids),attempt=now(),success=None,error=None)
+    for job, ids in registry.JOBS.items():
+        if not all(registry.permitted(k) for k in ids):
+            continue
+        info = attempts[job] = dict(
+            ids=list(ids), attempt=now(), success=None, error=None
+        )
         try:
-            output=load(job)
-            if set(output)-set(ids) or not output:raise ValueError("Unknown series")
-            for k,values in output.items():
-                analytics.validate(values,TODAY,2,(0.000001,1e10) if k=="btc" else (-1e12,1e12))
+            output = load(job)
+            if set(output) - set(ids) or not output:
+                raise ValueError("Unknown series")
+            for k, values in output.items():
+                analytics.validate(
+                    values, TODAY, 2, (0.000001, 1e10) if k == "btc" else (-1e12, 1e12)
+                )
             series.update(output)
-            info["success"]=now()
-        except (OSError,ValueError,TypeError,KeyError,IndexError,AttributeError,ArithmeticError,csv.Error) as e:
-            info["error"]=type(e).__name__
-            print("::warning::"+job+" "+info["error"]+" "+str(getattr(e,"code","")))
-    for name,inputs in registry.DERIVED.items():
+            info["success"] = now()
+        except (
+            OSError,
+            ValueError,
+            TypeError,
+            KeyError,
+            IndexError,
+            AttributeError,
+            ArithmeticError,
+            csv.Error,
+        ) as e:
+            info["error"] = type(e).__name__
+            print(
+                "::warning::"
+                + job
+                + " "
+                + info["error"]
+                + " "
+                + str(getattr(e, "code", ""))
+            )
+    for name, inputs in registry.DERIVED.items():
         if registry.permitted(name) and all(k in series for k in inputs):
-            values=calculate(name,series)
-            if values:series[name]=analytics.validate(values,TODAY)
-    return dict(updated=now(),series=series,attempts=attempts,origins={i:registry.ORIGINS[i] for i in series},
-        errors=[k for k,v in attempts.items() if v["error"]],**permissions())
+            values = calculate(name, series)
+            if values:
+                series[name] = analytics.validate(values, TODAY)
+    return dict(
+        updated=now(),
+        series=series,
+        attempts=attempts,
+        origins={i: registry.ORIGINS[i] for i in series},
+        errors=[k for k, v in attempts.items() if v["error"]],
+        **permissions(),
+    )
 
 
 def report(data):
-    lines=[f"{k} {len(rows)} {rows[0]['date']} {rows[-1]['date']}" for k,rows in data["series"].items()]
-    print("::notice::Registered series "+str(len(lines))+" / failures "+str(data["errors"]))
-    print("::notice::Series n first last | "+" | ".join(lines))
+    lines = [
+        f"{k} {len(rows)} {rows[0]['date']} {rows[-1]['date']}"
+        for k, rows in data["series"].items()
+    ]
+    print(
+        "::notice::Registered series "
+        + str(len(lines))
+        + " / failures "
+        + str(data["errors"])
+    )
+    print("::notice::Series n first last | " + " | ".join(lines))
 
 
 ASSETS = (
@@ -431,43 +518,70 @@ def write_site(data, site=Path("_site_direct")):
         raise ValueError("Unregistered payload")
     if any(data[k] != v for k, v in permissions().items()):
         raise PermissionError("Registry changed")
-    if set(data["series"])!=set(data["origins"]): raise PermissionError("Origin mismatch")
-    if data["errors"]!=[k for k,a in data["attempts"].items() if a["error"]]:raise PermissionError("Invalid diagnostics")
+    if set(data["series"]) != set(data["origins"]):
+        raise PermissionError("Origin mismatch")
+    if data["errors"] != [k for k, a in data["attempts"].items() if a["error"]]:
+        raise PermissionError("Invalid diagnostics")
     datetime.fromisoformat(data["updated"])
-    for job,info in data["attempts"].items():
-        if (job not in registry.JOBS or set(info)!={"ids","success","error","attempt"}
-            or info["ids"]!=registry.JOBS[job] or not all(registry.permitted(i) for i in info["ids"])
-            or bool(info["success"])==bool(info["error"])):
+    for job, info in data["attempts"].items():
+        if (
+            job not in registry.JOBS
+            or set(info) != {"ids", "success", "error", "attempt"}
+            or info["ids"] != registry.JOBS[job]
+            or not all(registry.permitted(i) for i in info["ids"])
+            or bool(info["success"]) == bool(info["error"])
+        ):
             raise PermissionError("Unexpected job")
         datetime.fromisoformat(info["attempt"])
-        if info["success"]:datetime.fromisoformat(info["success"])
-        elif not re.fullmatch("[A-Za-z]+",info["error"]):raise PermissionError("Invalid job error")
-    for k,rows in data["series"].items():
-        origin=data["origins"][k]
-        if not registry.permitted(k) or origin!=registry.ORIGINS[k]:raise PermissionError("Series blocked")
-        if origin=="derived":
-            if not all(i in data["series"] for i in registry.DERIVED[k]) or rows!=calculate(k,data["series"]):raise PermissionError("Invalid derivation")
-        elif not data["attempts"].get(origin,{}).get("success"):raise PermissionError("Missing receipt")
+        if info["success"]:
+            datetime.fromisoformat(info["success"])
+        elif not re.fullmatch("[A-Za-z]+", info["error"]):
+            raise PermissionError("Invalid job error")
+    for k, rows in data["series"].items():
+        origin = data["origins"][k]
+        if not registry.permitted(k) or origin != registry.ORIGINS[k]:
+            raise PermissionError("Series blocked")
+        if origin == "derived":
+            if not all(
+                i in data["series"] for i in registry.DERIVED[k]
+            ) or rows != calculate(k, data["series"]):
+                raise PermissionError("Invalid derivation")
+        elif not data["attempts"].get(origin, {}).get("success"):
+            raise PermissionError("Missing receipt")
         analytics.validate(rows, TODAY)
         extra = {
             "cotGap": {"managers", "small", "funds"},
             "positioning": {"parts", "managers", "small", "vix"},
             "fear": {"ranks", "parts", "readings", "available"},
         }
-        keys={"date","value"}|extra.get(k,set())
-        if any(set(r)!=keys for r in rows):raise PermissionError("Unregistered field")
+        keys = {"date", "value"} | extra.get(k, set())
+        if any(set(r) != keys for r in rows):
+            raise PermissionError("Unregistered field")
         for r in rows:
-            for field in extra.get(k,()):
-                v=r[field]
-                if field=="available" and v is None:continue
-                size={"parts":3 if k=="positioning" else 2,"ranks":2,"readings":2}.get(field)
-                values=v if size else [v]
-                if not isinstance(values,list) or len(values)!=(size or 1) or not all(type(x) in (float,int) and math.isfinite(x) for x in values):
+            for field in extra.get(k, ()):
+                v = r[field]
+                if field == "available" and v is None:
+                    continue
+                size = {
+                    "parts": 3 if k == "positioning" else 2,
+                    "ranks": 2,
+                    "readings": 2,
+                }.get(field)
+                values = v if size else [v]
+                if (
+                    not isinstance(values, list)
+                    or len(values) != (size or 1)
+                    or not all(
+                        type(x) in (float, int) and math.isfinite(x) for x in values
+                    )
+                ):
                     raise PermissionError("Unexpected detail")
-    if site.is_symlink():raise PermissionError("Unexpected public directory")
+    if site.is_symlink():
+        raise PermissionError("Unexpected public directory")
     site.mkdir(exist_ok=True)
     if any(
-        p.is_symlink() or p.name not in (*ASSETS, "direct-v1.json") for p in site.iterdir()
+        p.is_symlink() or p.name not in (*ASSETS, "direct-v1.json")
+        for p in site.iterdir()
     ):
         raise PermissionError("Unexpected public file")
     for name in ASSETS:
@@ -485,12 +599,14 @@ def write_site(data, site=Path("_site_direct")):
 
 
 def build():
-    start=time.monotonic()
-    data=collect()
-    if not data["series"]:raise SystemExit("No usable direct data")
+    start = time.monotonic()
+    data = collect()
+    if not data["series"]:
+        raise SystemExit("No usable direct data")
     write_site(data)
     report(data)
-    print(f"::notice::Build seconds {time.monotonic()-start:.1f}")
+    print(f"::notice::Build seconds {time.monotonic() - start:.1f}")
 
-if __name__=="__main__":
+
+if __name__ == "__main__":
     build()

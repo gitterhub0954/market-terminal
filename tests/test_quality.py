@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import analytics
-import build
+import build, legacy
 import sources
 
 
@@ -14,8 +14,8 @@ class Rights(unittest.TestCase):
     def test_denied_before_network(self):
         for url in (
             "https://unreviewed.example/",
-            sources.FRED + "?series_id=NFCI",
-            sources.FRED + "/observations?series_id=VIXCLS",
+            "https://api.stlouisfed.org/fred/series" + "?series_id=NFCI",
+            "https://api.stlouisfed.org/fred/series" + "/observations?series_id=VIXCLS",
             sources.ARCHIVE + "?x=1",
             sources.COMMUNITY + "?assets=eth",
             sources.POLICY["alt"]["url"],
@@ -46,7 +46,7 @@ class Rights(unittest.TestCase):
                 self.assertFalse(any(sources.allowed(key, a) for a in p["permissions"]))
         html = Path("index.html").read_text()
         for text in (
-            "This product uses the FRED® API",
+            "US Treasury",
             "Coin Metrics",
             "CC BY-NC",
             "Terms of Use at newyorkfed.org",
@@ -61,7 +61,7 @@ class Rights(unittest.TestCase):
             series={},
             updated=build.now(),
             attempts={},
-            editions={},
+            origins={},
             errors=[],
             **build.permissions(),
         )
@@ -70,14 +70,14 @@ class Rights(unittest.TestCase):
             for k in ("unknown", "brent", "nfci", "spf"):
                 with self.assertRaises(PermissionError):
                     build.write_site(dict(data, series={k: []}), site)
-            with self.assertRaises(PermissionError):
+            with self.assertRaises(ValueError):
                 build.write_site(dict(data, editions={"nyu": []}), site)
             with self.assertRaises(ValueError):
                 build.write_site(dict(data, fundamentals={}), site)
-            self.assertFalse((site / "data.json").exists())
+            self.assertFalse((site / "direct-v1.json").exists())
             build.write_site(data, site)
             self.assertEqual(
-                {p.name for p in site.iterdir()}, set(build.ASSETS) | {"data.json"}
+                {p.name for p in site.iterdir()}, set(build.ASSETS) | {"direct-v1.json"}
             )
             (site / "unreviewed.csv").touch()
             with self.assertRaises(PermissionError):
@@ -95,13 +95,13 @@ class Rights(unittest.TestCase):
         ):
             with (
                 patch.object(
-                    build,
+                    legacy,
                     "fetch",
                     return_value=json.dumps({"seriess": [dict(original, **change)]}),
                 ),
                 self.assertRaises((ValueError, PermissionError)),
             ):
-                build.metadata("real", "key")
+                legacy.metadata("real", "key")
 
     def test_outage_and_last_success(self):
         prior = "2026-01-01T10:00:00+00:00"
@@ -109,8 +109,10 @@ class Rights(unittest.TestCase):
             patch.object(build, "fetch", side_effect=OSError("secret")),
             patch("builtins.print") as log,
         ):
-            payload = build.collect("secret", {"real": dict(success=prior)})
-        self.assertEqual(payload["attempts"]["real"]["success"], prior)
+            with self.assertRaises(TypeError):
+                build.collect("secret", {"real": dict(success=prior)})
+            payload = build.collect()
+        self.assertIsNone(payload["attempts"]["real"]["success"])
         self.assertNotIn("secret", str(log.call_args_list))
         self.assertIn("real", payload["errors"])
         self.assertFalse(payload["series"])
@@ -221,7 +223,7 @@ class ClosedInputs(unittest.TestCase):
             series={"real": [item]},
             updated=build.now(),
             attempts={},
-            editions={},
+            origins={},
             errors=[],
             **build.permissions(),
         )

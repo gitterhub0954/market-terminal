@@ -43,23 +43,104 @@ def register(
 
 LEGAL = "https://fred.stlouisfed.org/legal/"
 for key in ("fred", "alfred"):
-    register(key,key.upper(),"Federal Reserve Bank of St. Louis und jeweilige Datenlieferanten",LEGAL,[LEGAL],"Additional Terms of Use for the FRED API (l)","Sämtliche Wege gesperrt. Keine Speicherung, Zwischenspeicherung, Archivierung, Integration oder Weitergabe.", "Prohibited")
+    register(
+        key,
+        key.upper(),
+        "Federal Reserve Bank of St. Louis und jeweilige Datenlieferanten",
+        LEGAL,
+        [LEGAL],
+        "Additional Terms of Use for the FRED API (l)",
+        "Sämtliche Wege gesperrt. Keine Speicherung, Zwischenspeicherung, Archivierung, Integration oder Weitergabe.",
+        "Prohibited",
+    )
 
-UST="https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml"
-CURVES={"nominal":dict(us2="BC_2YEAR",us5="BC_5YEAR",us10="BC_10YEAR",us30="BC_30YEAR"),"real":dict(real="TC_10YEAR",real5="TC_5YEAR")}
-def curve_url(job,year):
-    prefix="real_" if job=="real" else ""
+UST = "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml"
+CURVES = {
+    "nominal": dict(us2="BC_2YEAR", us5="BC_5YEAR", us10="BC_10YEAR", us30="BC_30YEAR"),
+    "real": dict(real="TC_10YEAR", real5="TC_5YEAR"),
+}
+
+
+def curve_url(job, year):
+    prefix = "real_" if job == "real" else ""
     return f"{UST}?data=daily_treasury_{prefix}yield_curve&field_tdr_date_value={year}"
 
-register("treasury","US Treasury · XML","US Department of the Treasury",UST,[GOV,"https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml"],"17 USC $105 · amtliche Zinskurven","Nur eigene Par-Yield- und Real-Par-Yield-Reihen des Treasury aus dem XML-Dienst. Prozent p. a., Geschäftstage. Kein Total Return, keine Empfehlung.","Approved",ALL,"7 Jahresdateien pro Kurve je Lauf, sequenziell, höchstens ein Retry")
 
-BEA="https://apps.bea.gov/national/Release/TXT/NipaData"
-NIPA={"monthly":BEA+"M.txt","quarterly":BEA+"Q.txt"}
-register("bea","BEA · NIPA","U.S. Bureau of Economic Analysis", "https://www.bea.gov/open-data",[GOV,"https://www.bea.gov/help/guidelines-for-citing-bea","https://www.bea.gov/about/policies-and-information/data-dissemination"],"17 USC $105 · amtliche NIPA-Aggregate","Revidierbar, keine historischen Erststände. Nur amtliche NIPA-Statistik aus dem öffentlichen Textdownload. Eigene Wachstumsraten, keine Billigung durch BEA.","Approved",ALL,"Je eine Monats- und Quartalsdatei pro Lauf, ein technischer Retry")
-register("board","Federal Reserve Board","Board of Governors","https://www.federalreserve.gov/releases/",[BOARD,GOV],"Direktweg ungeklärt","H.4.1, H.10 und CP. Downloadprüfung gescheitert. Keine Ersatzquelle.")
-register("vintage","Board · historische Veröffentlichungen","Board of Governors","https://www.federalreserve.gov/data.htm",[BOARD,GOV],"Archiv ungeklärt","SLOOS und Zahlungsverzug. Keine verifizierten ursprünglichen Veröffentlichungsstände.")
-register("labor","DOL · ETA","Department of Labor","https://oui.doleta.gov/unemploy/claims.asp",["https://www.dol.gov/general/aboutdol/copyright",GOV],"Bundesstatistik · eingeschränkt","Rohdaten nach Bundesstaat ersetzen die nationale saisonbereinigte Reihe nicht.","Restricted",("display",))
-register("bls","BLS · CPS","Bureau of Labor Statistics","https://www.bls.gov/cps/",["https://www.bls.gov/developers/termsOfService.htm","https://www.dol.gov/general/aboutdol/copyright"],"API-Bedingungen ungeklärt","LNS14000000 erreichbar, API-Bedingungen nicht verifizierbar. Kein Betrieb.")
+register(
+    "treasury",
+    "US Treasury · XML",
+    "US Department of the Treasury",
+    UST,
+    [
+        GOV,
+        "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml",
+    ],
+    "17 USC $105 · amtliche Zinskurven",
+    "Nur eigene Par-Yield- und Real-Par-Yield-Reihen des Treasury aus dem XML-Dienst. Prozent p. a., Geschäftstage. Kein Total Return, keine Empfehlung.",
+    "Approved",
+    ALL,
+    "7 Jahresdateien pro Kurve je Lauf, sequenziell, höchstens ein Retry",
+)
+
+BEA = "https://apps.bea.gov/national/Release/TXT/NipaData"
+NIPA = {"monthly": BEA + "M.txt", "quarterly": BEA + "Q.txt"}
+register(
+    "bea",
+    "BEA · NIPA",
+    "U.S. Bureau of Economic Analysis",
+    "https://www.bea.gov/open-data",
+    [
+        GOV,
+        "https://www.bea.gov/help/guidelines-for-citing-bea",
+        "https://www.bea.gov/about/policies-and-information/data-dissemination",
+    ],
+    "17 USC $105 · amtliche NIPA-Aggregate",
+    "Revidierbar, keine historischen Erststände. Nur amtliche NIPA-Statistik aus dem öffentlichen Textdownload. Eigene Wachstumsraten, keine Billigung durch BEA.",
+    "Approved",
+    ALL,
+    "Je eine Monats- und Quartalsdatei pro Lauf, ein technischer Retry",
+)
+register(
+    "board",
+    "Federal Reserve Board",
+    "Board of Governors",
+    "https://www.federalreserve.gov/releases/",
+    [BOARD, GOV],
+    "Direktweg ungeklärt",
+    "H.4.1, H.10 und CP. Downloadprüfung gescheitert. Keine Ersatzquelle.",
+)
+register(
+    "vintage",
+    "Board · historische Veröffentlichungen",
+    "Board of Governors",
+    "https://www.federalreserve.gov/data.htm",
+    [BOARD, GOV],
+    "Archiv ungeklärt",
+    "SLOOS und Zahlungsverzug. Keine verifizierten ursprünglichen Veröffentlichungsstände.",
+)
+register(
+    "labor",
+    "DOL · ETA",
+    "Department of Labor",
+    "https://oui.doleta.gov/unemploy/claims.asp",
+    ["https://www.dol.gov/general/aboutdol/copyright", GOV],
+    "Bundesstatistik · eingeschränkt",
+    "Rohdaten nach Bundesstaat ersetzen die nationale saisonbereinigte Reihe nicht.",
+    "Restricted",
+    ("display",),
+)
+register(
+    "bls",
+    "BLS · CPS",
+    "Bureau of Labor Statistics",
+    "https://www.bls.gov/cps/",
+    [
+        "https://www.bls.gov/developers/termsOfService.htm",
+        "https://www.dol.gov/general/aboutdol/copyright",
+    ],
+    "API-Bedingungen ungeklärt",
+    "LNS14000000 erreichbar, API-Bedingungen nicht verifizierbar. Kein Betrieb.",
+)
 
 register(
     "cot",
@@ -276,7 +357,9 @@ for key, provider, owner, url, terms, reason in [
         [terms] if terms else [],
         "Keine Projektfreigabe",
         reason,
-        "Prohibited" if key in ("yardeni", "chicago","brent","ice","sahm") else "Unclear",
+        "Prohibited"
+        if key in ("yardeni", "chicago", "brent", "ice", "sahm")
+        else "Unclear",
     )
 
 NY = "https://markets.newyorkfed.org/api/"
@@ -298,7 +381,10 @@ register(
 def allowed(key, action):
     p = POLICY.get(key, {})
     return bool(
-        key not in {"fred", "alfred"} and "fred" not in p.get("provider","").lower() and "stlouisfed.org" not in p.get("url","").lower() and p.get("status") in ("Approved", "Restricted")
+        key not in {"fred", "alfred"}
+        and "fred" not in p.get("provider", "").lower()
+        and "stlouisfed.org" not in p.get("url", "").lower()
+        and p.get("status") in ("Approved", "Restricted")
         and p.get("checked")
         and p.get("credit")
         and p.get("terms")
@@ -316,7 +402,7 @@ for group, frequency, unit, factor, mapping in [
         "D",
         "Percent",
         1,
-        " ".join(f"{k}:{v}" for curve in CURVES.values() for k,v in curve.items()),
+        " ".join(f"{k}:{v}" for curve in CURVES.values() for k, v in curve.items()),
     ),
     ("board", "D", "U.S. Dollars to One Euro", 1, "eurusd:DEXUSEU"),
     ("board", "D", "Index Jan 2006=100", 1, "usd:DTWEXBGS"),
@@ -328,7 +414,6 @@ for group, frequency, unit, factor, mapping in [
     ("bea", "M", "Index", 1, "pce:DPCCRG"),
     ("bea", "Q", "Millions of Dollars SAAR", 0.001, "profits:A055RC adjusted:A551RC"),
     ("vintage", "Q", "Percent", 1, "tight:DRTSCILM late:DRBLACBS"),
-
 ]:
     for pair in mapping.split():
         name, code = pair.split(":")
@@ -376,30 +461,63 @@ SOURCES.update(
 SOURCES.update(
     {k: ["treasury"] for k in ["ratevol", "rateBasket", "be5", "be10", "curve"]}
 )
-JOBS = {**{k:list(v) for k,v in CURVES.items()}, "monthly":["pce"],"quarterly":["profits","adjusted"],"fed":["fed"],"rrp":["rrp"],"cot":[i for i in COT_IDS if i!="fear"],"coin":COIN_IDS}
-DERIVED = dict(ratevol=["us10"],rateBasket=["us2","us5","us10","us30"],be10=["us10","real"],be5=["us5","real5"],curve=["us10","us2"],adjustedGrowth=["adjusted"],fear=["cotManagers","vixFunds"])
-ORIGINS = {i:j for j,ids in JOBS.items() for i in ids}
-ORIGINS.update({i:"derived" for i in DERIVED})
+JOBS = {
+    **{k: list(v) for k, v in CURVES.items()},
+    "monthly": ["pce"],
+    "quarterly": ["profits", "adjusted"],
+    "fed": ["fed"],
+    "rrp": ["rrp"],
+    "cot": [i for i in COT_IDS if i != "fear"],
+    "coin": COIN_IDS,
+}
+DERIVED = dict(
+    ratevol=["us10"],
+    rateBasket=["us2", "us5", "us10", "us30"],
+    be10=["us10", "real"],
+    be5=["us5", "real5"],
+    curve=["us10", "us2"],
+    adjustedGrowth=["adjusted"],
+    fear=["cotManagers", "vixFunds"],
+)
+ORIGINS = {i: j for j, ids in JOBS.items() for i in ids}
+ORIGINS.update({i: "derived" for i in DERIVED})
 
 BROWSER = {"tv": ["embed"], "alt": ["fetch", "display", "publish"]}
 
 
 def permitted(name):
-    return name in ORIGINS and bool(SOURCES.get(name)) and all(permitted(i) for i in DERIVED.get(name,())) and all(
-        allowed(k, a) for k in SOURCES[name] for a in ALL
+    return (
+        name in ORIGINS
+        and bool(SOURCES.get(name))
+        and all(permitted(i) for i in DERIVED.get(name, ()))
+        and all(allowed(k, a) for k in SOURCES[name] for a in ALL)
     )
 
 
 def authorize(url):
     u = urlsplit(url)
     base = u._replace(query="").geturl()
-    if "stlouisfed.org" in url.lower() or u.scheme != "https" or u.fragment or u.username:
+    if (
+        "stlouisfed.org" in url.lower()
+        or u.scheme != "https"
+        or u.fragment
+        or u.username
+    ):
         raise PermissionError("Blocked route")
-    for job,link in NIPA.items():
-        if url==link and all(permitted(i) for i in JOBS[job]): return
-    if base==UST:
-        year=parse_qs(u.query).get("field_tdr_date_value",[""])[0]
-        if len(year)==4 and year.isdigit() and any(url==curve_url(job,year) and all(permitted(i) for i in JOBS[job]) for job in CURVES):return
+    for job, link in NIPA.items():
+        if url == link and all(permitted(i) for i in JOBS[job]):
+            return
+    if base == UST:
+        year = parse_qs(u.query).get("field_tdr_date_value", [""])[0]
+        if (
+            len(year) == 4
+            and year.isdigit()
+            and any(
+                url == curve_url(job, year) and all(permitted(i) for i in JOBS[job])
+                for job in CURVES
+            )
+        ):
+            return
     if base in [NY + p for p in NY_PATHS] and permitted("rrp"):
         return
     if (
@@ -470,7 +588,8 @@ MODELS = {
     ),
     "creditStress": dict(
         version=VERSION,
-        enabled=False, universe="SLOOS / Geschäftskredite · strukturell",
+        enabled=False,
+        universe="SLOOS / Geschäftskredite · strukturell",
         weights=[0.5, 0.5],
         directions=[1, 1],
         frequency="Q",

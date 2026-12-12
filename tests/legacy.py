@@ -1,11 +1,14 @@
 """Historical format regression fixtures. No network or storage."""
+
 import json
 import urllib.parse
 from datetime import timedelta
 from build import TODAY, day, number, point
 
+
 def fetch(_):
     raise AssertionError("Synthetic fixtures only")
+
 
 FED = {}
 for group, frequency, unit, factor, mapping in [
@@ -36,6 +39,8 @@ for group, frequency, unit, factor, mapping in [
 
 FRED = {k: (r["code"], r["factor"]) for k, r in FED.items()}
 FRED["rrp"] = ("RRPONTSYD", 1)
+
+
 def fred(name, key):
     sid, factor = FRED[name]
     query = urllib.parse.urlencode(
@@ -49,9 +54,7 @@ def fred(name, key):
             units="pc1" if name in ("pce", "profits") else "lin",
         )
     )
-    data = json.loads(
-        fetch("fixture?" + query)
-    )
+    data = json.loads(fetch("fixture?" + query))
     if data.get("count", len(data["observations"])) != len(data["observations"]):
         raise ValueError("Truncated response")
     if "units" in data and data["units"] != (
@@ -87,5 +90,3 @@ def metadata(name, key):
     if "copyright" in row.get("notes", "").lower():
         raise PermissionError("Terms require review")
     return row["title"]
-
-

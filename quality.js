@@ -27,13 +27,100 @@ function browserAllowed(key) {
         "https://api.alternative.me/fng/?limit=0&format=json")
   );
 }
+// Independent client allowlist. A legacy registry cannot authorize itself.
+const directJobs = {
+  nominal: ["us2", "us5", "us10", "us30"],
+  real: ["real", "real5"],
+  monthly: ["pce"],
+  quarterly: ["profits", "adjusted"],
+  fed: ["fed"],
+  rrp: ["rrp"],
+  cot: [
+    "cotGap",
+    "cotManagers",
+    "cotSmall",
+    "vixFunds",
+    "btcManagers",
+    "posAbove10",
+    "posAbove40",
+    "posNet",
+    "posExtremes",
+    "tech",
+    "financials",
+    "industry",
+    "energy",
+    "health",
+    "staples",
+    "utilities",
+    "positioning",
+    "spFunds",
+  ],
+  coin: ["btc", "ratio", "realized", "ma200", "drawdown", "mvrv"],
+};
+const jobProviders = {
+  nominal: "treasury",
+  real: "treasury",
+  monthly: "bea",
+  quarterly: "bea",
+  fed: "ny",
+  rrp: "ny",
+  cot: "cot",
+  coin: "coin",
+};
+function jobFor(id) {
+  return Object.keys(directJobs).find((k) => directJobs[k].includes(id));
+}
 function disabled(id, data = snapshot) {
-  const sources = data.ids?.[id];
+  if (data.schema !== "direct-v1") return true;
+  const inputs = derived[id],
+    job = jobFor(id);
+  if (inputs && inputs.some((i) => disabled(i, data))) return true;
+  const provider = jobProviders[inputs ? jobFor(inputs[0]) : job];
+  const expected = provider === "coin" ? ["coin", "cmapi"] : [provider];
   return (
-    !sources?.length ||
-    sources.some(
+    !provider ||
+    JSON.stringify(data.ids?.[id]) !== JSON.stringify(expected) ||
+    expected.some(
       (k) =>
-        !licensed(k, ["fetch", "store", "process", "derive", "publish"], data),
+        !licensed(
+          k,
+          ["fetch", "store", "process", "derive", "publish"],
+          data,
+        ) ||
+        /fred|stlouisfed/i.test(
+          data.sources[k].provider + " " + data.sources[k].url,
+        ),
+    )
+  );
+}
+function receipt(id, data) {
+  if (disabled(id, data) || !data.series?.[id]?.length) return false;
+  const job = jobFor(id),
+    a = data.attempts?.[job];
+  return derived[id]
+    ? data.origins?.[id] === "derived" &&
+        derived[id].every((i) => receipt(i, data))
+    : data.origins?.[id] === job &&
+        !!a?.success &&
+        !a.error &&
+        !a.cached &&
+        a.ids.includes(id);
+}
+function verifiedSnapshot(data) {
+  return (
+    data?.schema === "direct-v1" &&
+    !("editions" in data || "cache" in data || "fundamentals" in data) &&
+    Object.keys(data.attempts).every(
+      (j) =>
+        Object.hasOwn(directJobs, j) &&
+        JSON.stringify(data.attempts[j].ids) ===
+          JSON.stringify(directJobs[j]) &&
+        !data.attempts[j].cached,
+    ) &&
+    Object.keys(data.series).every(
+      (id) =>
+        receipt(id, data) &&
+        data.series[id].every((r) => !("validFrom" in r || "validTo" in r)),
     )
   );
 }
@@ -88,6 +175,12 @@ const blockedIndicators = {
   ],
 };
 const openIndicators = [
+  ...[
+    "High Yield OAS",
+    "Investment Grade OAS",
+    "CCC und niedriger OAS",
+    "B OAS",
+  ].map((n) => ["Credit", n, "ice"]),
   ["Credit", "CCC-minus-B Spread", "ice"],
   ["Credit", "Excess Bond Premium", "ebp"],
   ["Crypto", "Bitcoin ETF-Nettoflüsse", "etf"],
@@ -570,7 +663,7 @@ function earningsView() {
  <div class="panel"><div class="tag">US-Nachsteuergewinne</div><p>Ohne Anpassungen · ${text[0]}</p><p>Mit IVA und CCAdj · ${text[1]}</p></div>
  <div class="panel"><div class="tag">Erwartungen</div><p>SPF und Analystenrevisionen offen. Keine belastbare Aussage zur Prognosedynamik.</p></div></div>
  ${grid(["profits", "adjustedGrowth", "adjusted"].map(find))}
- <details class="panel"><summary>BEA · FRED und ALFRED</summary><p>Quartalsbeginn als Stichtag, saisonbereinigte Jahresrate. CP und CPATAX sind zwei Fassungen mit unterschiedlichen Anpassungen. Der Vergleich nutzt jeweils revidierte Istwerte. Die ALFRED-Historie enthält ${snapshot.editions?.adjusted?.length || 0} Datenstände. Keine Gewichtung im Regime-Modell.</p></details>
+ <details class="panel"><summary>BEA · NIPA-Direktdownload</summary><p>Quartalsbeginn kennzeichnet das Beobachtungsquartal. A055RC ohne und A551RC mit IVA und CCAdj, saisonbereinigte Jahresraten. Veränderungen beziehen sich auf das Vorjahresquartal. Der aktuelle Datenstand enthält Revisionen und keine historischen Erstveröffentlichungen. Keine Gewichtung im Regime-Modell.</p></details>
  <h2>Bewertung und Sektoren</h2><p class="muted">Die V0.8-Quellen für Bewertungsreihen und Branchenkennzahlen sind gesperrt. Die betroffenen Kennzahlen und Gründe stehen im Verzeichnis.</p><button data-tab="Data Quality">Data Quality ↗</button></div>`;
 }
 

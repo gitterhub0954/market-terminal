@@ -18,7 +18,7 @@ const localSpecs = [
     "vix",
     "VIX · 30 Tage",
     "Index",
-    "VIXCLS",
+    "VIX_SPOT",
     "Cboe · annualisierte implizite Volatilität des S&P 500 für 30 Tage.",
   ],
   [
@@ -32,7 +32,7 @@ const localSpecs = [
     "vixSlope",
     "VIX3M − VIX",
     "Punkte",
-    "VIX3M VIXCLS",
+    "VIX3M VIX_SPOT",
     "Positive Werte zeigen höhere implizite Volatilität über drei Monate als über 30 Tage. Differenz der Indizes, keine Futures-Kurve.",
     (a, b) => a - b,
   ],
@@ -70,7 +70,7 @@ const localSpecs = [
     "hy",
     "High Yield OAS",
     "BP",
-    "BAMLH0A0HYM2",
+    "SPREAD_HY",
     "ICE BofA US High Yield. Höhere optionsbereinigte Spreads signalisieren höhere Risikoprämien.",
     (x) => x * 100,
   ],
@@ -78,7 +78,7 @@ const localSpecs = [
     "ig",
     "Investment Grade OAS",
     "BP",
-    "BAMLC0A0CM",
+    "SPREAD_IG",
     "ICE BofA US Corporate. Optionsbereinigter Spread in Basispunkten.",
     (x) => x * 100,
   ],
@@ -86,7 +86,7 @@ const localSpecs = [
     "ccc",
     "CCC & Lower − Single-B",
     "BP",
-    "BAMLH0A3HYC BAMLH0A2HYB",
+    "SPREAD_CCC SPREAD_B",
     "Differenz der beiden ICE-BofA-Spreads mal 100. Ein Anstieg deutet auf mehr Stress bei schwächeren Schuldnern hin.",
     (a, b) => (a - b) * 100,
   ],
@@ -185,7 +185,7 @@ function parseFiles(files) {
       .split(",")
       .map((x) => x.trim());
     if (
-      !["DATE", "OBSERVATION_DATE"].includes(dateKey) ||
+      dateKey !== "DATE" ||
       !names.length ||
       names.some((n) => !knownFields.has(n))
     )
@@ -225,7 +225,7 @@ function parseFiles(files) {
         )
           throw Error("Anzahl ungültig.");
         if (
-          ["RSP", "SPY", "HYG", "LQD", "VIXCLS", "VIX3M", "MOVE"].includes(
+          ["RSP", "SPY", "HYG", "LQD", "VIX_SPOT", "VIX3M", "MOVE"].includes(
             col,
           ) &&
           value <= 0
@@ -284,7 +284,7 @@ const container = document.querySelector("#content");
 document.querySelector("#columns").innerHTML = localSpecs
   .map(
     ([, title, unit, names]) =>
-      `<p><b>${title}</b> · ${names} · ${names.startsWith("BAML") ? "Spreads in Prozent" : names.includes(" ") && unit === "x" ? "beide Ausgangswerte" : unit === "PP" ? "Anteile in Prozent" : unit}</p>`,
+      `<p><b>${title}</b> · ${names} · ${names.startsWith("SPREAD_") ? "Spreads in Prozent" : names.includes(" ") && unit === "x" ? "beide Ausgangswerte" : unit === "PP" ? "Anteile in Prozent" : unit}</p>`,
   )
   .join("");
 let revision = 0;

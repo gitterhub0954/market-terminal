@@ -64,7 +64,7 @@ const spec = [
     null,
     "Zinsen",
     "Nominale Rendite von US-Staatsanleihen mit konstanter Laufzeit von 30 Jahren.",
-    "DGS30",
+    "BC_30YEAR",
   ],
   [
     "sahm",
@@ -93,7 +93,7 @@ const spec = [
     null,
     "Zinsen",
     "Nominale US-Treasury-Rendite mit konstanter Laufzeit von zwei Jahren. Sie reagiert auf die erwartete Geldpolitik.",
-    "DGS2",
+    "BC_2YEAR",
   ],
   [
     "us10",
@@ -103,7 +103,7 @@ const spec = [
     null,
     "Zinsen",
     "Nominale US-Treasury-Rendite mit konstanter Laufzeit von zehn Jahren.",
-    "DGS10",
+    "BC_10YEAR",
   ],
   [
     "real",
@@ -113,7 +113,7 @@ const spec = [
     null,
     "Realzinsen",
     "Rendite inflationsindexierter US-Staatsanleihen (TIPS) mit konstanter Laufzeit von zehn Jahren.",
-    "DFII10",
+    "TC_10YEAR",
   ],
   [
     "curve",
@@ -132,7 +132,7 @@ const spec = [
     null,
     "Inflation",
     "Veränderung des saisonbereinigten US-Preisindex für persönliche Konsumausgaben ohne Lebensmittel und Energie gegenüber dem Vorjahresmonat.",
-    "PCEPILFE",
+    "DPCCRG",
   ],
   [
     "claims",
@@ -152,7 +152,7 @@ const spec = [
     null,
     "Arbeitsmarkt",
     "Saisonbereinigter Anteil der Arbeitslosen an den zivilen Erwerbspersonen in den USA.",
-    "UNRATE",
+    "LNS14000000",
   ],
   [
     "liq",
@@ -310,12 +310,16 @@ function changes(a, days) {
   });
 }
 function regimeModel() {
-  const liq = changes(series.liq || [], 91),
-    real = series.real || [];
+  const valid = !disabled("real") && receipt("real", snapshot);
+  return evaluateRegime(valid ? { real: series.real } : {});
+}
+function evaluateRegime(inputs) {
+  const liq = changes(inputs.liq || [], 91),
+    real = inputs.real || [];
   const l = percentile(liq),
     r = percentile(real);
   const out = {};
-  const cr = series.nfcicredit || [],
+  const cr = inputs.nfcicredit || [],
     q = percentile(cr);
   if (q && !stale("nfcicredit", cr.at(-1)))
     out.credit = {
@@ -381,7 +385,7 @@ spec.push(
     null,
     "Unternehmen",
     "US-Unternehmensgewinne nach Steuern ohne Anpassungen für Vorratsbewertung (IVA) und Kapitalverzehr (CCAdj). Prozentuale Veränderung gegenüber dem Vorjahresquartal. Die BEA-Ausgangswerte in Milliarden US-Dollar sind saisonbereinigt und auf Jahresrate hochgerechnet.",
-    "CP",
+    "A055RC",
   ],
   [
     "ratevol",
@@ -391,7 +395,7 @@ spec.push(
     null,
     "MOVE-Ersatz",
     "Realisierte Volatilität der 20 jüngsten Tagesänderungen der 10J-Rendite in Basispunkten, annualisiert (√252). Kein impliziter MOVE-Index.",
-    "DGS10",
+    "BC_10YEAR",
   ],
   [
     "ratio",

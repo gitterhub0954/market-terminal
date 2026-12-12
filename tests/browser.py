@@ -15,7 +15,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 SIZES = [(390, 844), (820, 1180), (1180, 820), (1440, 900)]
 TABS = ['Overview', 'Markets', 'Macro', 'Credit', 'Liquidity', 'Internals', 'Fundamentals', 'Rotation', 'Crypto', 'Research', 'Data Quality']
 LIVE = '--built' in sys.argv
-ROOT = '_site' if LIVE else '.'
+ROOT = '_site_direct' if LIVE else '.'
 OUTPUT = Path('test-results')
 OUTPUT.mkdir(exist_ok=True)
 
@@ -48,7 +48,7 @@ def feed():
     from analytics import pair
     fear=[pair(date.fromisoformat(r['date']),[30+i%60,75-i%40],[4,2]) for i,r in enumerate(weekly)]
     credit=[pair(date.fromisoformat(r['date']),[10+i%70,80-i%30],[3,2],[r['date']]*2) for i,r in enumerate(weekly[::-13][::-1])]
-    return dict(**permissions(),attempts={},editions={},series=dict(fear=fear,creditStress=credit,tight=credit,late=credit,adjusted=credit,adjustedGrowth=credit,us10=daily, real=daily, liq=weekly, nfcicredit=weekly,
+    data=dict(**permissions(),series=dict(fear=fear,creditStress=credit,tight=credit,late=credit,adjusted=credit,adjustedGrowth=credit,us10=daily, real=daily, liq=weekly, nfcicredit=weekly,
                             curve=daily, fed=daily, brent=daily, btc=daily, nfci=weekly,
                             pce=daily[::30], claims=weekly, usd=daily, be5=daily,
                             profits=weekly[::13], ratevol=daily, cotGap=pairs, positioning=scores, cotManagers=weekly,
@@ -56,7 +56,13 @@ def feed():
                             posAbove40=positions(25), posAbove10=positions(-25,100),
                             posNet=positions(2,-4), posExtremes=positions(-1,2),
                             cpRisk=daily, rateBasket=daily, cpaa=daily, cpa2=daily, us5=daily),
-                errors=[], updated=ago(0), fundamentals=fake_fundamentals())
+                errors=[],updated=ago(0))
+    import sources
+    data['attempts']={job:dict(ids=ids,attempt=ago(0),success=ago(0),error=None) for job,ids in sources.JOBS.items()}
+    data['series'].update(us2=daily,us30=daily,real5=daily)
+    data['series']={k:v for k,v in data['series'].items() if sources.permitted(k)}
+    data['origins']={k:sources.ORIGINS[k] for k in data['series']}
+    return data
 
 
 def fake_fundamentals():
@@ -319,9 +325,28 @@ def check_model(page):
               disabled("nfci") && !series.nfcicredit && stale("fear",{date:"2000-01-01"}) &&
               missing([{date:"2020-01-01"},{date:"2020-07-01"}],"tight")===1;
     }""")
+    assert page.evaluate("""() => {
+        const bad=structuredClone(snapshot);
+        bad.editions={adjusted:[]};
+        if(verifiedSnapshot(bad))return false;
+        delete bad.editions;
+        bad.origins.real="fred";
+        if(verifiedSnapshot(bad))return false;
+        bad.origins.real="real";
+        bad.attempts.real.cached=true;
+        if(verifiedSnapshot(bad))return false;
+        delete bad.attempts.real.cached;
+        bad.series.liq=bad.series.real;
+        bad.origins.liq="derived";
+        if(verifiedSnapshot(bad))return false;
+        const copy=series; series={...copy,liq:copy.cotManagers,nfcicredit:copy.cotManagers};
+        const model=regimeModel();
+        series=copy;
+        return !model.out.liquidity&&!model.out.credit&&model.coverage<=15;
+    }""")
     # Check display units independently of the values in the mocked feed.
     expected = {
-        ("Tag", "%"): "DFII5 DGS2 DGS5 DCPN30 RIFSPPNA2P2D30NB DGS10 DGS30 DFII10",
+        ("Tag", "%"): "TC_5YEAR BC_2YEAR BC_5YEAR DCPN30 RIFSPPNA2P2D30NB BC_10YEAR BC_30YEAR TC_10YEAR",
 
         ("Tag", "USD"): "DEXUSEU",
         ("Tag", "USD/bbl"): "DCOILBRENTEU",
@@ -331,16 +356,16 @@ def check_model(page):
         ("Woche", "Anträge"): "ICSA",
         ("Woche", "Bio. USD"): "WALCL",
         ("Woche", "Mrd. USD"): "WTREGEN",
-        ("Monat", "%"): "PCEPILFE UNRATE",
+        ("Monat", "%"): "DPCCRG LNS14000000",
         ("Monat", "PP"): "SAHMREALTIME",
-        ("Quartal", "%"): "CP DRTSCILM DRBLACBS",
-        ("Quartal","Mrd. USD"): "CPATAX",
+        ("Quartal", "%"): "A055RC DRTSCILM DRBLACBS",
+        ("Quartal","Mrd. USD"): "A551RC",
     }
     displayed = page.evaluate("""spec.filter(s=>s[7] && s[0]!=='ratevol')
         .map(s=>[s[7],frequency(s[0]),s[3]])""")
     assert sorted(displayed) == sorted([sid, freq, unit] for (freq, unit), ids in expected.items()
                                        for sid in ids.split())
-    assert page.evaluate("find('ratevol')[3] === 'BP' && find('ratevol')[7] === 'DGS10'")
+    assert page.evaluate("find('ratevol')[3] === 'BP' && find('ratevol')[7] === 'BC_10YEAR'")
     assert page.evaluate('''() => {
         const a=[{date:"2025-01-07",value:1},{date:"2025-01-28",value:2}];
         const host=document.createElement("div");
@@ -359,8 +384,8 @@ def check_model(page):
     assert page.evaluate('changes([{date:"2024-01-01",value:4},{date:"2024-04-01",value:7}],91)[0].value') == 3
     assert page.evaluate('deltaText(0.5,"%")').endswith(' PP')
     if not LIVE:
-        assert page.evaluate('regimeModel().coverage') == 35
-        model=page.evaluate('''() => {series.nfcicredit=series.liq; const m=regimeModel();delete series.nfcicredit;return m}''')
+        assert page.evaluate('regimeModel().coverage') == 15
+        model=page.evaluate('''() => {return evaluateRegime({real:series.real,liq:series.cotManagers,nfcicredit:series.cotManagers})}''')
         assert model['coverage'] == 60
         assert abs(model['partial'] - sum(model['out'][k]['value']*w for k, w in
                    [('credit',25),('liquidity',20),('rates',15)])/60) < 1e-8
@@ -368,7 +393,7 @@ def check_model(page):
            const m=regimeModel();series=save;return [m.coverage,m.partial]}''') == [0, None]
     else:
         assert page.evaluate('Object.keys(series).every(k=>!disabled(k)&&series[k].length>=2)&&!series.nfcicredit')
-        assert page.evaluate("regimeModel().coverage<=35")
+        assert page.evaluate("regimeModel().coverage<=15")
 
 
 def test(browser, engine, w, h, url):
@@ -379,7 +404,7 @@ def test(browser, engine, w, h, url):
     mode = ['ok']
     def route(r):
         u = r.request.url
-        if u.endswith('/data.json') and (not LIVE or mode[0] != 'ok'):
+        if u.endswith('/direct-v1.json') and (not LIVE or mode[0] != 'ok'):
             if mode[0] == 'broken':
                 return r.fulfill(body='invalid', content_type='application/json')
             if mode[0] == 'missing':
@@ -406,7 +431,7 @@ def test(browser, engine, w, h, url):
            rows:directory().filter(r=>!!snapshot.ids[r.id]),
            version:snapshot.version
         })''')
-        Path('audit.json').write_text(json.dumps(audit,ensure_ascii=False))
+
         print('::notice::Market Regime coverage '+str(audit['coverage'])+' percent', flush=True)
     def shot(name):
         prefix = 'build' if LIVE else 'simulation'
@@ -422,12 +447,12 @@ def test(browser, engine, w, h, url):
         if tab in ('Internals','Credit'):
             shot(tab.lower())
         for key in {'Internals':['posAbove40'], 'Rotation':['tech'],
-                    'Credit':['cpRisk','rateBasket'], 'Crypto':['btcManagers']}.get(tab, []):
+                    'Credit':['ratevol','rateBasket'], 'Crypto':['btcManagers']}.get(tab, []):
             page.click(f'[data-id="{key}"]')
             page.click('dialog [data-range="5Y"]')
             assert page.is_visible('dialog .chart')
             assert page.is_visible('dialog .pct')
-            assert ('FRED' if tab=='Credit' else 'CFTC') in page.inner_text('dialog details')
+            assert ('Treasury' if tab=='Credit' else 'CFTC') in page.inner_text('dialog details')
             assert page.evaluate('document.querySelector("dialog").scrollWidth<=document.querySelector("dialog").clientWidth+1')
             page.click('dialog form button')
         if tab == 'Overview':
@@ -455,14 +480,18 @@ def test(browser, engine, w, h, url):
             description = page.inner_text('dialog details')
             assert 'ohne Anpassungen für Vorratsbewertung (IVA) und Kapitalverzehr (CCAdj)' in description
             assert 'Vorjahresquartal' in description
-            assert page.locator('dialog details a').get_attribute('href').endswith('/series/CP')
+            assert page.locator('dialog details a').get_attribute('href').endswith('/open-data')
             assert '%' in page.inner_text('dialog output')
             assert 'PP' in page.inner_text('dialog .deltas')
             page.click('dialog form button')
             check_composite(page,engine,w,h)
             check_proxy(page)
-        if tab in ("Credit","Internals"):
-            key="creditStress" if tab=="Credit" else "fear"
+        if tab=="Credit":
+            assert "quartalsweise" in page.inner_text("#creditStress")
+            assert "deaktiviert" in page.inner_text("#creditStress").lower() and not page.locator("#creditStress svg").count()
+        if tab=="Internals":
+            assert "Risk Appetite – Futures Positioning" in page.inner_text("#fear")
+            key="fear"
             root=page.locator("#"+key)
             assert root.locator('.driver').count()==2
             if LIVE:
@@ -492,7 +521,7 @@ def test(browser, engine, w, h, url):
             if LIVE:
                 page.evaluate('scrollTo(0,0)')
                 shot("quality")
-            page.fill("#quality input","DRBLACBS")
+            page.fill("#quality input","BC_10YEAR")
             assert page.locator("#quality tbody tr").count()==1
             page.fill("#quality input","")
             page.select_option('#quality [data-q=state]',label="Aufgrund von Nutzungsrechten deaktiviert")
@@ -502,7 +531,7 @@ def test(browser, engine, w, h, url):
             assert page.get_attribute('#quality [data-sort=n]','data-sort')=="n"
             assert page.evaluate("document.querySelector('.q-scroll').scrollWidth>document.querySelector('.q-scroll').clientWidth")
             page.locator('#rights summary').first.click()
-            assert "§105" in page.inner_html("#rights") and "FRED" in page.inner_text("footer")
+            assert "§105" in page.inner_html("#rights") and "US Treasury" in page.inner_text("footer") and "FRED" in page.inner_html("#rights")
             fits()
         if tab == 'Fundamentals':
             assert "Earnings Momentum" in page.inner_text("#fundamentals")
@@ -559,17 +588,17 @@ def test(browser, engine, w, h, url):
             dict(name=f'file{i}.csv',mimeType='text/csv',buffer=text.encode())
             for i,text in enumerate(contents)])
     select_csv([
-        'DATE,VIXCLS,VIX3M,PUTS,CALLS,BULL,BEAR,BAMLH0A3HYC,ADV,DEC,HIGHS,LOWS,HYG,LQD,BTC_ETF_FLOW\n'
+        'DATE,VIX_SPOT,VIX3M,PUTS,CALLS,BULL,BEAR,SPREAD_CCC,ADV,DEC,HIGHS,LOWS,HYG,LQD,BTC_ETF_FLOW\n'
         '2025-01-03,18,21,30,20,45,20,7.5,340,180,25,30,80,100,-3.5\n'
         '2025-01-02,19,20,20,0,40,30,7.3,100,200,12,10,78,100,10',
-        'observation_date,BAMLH0A2HYB\n2025-01-03,4.25\n2025-01-01,3.8'])
+        'DATE,SPREAD_B\n2025-01-03,4.25\n2025-01-01,3.8'])
     page.wait_for_selector('[data-id=sumFlow]')
     fits()
     assert page.evaluate('Object.fromEntries(Object.entries(series).map(([k,a])=>[k,a.at(-1).value]))') == {
         'vix':18,'vix3m':21,'vixSlope':3,'pc':1.5,'aaii':25,'ccc':325,'ad':60,
         'highlow':-5,'hylqd':.8,'flow':-3.5,'sumFlow':6.5}
     assert page.evaluate("""() => {
-        const d = parseFiles(["DATE,BAMLH0A0HYM2,BAMLC0A0CM,NAAIM,SMART,DUMB,CNN,S5FI,S5TH,RSP,SPY,MOVE\\n2025-01-03,3.55,0.75,-5,57,33,45,20,60,130,520,105"]).result
+        const d = parseFiles(["DATE,SPREAD_HY,SPREAD_IG,NAAIM,SMART,DUMB,CNN,S5FI,S5TH,RSP,SPY,MOVE\\n2025-01-03,3.55,0.75,-5,57,33,45,20,60,130,520,105"]).result
         return Math.abs(d.hy[0].value-355)<1e-8 && d.ig[0].value===75 &&
             d.naaim[0].value===-5 && d.equal[0].value===0.25 && d.above50[0].value===20 &&
             d.above200[0].value===60 && d.smart[0].value===57 && d.dumb[0].value===33 &&
