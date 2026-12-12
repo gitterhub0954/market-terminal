@@ -6,20 +6,17 @@ from concurrent.futures import ThreadPoolExecutor
 
 URLS = {
     'dam':'https://pages.stern.nyu.edu/adamodar/New_Home_Page/datacurrent.html',
-    'hist':'https://pages.stern.nyu.edu/adamodar/New_Home_Page/datafile/histimpl.html',
-    'usage':'https://pages.stern.nyu.edu/adamodar/New_Home_Page/datausage.html',
-    'rules':'https://pages.stern.nyu.edu/adamodar/New_Home_Page/datarules.html',
     'about':'https://pages.stern.nyu.edu/adamodar/New_Home_Page/datahistory.html',
     'pe':'https://pages.stern.nyu.edu/adamodar/New_Home_Page/datafile/pedata.html',
     'margin':'https://pages.stern.nyu.edu/adamodar/New_Home_Page/datafile/margin.html',
     'philly':'https://www.philadelphiafed.org/surveys-and-data/data-files',
-    'terms':'https://www.philadelphiafed.org/about-us/terms-of-use',
-    'spf':'https://www.philadelphiafed.org/surveys-and-data/real-time-data-research/survey-of-professional-forecasters',
-    'legal':'https://www.philadelphiafed.org/about-us',
+    'peg':'https://pages.stern.nyu.edu/adamodar/New_Home_Page/datafile/peg.html',
+    'histgr':'https://pages.stern.nyu.edu/adamodar/New_Home_Page/datafile/histgr.html',
     'rates':'https://pages.stern.nyu.edu/~adamodar/pc/implprem/ERPbymonth.xlsx',
-    'factset':'https://go.factset.com/legal-statement',
-    'annual':'https://pages.stern.nyu.edu/~adamodar/pc/datasets/histimpl.xls',
-    'federal':'https://www.federalreserve.gov/data/financial-stability-report-data.htm',
+    'spf':'https://www.philadelphiafed.org/surveys-and-data/cprof',
+    'doc':'https://www.philadelphiafed.org/-/media/FRBP/Assets/Surveys-And-Data/survey-of-professional-forecasters/spf-release-dates.txt',
+    'aboutus':'https://www.philadelphiafed.org/about-us/privacy-notice',
+    'archived':'https://pages.stern.nyu.edu/adamodar/New_Home_Page/dataarchived.html',
 
 }
 
@@ -37,18 +34,24 @@ def check(item):
                 z=ZipFile(BytesIO(res.read()))
                 ns='{http://schemas.openxmlformats.org/spreadsheetml/2006/main}'
                 strings=[''.join(n.itertext()) for n in ET.fromstring(z.read('xl/sharedStrings.xml'))]
-                return key+' '+str([x for x in strings if not re.search(r'\d\d\d\d',x)][:35])[:1600]+str([n.get('name') for n in ET.fromstring(z.read('xl/workbook.xml')).iter(ns+'sheet')])
+                root=ET.fromstring(z.read('xl/worksheets/sheet1.xml'))
+                def cell(c):
+                    val=c.findtext(ns+'v')
+                    return c.get('r')+' '+str(strings[int(val)] if val and c.get('t')=='s' else val)
+                vals=[[cell(c) for c in r.iter(ns+'c') if c.findtext(ns+'v')] for r in root.iter(ns+'row')]
+                vals=[r for r in vals if r]
+                return key+' '+str(vals[:3])[:900]+' '+str(vals[-3:])[-950:]
             data = res.read(1800000).decode('utf-8','replace')
         title = re.search('<title[^>]*>(.*?)</title>',data,re.I|re.S)
         body = re.sub(r'<(style|script).*?</\1>', '', data, flags=re.I|re.S)
         text = ' '.join(html.unescape(re.sub('<[^>]*>', ' ',body)).split())
         terms = re.findall(r'.{0,55}(?:redistribut|permission|acknowledg|commercial use|may use|free to use|copyrighted|reproduc|use of (?:my|this) data).{0,125}',text,re.I)
         links = re.findall(r'href=["\x27]([^"\x27]+)',data,re.I)
-        include = r'disclaim|legal|terms|copyright|policies|policy-and|profits|all-data|spf-|meanlevel|permission|historical-data|[Ii]mplprem|ERPbymonth|histimpl|usage|rule|aboutdata|margin.xls|pe[data.]+|/peg.xls|/faq|historicalimpl|datafile/impl|earnings-insight'
-        filtered=list(dict.fromkeys(l.split('?')[0] for l in links if re.search(include,l,re.I) and not l.endswith('.css')))
-        if key=='dam':filtered=links[:12]+filtered
-        if key in ['philly','spf','legal']:filtered+=links[-18:]
-        return ' '.join([key,(title.group(1).strip() if title else '')[:90],str(terms[:3]),str(filtered[:30])[:1500], (text[:1700] if key in ['usage','rules'] else text[:450] if key in ['hist','pe','margin'] else '')])
+        if key=='about':return text[text.find('at making rules')-100:text.find('at making rules')+2200]
+        if key in ['pe','margin','histgr','peg']:return key+' '+text[400:800]+' '+text[-500:]
+        if key=='dam' or key=='archived':return key+' '+str([l for l in links if re.search('pedata|/peg[.]|histgr|growth[.]|fundgr|margin[.]|histgr[.]|/pe[.]|/pe[0-9]|roe[.]',l,re.I)][:16])
+        if key=='doc':return key+' '+text[:180]+text[-340:]
+        return key+' '+str([l.split('?')[0] for l in links if re.search('cprof|profit|data-files/files|mean.*xls|median.*xls|files/files|copyright|xlsx|.xls',l,re.I)][:20])+' '+str(terms[:3])+' '+text[1150:1670]
     except Exception as exc:
         return key+' '+str(exc)[:90]
 
