@@ -4,7 +4,7 @@ from datetime import date, timedelta
 from math import isfinite
 from urllib.parse import urlencode
 
-ENDPOINT = 'https://publicreporting.cftc.gov/resource/gpe5-46if.json'
+from sources import CFTC as ENDPOINT
 SP = '13874A'
 INDICES = (SP, '209742', '124603', '33874A')
 SECTORS = {
@@ -143,7 +143,7 @@ def calculate(rows, today):
     am = groups[SP, 'asset_mgr']
     small = groups[SP, 'nonrept']
     result = breadth([groups[code, 'asset_mgr'] for code in INDICES])
-    result.update(cotManagers=am, cotSmall=small, vixFunds=groups[VIX, 'lev_money'],
+    result.update(spFunds=groups[SP, 'lev_money'], cotManagers=am, cotSmall=small, vixFunds=groups[VIX, 'lev_money'],
                   btcManagers=groups[BTC, 'asset_mgr'])
     paired = rank_history(am, small, groups[SP, 'lev_money'])
     for name, code in SECTORS.items():

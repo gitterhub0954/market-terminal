@@ -14,34 +14,45 @@ from datetime import datetime, timedelta, timezone, date
 from pathlib import Path
 from statistics import stdev
 
-FRED = {
-    'eurusd': ('DEXUSEU', 1), 'fed': ('DFF', 1),
-    'us2': ('DGS2', 1), 'us10': ('DGS10', 1),
-    'real': ('DFII10', 1), 'curve': ('T10Y2Y', 1),
-    'pce': ('PCEPILFE', 1), 'claims': ('ICSA', 1),
-    'unemp': ('UNRATE', 1), 'fedassets': ('WALCL', 1e-6),
-    'tga': ('WTREGEN', .001), 'rrp': ('RRPONTSYD', 1),
-    'usd': ('DTWEXBGS', 1), 'nfci': ('NFCI', 1),
-    'nfcicredit': ('NFCICREDIT', 1), 'be5': ('T5YIE', 1),
-    'be10': ('T10YIE', 1), 'us30': ('DGS30', 1),
-    'sahm': ('SAHMREALTIME', 1), 'brent': ('DCOILBRENTEU', 1),
-    'profits': ('CP', 1), 'us5': ('DGS5', 1),
-    'cpaa': ('DCPN30', 1), 'cpa2': ('RIFSPPNA2P2D30NB', 1),
-}
-ARCHIVE = 'https://raw.githubusercontent.com/coinmetrics/data/master/csv/btc.csv'
-COMMUNITY = 'https://community-api.coinmetrics.io/v4/timeseries/asset-metrics'
+import sources as registry
+import analytics
+from urllib.error import HTTPError
+
+# Historical definitions used in offline unit tests. Network access is separate.
+FRED = {k:(r['code'],r['factor']) for k,r in registry.FED.items()}
+FRED['rrp'] = ('RRPONTSYD', 1)
 TODAY = datetime.now(timezone.utc).date()
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        raise PermissionError('Unreviewed redirect')
+
+
+blocked = set()
+
+
 def fetch(url):
-    for attempt in range(3):
+    registry.authorize(url)
+    host = urllib.parse.urlsplit(url).netloc
+    for attempt in range(2):
+        if host in blocked:
+            raise OSError('Throttled')
+        time.sleep(1.05 if host == 'markets.newyorkfed.org' else .75)
         try:
-            with urllib.request.urlopen(url, timeout=30) as response:
+            with urllib.request.build_opener(NoRedirect).open(url, timeout=30) as response:
                 return response.read().decode('utf-8')
-        except OSError:
-            if attempt == 2:
+        except HTTPError as e:
+            if e.code == 429:
+                blocked.add(host)
+            if e.code < 500 or attempt:
                 raise
-            time.sleep(2 ** attempt)
+        except (PermissionError, ValueError):
+            raise
+        except OSError:
+            if attempt:
+                raise
+        time.sleep(2)
 
 
 def number(x):
@@ -74,11 +85,19 @@ def fred(name, key):
         observation_start=(TODAY - timedelta(days=3653 if name == 'profits' else 2200)).isoformat(),
         units='pc1' if name in ('pce', 'profits') else 'lin'))
     data = json.loads(fetch('https://api.stlouisfed.org/fred/series/observations?' + query))
+    if data.get('count',len(data['observations'])) != len(data['observations']):
+        raise ValueError('Truncated response')
+    if 'units' in data and data['units'] != ('pc1' if name in ('pce','profits') else 'lin'):
+        raise ValueError('Unexpected transformation')
     rows = {}
     for row in data['observations']:
         d, v = day(row['date']), number(row['value'])
         if d and v is not None:
+            if d in rows:
+                raise ValueError('Duplicate observation')
             rows[d] = v * factor
+        elif 'count' in data and (not d or row['value'] != '.'):
+            raise ValueError('Invalid data')
     if len(rows) < 30:
         raise ValueError('Insufficient history')
     return [point(d, rows[d]) for d in sorted(rows)]
@@ -153,28 +172,6 @@ def bitcoin(records):
     return out
 
 
-def coin_data(errors):
-    records = list(csv.DictReader(io.StringIO(fetch(ARCHIVE))))
-    last = max(d for r in records if (d := day(r['time'][:10])) and number(r.get('PriceUSD')))
-    if last < TODAY - timedelta(days=1):
-        try:
-            # Fetch just the gap. Never use a partial current day.
-            start = last + timedelta(days=1)
-            while start < TODAY:
-                end = min(TODAY, start + timedelta(days=999))
-                query = urllib.parse.urlencode(dict(
-                    assets='btc', metrics='PriceUSD,CapMrktCurUSD,CapMVRVCur',
-                    frequency='1d', page_size=1000, start_time=start, end_time=end))
-                extra = json.loads(fetch(COMMUNITY + '?' + query))['data']
-                if not extra or not any(number(r.get('PriceUSD')) for r in extra):
-                    raise ValueError('Missing BTC prices')
-                records.extend(extra)
-                start = end
-        except (OSError, KeyError, ValueError, TypeError, AttributeError):
-            errors.append('Coin Metrics API')
-    return bitcoin(records)
-
-
 def aligned(inputs, transform):
     """Match actual observation dates only, with no interpolation."""
     maps = [{x['date']: x['value'] for x in rows} for rows in inputs]
@@ -190,63 +187,133 @@ def rate_basket(curves):
     return aligned(vols, lambda *xs: sum(xs) / len(xs))
 
 
-def build():
+def metadata(name,key):
+    entry = registry.FED[name]
+    query = urllib.parse.urlencode(dict(series_id=entry['code'],api_key=key,file_type='json'))
+    row, = json.loads(fetch(registry.FRED+'?'+query))['seriess']
+    if (row['id'],row['frequency_short'],row['units']) != (entry['code'],entry['freq'],entry['unit']):
+        raise ValueError('Unexpected definition')
+    if 'copyright' in row.get('notes','').lower():
+        raise PermissionError('Terms require review')
+    return row['title']
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat(timespec='seconds')
+
+
+def ny_series(name):
+    repo = name == 'rrp'
+    result = []
+    end = TODAY
+    for _ in range(6):
+        start = end - timedelta(days=364)
+        params = dict(startDate=start,endDate=end)
+        if repo:
+            params.update(operationTypes='Reverse Repo',term='overnight')
+        data = json.loads(fetch(registry.NY+registry.NY_PATHS[int(repo)]+'?'+urllib.parse.urlencode(params)))
+        batch = []
+        for row in (data['repo']['operations'] if repo else data['refRates']):
+            if repo:
+                if (row['operationType'],row['term'],row['auctionStatus']) != ('Reverse Repo','Overnight','Results'):
+                    raise ValueError('Unexpected operation')
+                d = day(row['operationDate'])
+                value = row['totalAmtAccepted']/1e9
+            else:
+                if row['type']!='EFFR':
+                    raise ValueError('Not EFFR')
+                d = day(row['effectiveDate'])
+                value = row['percentRate']
+            if not d or not start<=d<=end:
+                raise ValueError('Invalid NY date')
+            batch.append(point(d,value))
+        result.extend(analytics.validate(sorted(batch,key=lambda r:r['date']),TODAY,200,
+                                         (0,10000) if repo else (-10,100)))
+        end = start-timedelta(days=1)
+    return sorted(result,key=lambda r:r['date'])
+
+
+def permissions():
+    return dict(sources=registry.POLICY, ids=registry.SOURCES, definitions=registry.FED,
+                version=registry.VERSION, browser=registry.BROWSER)
+
+
+def collect(key, cache=None):
     import fundamentals
-    key = os.getenv('FRED_API_KEY')
-    if not key:
-        raise SystemExit('Missing FRED_API_KEY')
-    series, errors = {}, []
-    for name, (sid, _) in FRED.items():
+    series, attempts, vintages = {}, {}, {}
+    cache = {} if cache is None else cache
+
+    def request(job, ids, loader, hours=0):
+        if not all(registry.permitted(k) for k in ids):
+            return
+        old = cache.get(job,{})
+        info = attempts[job] = dict(ids=list(ids), attempt=now(), success=old.get('success'), error=None)
         try:
-            series[name] = fred(name, key)
-            print(sid, len(series[name]))
-        except (OSError, KeyError, ValueError, TypeError) as exc:
-            # Never log request URLs including credentials.
-            print(sid, type(exc).__name__)
-            errors.append(sid)
-        time.sleep(.65)
-    if errors:
-        print('::error::Incomplete FRED build: ' + ', '.join(errors))
-        raise SystemExit('Incomplete FRED build: ' + ', '.join(errors))
-    series['liq'] = liquidity(series['fedassets'], series['tga'], series['rrp'])
-    series['ratevol'] = rate_vol(series['us10'])
-    series['rateBasket'] = rate_basket([series[k] for k in ('us2', 'us5', 'us10', 'us30')])
-    series['cpRisk'] = aligned([series['cpa2'], series['cpaa']], lambda a, b: (a - b) * 100)
-    series.update(coin_data(errors))
-    print('::notice::FRED series: %d. BTC through %s. Warnings: %s' % (len(FRED), series['btc'][-1]['date'], errors))
-    if any(len(rows) < 30 for rows in series.values()):
-        raise SystemExit('Insufficient derived data')
-    try:
-        reports = json.loads(fetch(positioning.query(TODAY)))
-        cot = positioning.calculate(reports, TODAY)
-        if not cot.get('cotGap'):
-            raise ValueError('Missing paired observations')
-        series.update(cot)
-        print(f"::notice::CFTC {len(cot)} series, spread through {cot['cotGap'][-1]['date']}")
-    except (OSError, KeyError, TypeError, ValueError):
-        errors.append('CFTC TFF')
-    research = fundamentals.snapshot(TODAY)
-    try:
-        research['editions'] = fundamentals.vintage_history(key, TODAY, fetch)
-        research['metadata']['editions'] = dict(source='ALFRED CPATAX', frequency='quarter', unit='USD bn SAAR',
-                                                horizon=None, published=None)
-        print(f"::notice::ALFRED CPATAX {len(research['editions'])} observations across vintages")
-    except (OSError, KeyError, ValueError, TypeError):
-        research['errors'].append('ALFRED CPATAX')
-    write_site(series, errors, research)
+            if hours and old.get('success') and datetime.now(timezone.utc)-datetime.fromisoformat(old['success']) < timedelta(hours=hours):
+                rows = old['rows']
+                info.update(attempt=old['attempt'], cached=True)
+            else:
+                rows = loader()
+            output = {}
+            if job in registry.VINTAGES:
+                if not rows or any(not day(r['validFrom']) or not day(r['date']) for r in rows):
+                    raise ValueError('Invalid editions')
+                analytics.first_editions(rows)
+                current = {r['date']:r for r in rows if r['validTo']>=str(TODAY if not info.get('cached') else old['success'][:10])}
+                output[job] = [current[d] for d in sorted(current)]
+            else:
+                output = rows
+            if set(output)-set(ids) or not output:
+                raise ValueError('Unknown series')
+            for k, values in output.items():
+                bounds = {'tight':(-100,100),'late':(0,100),'unemp':(0,100),'btc':(.000001,1e10)}
+                analytics.validate(values,TODAY,2,bounds.get(k,(-1e12,1e12)))
+            if job in registry.VINTAGES:
+                vintages[job] = rows
+            series.update(output)
+            if not info.get('cached'):
+                info['success'] = now()
+                cache[job] = dict(attempt=info['attempt'],success=info['success'],rows=rows if hours else None)
+        except (OSError,ValueError,TypeError,KeyError,IndexError,AttributeError,ArithmeticError) as e:
+            info['error'] = type(e).__name__
+            print('::warning::'+job+' '+info['error']+' '+str(getattr(e,'code','')))
+
+    def federal(name):
+        metadata(name,key)
+        if name in registry.VINTAGES:
+            return fundamentals.vintage_history(key,TODAY,fetch,registry.FED[name]['code'])
+        return {name:fred(name,key)}
+
+    for name, definition in registry.FED.items():
+        request(name,[name],lambda:federal(name),dict(M=20,Q=20,W=10).get(definition['freq'],0))
+    for k in ('fed','rrp'):
+        request(k,[k],lambda:{k:ny_series(k)})
+    request('cot',registry.COT_IDS,lambda:positioning.calculate(json.loads(fetch(positioning.query(TODAY))), TODAY),10)
+    request('coin',registry.COIN_IDS,lambda:bitcoin(csv.DictReader(io.StringIO(fetch(registry.ARCHIVE)))))
+
+    def derive(name, inputs, fn):
+        if registry.permitted(name) and all(k in series for k in inputs):
+            values = fn(*[series[k] for k in inputs])
+            if values:
+                series[name] = analytics.validate(values,TODAY)
+    derive('liq',['fedassets','tga','rrp'],liquidity)
+    derive('ratevol',['us10'],rate_vol)
+    derive('rateBasket',['us2','us5','us10','us30'],lambda *a:rate_basket(a))
+    for name,left,right in [('cpRisk','cpa2','cpaa'),('be10','us10','real'),('be5','us5','real5'),('curve','us10','us2')]:
+        derive(name,[left,right],lambda a,b:aligned([a,b],lambda x,y:(x-y)*(100 if name=='cpRisk' else 1)))
+    derive('adjustedGrowth',['adjusted'],analytics.annual_change)
+    derive('fear',['cotManagers','vixFunds'],analytics.fear)
+    derive('creditStress',['tight','late'],lambda *_:analytics.stress(vintages['tight'],vintages['late']))
+    return dict(updated=now(),series=series,attempts=attempts,editions=vintages,
+                errors=[k for k,v in attempts.items() if v['error']],**permissions())
 
 
-def write_site(series, errors, research, site=Path('_site')):
-    site.mkdir(exist_ok=True)
-    for name in ('index.html', 'style.css', 'app.js', 'providers.js', 'proxy.js', 'composite.js', 'valuation.js', 'fundamentals.js', 'model.js', 'indicators.js', 'local.html', 'local.js'):
-        shutil.copyfile(name, site / name)
-    for name in ('manifest.json', 'icon.png'):
-        if Path(name).exists():
-            shutil.copyfile(name, site / name)
-    payload = dict(updated=datetime.now(timezone.utc).isoformat(timespec='minutes'),
-                   series=series, errors=errors, fundamentals=research)
-    (site / 'data.json').write_text(json.dumps(payload, allow_nan=False, separators=(',', ':')))
-
-
-if __name__ == '__main__':
-    build()
+def report(data):
+    lines=[]
+    for k, rows in data['series'].items():
+        lines.append(f"{k} {len(rows)} {rows[0]['date']} {rows[-1]['date']} {rows[-1]['value']:.4g}")
+    print('::notice::Series n first last value | '+' | '.join(lines))
+    for k in ('fear','creditStress','adjustedGrowth'):
+        rows=data['series'].get(k,[])
+        print('::notice::'+k+' '+json.dumps(rows[-1:]))
+    print('::notice::Editions '+str({k:len(v) for k,v in data['editions'].items()}))
