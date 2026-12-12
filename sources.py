@@ -2,7 +2,7 @@
 
 from urllib.parse import parse_qs, urlsplit
 
-VERSION = "0.8.1"
+VERSION = "0.8.2"
 CHECKED = "2026-12-12"
 CFTC = "https://publicreporting.cftc.gov/resource/gpe5-46if.json"
 ARCHIVE = "https://raw.githubusercontent.com/coinmetrics/data/master/csv/btc.csv"
@@ -119,17 +119,39 @@ register(
     "Archiv ungeklärt",
     "SLOOS und Zahlungsverzug. Keine verifizierten ursprünglichen Veröffentlichungsstände.",
 )
-register(
-    "labor",
-    "DOL · ETA",
-    "Department of Labor",
-    "https://oui.doleta.gov/unemploy/claims.asp",
-    ["https://www.dol.gov/general/aboutdol/copyright", GOV],
-    "Bundesstatistik · eingeschränkt",
-    "Rohdaten nach Bundesstaat ersetzen die nationale saisonbereinigte Reihe nicht.",
-    "Restricted",
-    ("display",),
-)
+# Direct government publications, V0.8.2
+from urllib.parse import urlencode
+import re
+DTS = "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/dts/operating_cash_balance"
+CASH = [
+    ("Federal Reserve Account","close_today_bal","2005-10-03","2021-09-30"),
+    ("Treasury General Account (TGA)","close_today_bal","2021-10-01","2022-04-15"),
+    ("Treasury General Account (TGA) Closing Balance","open_today_bal","2022-04-18","9999-12-31"),
+]
+def cash_url(account):
+    return DTS+"?"+urlencode({"filter":"account_type:eq:"+account,"fields":"record_date,account_type,open_today_bal,close_today_bal","sort":"record_date","page[size]":10000})
+ETA="https://oui.doleta.gov/unemploy/wkclaims/report.asp"
+RELEASE="https://www.dol.gov/ui/data.pdf"
+FAILURES="https://api.fdic.gov/banks/failures?filters=FAILDATE%3A%5B2000-01-01%20TO%20%2A%5D&fields=FAILDATE,RESTYPE,FIN&limit=10000"
+QBP="https://www.fdic.gov/quarterly-banking-profile"
+QBP_PAGE=r"quarterly-banking-profile-(?:q[1-4]|[1-4]q)-20[0-9]{2}"
+QBP_BOOK=r"qbp-time-series-spreadsheets-(?:first|second|third|fourth)-quarter-20[0-9]{2}\.xlsx"
+def direct_job(url):
+    if url in {cash_url(a[0]) for a in CASH}:return 'dts'
+    if url in (ETA,RELEASE):return 'eta'
+    if url==FAILURES:return 'failures'
+    if url==QBP or (url.startswith(QBP+"/") and re.fullmatch(QBP_PAGE+"|"+QBP_BOOK,url[len(QBP)+1:])):return 'qbp'
+
+register("dts","FiscalData · DTS","Bureau of the Fiscal Service, U.S. Treasury","https://fiscaldata.treasury.gov/datasets/daily-treasury-statement/operating-cash-balance/",["https://fiscaldata.treasury.gov/api-documentation/"],"License and Authorization · freie Weiterverwendung","Nur TGA-Tagesendbestand. Geschäftstäglich, in der Regel am folgenden Geschäftstag. Änderungen und Korrekturen möglich. Keine historische Veröffentlichungsgarantie.","Approved",ALL,"Drei Abfragen je Lauf, je höchstens ein Retry")
+register("labor","DOL · ETA-539","U.S. Department of Labor, ETA","https://oui.doleta.gov/unemploy/claims.asp",["https://www.dol.gov/general/aboutdol/copyright",GOV],"Public Domain · amtliche Bundesstatistik","Nationale saisonbereinigte Wochenzahlen über XML und amtlichen Wochenbericht (dol.gov/ui/data.pdf). Erstanträge meist am folgenden Donnerstag, fortlaufende Anträge eine Woche später. Saisonfaktoren und Werte revidierbar. Keine Billigung durch DOL.","Approved",ALL,"Ein nationaler XML-Bericht und eine Pressemitteilung pro Lauf plus höchstens ein Retry")
+FDIC_TERMS=["https://www.fdic.gov/about/website-policies","https://www.fdic.gov/data.json",GOV]
+register("qbp","FDIC · Quarterly Banking Profile","Federal Deposit Insurance Corporation",QBP,FDIC_TERMS,"17 USC §105 · amtliche QBP-Aggregate","Nur FDIC-eigene Time Series Spreadsheets. Alle jeweils versicherten Institute, wechselnde Population. Mehrwöchiger Veröffentlichungslag, Quartalswerte revidierbar. Keine Drittgrafiken.","Approved",ALL,"Zwei Verzeichnisse und eine XLSX pro Lauf, Abstand ≥ 1 s, maximal ein Retry")
+register("failures","FDIC · BankFind","Federal Deposit Insurance Corporation","https://api.fdic.gov/banks/docs/",FDIC_TERMS+["https://api.fdic.gov/banks/docs/swagger.yaml"],"17 USC §105 · amtliche Abwicklungsfälle","Quartalszählung der Ereignisse ab 2000, ohne Assistance. Ereignismeldungen können nachgetragen werden. Kein genauer historischer Publikationszeitpunkt.","Approved",ALL,"Eine Abfrage ohne Schlüssel plus maximal ein Retry")
+register("ofr","OFR Financial Stress Index","Office of Financial Research und kommerzielle Datenlieferanten","https://www.financialresearch.gov/financial-stress-index/",["https://www.financialresearch.gov/legal-notices/"],"Status der Weiterverteilung offen","Täglich mit zwei Geschäftstagen Verzögerung, Revisionen möglich. Keine eindeutige gesonderte Freigabe zur Übernahme der aus kommerziellen Daten gebildeten Werte und Beiträge gefunden.")
+register("h6","Federal Reserve · H.6","Board of Governors","https://www.federalreserve.gov/releases/h6/current/",[BOARD,GOV],"Direktweg ungeklärt","Monatlich, nach Periodenende. Saisonrevisionen und Umgruppierungen 2020. Direktformate und Bedingungen nicht verifizierbar.")
+register("h41","Federal Reserve · H.4.1","Board of Governors","https://www.federalreserve.gov/releases/h41/",[BOARD,GOV],"Direktweg ungeklärt","Mittwochsbestand, üblicherweise Donnerstag veröffentlicht. Direkter Abruf und Bedingungen nicht verifiziert. Korrekturen möglich.")
+
+
 register(
     "bls",
     "BLS · CPS",
@@ -408,10 +430,18 @@ for group, frequency, unit, factor, mapping in [
     ("board", "D", "U.S. Dollars to One Euro", 1, "eurusd:DEXUSEU"),
     ("board", "D", "Index Jan 2006=100", 1, "usd:DTWEXBGS"),
     ("board", "D", "Percent", 1, "cpaa:DCPN30 cpa2:RIFSPPNA2P2D30NB"),
-    ("board", "W", "Millions of U.S. Dollars", 1e-6, "fedassets:WALCL"),
-    ("board", "W", "Millions of U.S. Dollars", 0.001, "tga:WTREGEN"),
-    ("labor", "W", "Number", 1, "claims:ICSA"),
+    ("h41", "W", "Millions of U.S. Dollars", 1e-6, "fedassets:H.4.1"),
+    ("dts", "D", "Millions of U.S. Dollars", 0.001, "tga:DTS-I"),
+    ("labor", "W", "Number", 1, "claims:InitialClaims/SA continued:ContinuedClaims/SA"),
     ("bls", "M", "Percent", 1, "unemp:LNS14000000"),
+    ("bls","M","Percent",1,"u6:LNS13327709 participation:LNS11300000"),
+    ("bls","M","Thousands",1,"payrolls:CES0000000001 unemployed:LNS13000000"),
+    ("h6","M","Billions USD",1,"m2:H.6"),
+    ("qbp","Q","Percent",1,"fdNC:Noncurrent fdNCO:Net-Charge-Off fdCover:Coverage fdShort:30-89"),
+    ("qbp","Q","Fraction",100,"fdCRE:Nonfarm-Nonresidential"),
+    ("qbp","Q","Millions USD",0.001,"fdLoans:Total-Loans"),
+    ("qbp","Q","Institutions",1,"fdBanks:All-Insured"),
+    ("failures","Q","Events",1,"fdFail:FAILURE"),
     ("bea", "M", "Index", 1, "pce:DPCCRG"),
     ("bea", "Q", "Millions of Dollars SAAR", 0.001, "profits:A055RC adjusted:A551RC"),
     ("vintage", "Q", "Percent", 1, "tight:DRTSCILM late:DRBLACBS"),
@@ -450,7 +480,7 @@ SOURCES.update({k: ["coin"] for k in COIN_IDS})
 SOURCES.update(
     fed=["ny"],
     rrp=["ny"],
-    liq=["board", "ny"],
+    liq=["h41","dts","ny"],
     cpRisk=["board"],
     creditStress=["vintage"],
     adjustedGrowth=["bea"],
@@ -470,6 +500,10 @@ JOBS = {
     "rrp": ["rrp"],
     "cot": [i for i in COT_IDS if i != "fear"],
     "coin": COIN_IDS,
+    "dts":["tga"],
+    "eta":["claims","continued"],
+    "qbp":["fdNC","fdNCO","fdCover","fdShort","fdCRE","fdLoans","fdBanks"],
+    "failures":["fdFail"],
 }
 DERIVED = dict(
     ratevol=["us10"],
@@ -479,7 +513,12 @@ DERIVED = dict(
     curve=["us10", "us2"],
     adjustedGrowth=["adjusted"],
     fear=["cotManagers", "vixFunds"],
+    claims4=["claims"], continued4=["continued"],
+    fdGrowth=["fdLoans"],fdStress=["fdNCO","fdCover"],
+    tga4=["tga"],
 )
+for k in ("claims4","continued4","fdGrowth","fdStress","tga4"):
+    SOURCES[k]=SOURCES[DERIVED[k][0]]
 ORIGINS = {i: j for j, ids in JOBS.items() for i in ids}
 ORIGINS.update({i: "derived" for i in DERIVED})
 
@@ -505,6 +544,8 @@ def authorize(url):
         or u.username
     ):
         raise PermissionError("Blocked route")
+    job=direct_job(url)
+    if job and all(permitted(i) for i in JOBS[job]):return
     for job, link in NIPA.items():
         if url == link and all(permitted(i) for i in JOBS[job]):
             return
@@ -577,6 +618,7 @@ BROWSER["actions"] = ["fetch", "process", "display"]
 
 
 MODELS = {
+    "fdStress": dict(version=VERSION,universe="FDIC All Insured Institutions",weights=[0.5,0.5],directions=[1,-1],frequency="Q",priorYears=10,minimum=40,horizon=None,unit="0–100"),
     "fear": dict(
         version=VERSION,
         universe="TFF 13874A AM / 1170E1 leveraged",
