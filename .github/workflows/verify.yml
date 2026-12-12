@@ -1,0 +1,28 @@
+name: V082 source verification
+on:
+  push:
+    branches: [feature/monetary-v0.8.2]
+permissions:
+  contents: read
+jobs:
+  validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: pip install -r requirements-fundamentals.txt
+      - run: |
+          python - <<'PY'
+          import build,traceback
+          for job in ['eta','dts','qbp','failures']:
+              try:
+                  import sources
+                  for other in list(sources.JOBS):
+                      if other!=job: sources.JOBS.pop(other)
+                  build.report(build.collect())
+              except Exception:
+                  print('::error::'+traceback.format_exc().replace('\n',' '))
+              import importlib
+              importlib.reload(sources)
+          PY
