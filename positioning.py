@@ -46,6 +46,27 @@ def rank(v, history):
     return 100 * sum(1 if x < v else .5 if x == v else 0 for x in history) / len(history)
 
 
+def rank_history(managers, small, funds):
+    """Emit the two ranks and their signed spread as one dated observation."""
+    dates = sorted(managers.keys() & small.keys())
+    result = []
+    for i, d in enumerate(dates):
+        try:
+            cutoff = d.replace(year=d.year - 5)
+        except ValueError:  # February 29
+            cutoff = date(d.year - 5, 2, 28)
+        past = [t for t in dates[:i] if t >= cutoff]
+        if len(past) < 250:
+            continue
+        a = rank(managers[d], [managers[t] for t in past])
+        b = rank(small[d], [small[t] for t in past])
+        # Optional series may have holes. Never change the primary paired sample.
+        fund_history = [funds[t] for t in past if t in funds]
+        c = rank(funds[d], fund_history) if d in funds and len(fund_history) >= 250 else None
+        result.append(dict(date=d.isoformat(), managers=a, small=b, funds=c, value=a-b))
+    return result
+
+
 def weeks(series, d, length):
     """Match ISO report weeks even when a holiday moves a report day."""
     dates = [t for t in series if d - timedelta(weeks=length) < t <= d]
@@ -101,18 +122,15 @@ def calculate(rows, today):
     result = breadth([groups[code, 'asset_mgr'] for code in INDICES])
     result.update(cotManagers=am, cotSmall=small, vixFunds=groups[VIX, 'lev_money'],
                   btcManagers=groups[BTC, 'asset_mgr'])
-    dates = sorted(am.keys() & small.keys())
-    for i, d in enumerate(dates):
-        # Same paired sample for both groups. Exclude current and future observations.
-        past = [t for t in dates[:i] if (d - t).days <= 1826]
-        if len(past) >= 250:
-            result['cotGap'][d] = (rank(am[d], [am[t] for t in past])
-                                   - rank(small[d], [small[t] for t in past]))
+    paired = rank_history(am, small, groups[SP, 'lev_money'])
     for name, code in SECTORS.items():
         data = groups[code, 'asset_mgr']
         for d in data:
             window = weeks(data, d, 5)
             if window:
                 result[name][d] = window[0] - window[-1]
-    return {key: [{'date': d.isoformat(), 'value': v} for d, v in sorted(data.items()) if isfinite(v)]
+    series = {key: [{'date': d.isoformat(), 'value': v} for d, v in sorted(data.items()) if isfinite(v)]
             for key, data in result.items() if data}
+    if paired:
+        series['cotGap'] = paired
+    return series

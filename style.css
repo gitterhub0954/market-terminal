@@ -858,4 +858,257 @@ footer {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-.metric-head { overflow-wrap: anywhere; }
+.metric-head {
+  overflow-wrap: anywhere;
+}
+
+/* E-mini S&P 500 · linked weekly charts */
+#cot-proxy {
+  --asset: #60d9a8;
+  --small: #ff817f;
+  --funds: #d3b1ff;
+}
+.proxy-head,
+.proxy-controls,
+.proxy-zones,
+.proxy-dates,
+#cot-proxy output {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.proxy-head {
+  margin: 6px 0;
+}
+.proxy-head h2,
+.proxy-head .ranges {
+  margin: 0;
+}
+.proxy-head h2 {
+  font-size: 19px;
+}
+.proxy-head button {
+  min-width: 44px;
+}
+#cot-proxy p {
+  font-size: 13px;
+  margin: 5px 0;
+}
+.proxy-controls {
+  border-top: 1px solid var(--line);
+  margin: 12px 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.proxy-controls label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  min-height: 40px;
+}
+#cot-funds {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--funds);
+  margin: 0;
+}
+.proxy-managers {
+  color: var(--asset);
+}
+.proxy-small {
+  color: var(--small);
+}
+.proxy-funds {
+  color: var(--funds);
+}
+.proxy-value {
+  color: var(--blue);
+}
+.proxy-legend {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-bottom: 8px;
+}
+.proxy-legend.with-funds {
+  grid-template-columns: repeat(4, 1fr);
+}
+.proxy-legend > div {
+  border-left: 2px solid currentColor;
+  padding-left: 10px;
+}
+.proxy-legend small:first-child {
+  display: block;
+  color: var(--ink);
+  margin-bottom: 3px;
+}
+.proxy-legend strong {
+  font-size: 23px;
+  letter-spacing: -0.4px;
+}
+#cot-proxy svg {
+  display: block;
+  width: 100%;
+  touch-action: pan-y;
+  cursor: crosshair;
+  font-size: 11px;
+  fill: var(--muted);
+}
+#cot-proxy path {
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-width: 2;
+  fill: none;
+}
+#cot-proxy path.proxy-funds {
+  stroke-dasharray: 5 4;
+}
+#cot-proxy .zone-low {
+  fill: var(--asset);
+  opacity: 0.11;
+}
+#cot-proxy .zone-high {
+  fill: var(--small);
+  opacity: 0.11;
+}
+.proxy-zones,
+.proxy-dates {
+  font-size: 12px;
+  color: var(--muted);
+}
+.proxy-zones {
+  justify-content: center;
+  gap: 20px;
+  margin-top: 3px;
+}
+.proxy-zones span:before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 5px;
+  background: var(--asset);
+  opacity: 0.65;
+  border-radius: 2px;
+}
+.proxy-zones span:last-child:before {
+  background: var(--small);
+}
+.proxy-diff-title {
+  font-weight: 600;
+  margin: 16px 0 5px;
+}
+.proxy-diff-title small {
+  font-weight: 400;
+}
+.proxy-dates {
+  margin-left: 26px;
+}
+#cot-proxy input[type="range"] {
+  margin: 2px 0 0 25px;
+  width: calc(100% - 25px);
+  height: 26px;
+}
+#cot-proxy output {
+  font-size: 13px;
+  color: var(--ink);
+  margin: 0;
+  padding: 9px;
+  background: var(--bg);
+  border-radius: 6px;
+}
+#cot-proxy output span:before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  margin: 0 4px 2px 0;
+}
+#cot-proxy output .proxy-value:before {
+  display: none;
+}
+@media (max-width: 650px) {
+  .proxy-head h2 {
+    font-size: 16px;
+  }
+  .proxy-head .ranges {
+    margin-top: 4px;
+  }
+  .proxy-head button {
+    padding: 8px 14px;
+  }
+  #cot-proxy p {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .proxy-controls {
+    margin: 8px 0 4px;
+  }
+  .proxy-controls label,
+  .proxy-controls small,
+  .proxy-dates,
+  .proxy-zones {
+    font-size: 11px;
+  }
+  .proxy-legend {
+    grid-template-columns: 1fr 1.24fr 1.1fr;
+  }
+  .proxy-legend.with-funds {
+    grid-template-columns: 1fr 1fr;
+    row-gap: 8px;
+  }
+  .proxy-legend > div {
+    padding-left: 6px;
+  }
+  .proxy-legend small {
+    font-size: 11px;
+  }
+  .proxy-legend small:first-child {
+    min-height: 14px;
+  }
+  .proxy-legend strong {
+    font-size: 18px;
+  }
+  .proxy-legend small:last-child {
+    font-size: 10px;
+  }
+  .proxy-zones {
+    gap: 7px;
+    justify-content: space-around;
+  }
+  #cot-proxy output {
+    font-size: 11px;
+    padding: 8px 5px;
+    gap: 4px;
+  }
+  #cot-proxy path {
+    stroke-width: 1.6;
+  }
+}
+
+@media (max-width: 380px) {
+  .proxy-legend small:first-child {
+    min-height: 28px;
+  }
+  .proxy-legend small:last-child {
+    display: none;
+  }
+}
+@media (max-height: 850px) {
+  .proxy-diff-title {
+    margin: 9px 0 0;
+  }
+  .proxy-legend {
+    margin-bottom: 3px;
+  }
+  .proxy-controls {
+    margin: 4px 0 0;
+  }
+  .proxy-controls label {
+    min-height: 36px;
+  }
+}

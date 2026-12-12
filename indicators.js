@@ -181,9 +181,6 @@ function newSource(id) {
   if (id === "rateBasket")
     return "Federal Reserve Board via FRED · DGS2, DGS5, DGS10 und DGS30";
 }
-function positioningGrid() {
-  return `<h2>Positionierung · CFTC</h2><p class="muted">Wöchentliche Futures-Daten. Die Rangdifferenz ist ein eigener Proxy und misst keine SentimenTrader Confidence.</p>${grid(["cotGap", "cotManagers", "cotSmall", "vixFunds"].map(find))}`;
-}
 function sectorGrid() {
   const ids = Object.keys(sectors);
   const recent = ids.map((id) => series[id]?.at(-1)).filter(Boolean);

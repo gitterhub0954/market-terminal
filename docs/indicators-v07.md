@@ -1,4 +1,4 @@
-# V0.7 · Quellen, Berechnung und Abdeckung
+# V0.7.1 · Quellen, Berechnung und Abdeckung
 
 Die 21 neuen automatisch erzeugten Reihen bestehen aus 16 Auswertungen der CFTC-Berichte, drei neuen Fed-Zinsreihen und zwei daraus abgeleiteten Kennzahlen. Sie ergänzen die 29 bisherigen Reihen. Ein Sektor mit älteren Daten behält seinen eigenen Stichtag. Ein eingebetteter Anbieterchart und eine lokale Dateiauswertung zählen nicht zu diesen 50 Reihen.
 
@@ -8,13 +8,15 @@ Grundlage sind die [CFTC-Felddefinitionen für TFF Futures Only](https://publicr
 
 | Bereich | Kontrakte | Auswertung |
 | --- | --- | --- |
-| Internals | E-mini S&P 500, 13874A | Asset Manager und nicht meldepflichtige Positionen separat sowie die Differenz ihrer historischen Ränge |
+| Internals | E-mini S&P 500, 13874A | Nettoanteile und Rangvergleich von Asset Managern und nicht meldepflichtigen Positionen, Rangdifferenz und optionaler Rang der Leveraged Funds |
 | Internals | VIX-Futures, 1170E1 | Nettoanteil der Leveraged Funds über Laufzeiten hinweg. Positionierung zum Volatilitätsrisiko |
 | Internals | 13874A, 209742, 124603, 33874A | Nettoanteile der Asset Manager in S&P 500, Nasdaq 100, DJIA und S&P MidCap 400. Alle vier Märkte müssen für jede Woche des jeweiligen Fensters vorliegen |
 | Rotation | 13874I, 13874C, 13874F, 138749, 13874E, 138748, 13874J | Technologie, Finanzen, Industrie, Energie, Gesundheit, Basiskonsum, Versorger. Differenz der Nettoanteile der Asset Manager zur vierten Vorwoche in Prozentpunkten. Nur Fenster mit fünf aufeinanderfolgenden Berichten |
 | Crypto | CME Bitcoin, 133741 | Nettoanteil der Asset Manager ohne Micro-Kontrakte. Futures können Basisgeschäfte und Absicherungen enthalten. Daraus lassen sich keine ETF-Zuflüsse bestimmen |
 
-**Rangdifferenz.** Am jeweiligen Berichtstag werden beide Gruppen nur mit gemeinsamen früheren Beobachtungen aus den letzten 1.826 Tagen verglichen. Mindestens 250 Werte müssen vorliegen. Rang = 100 × (Anzahl niedrigerer Werte + halbe Anzahl gleicher Werte) / Anzahl aller Vergleichswerte. Rang der Asset Manager minus Rang der nicht meldepflichtigen Positionen ergibt −100 bis +100 Rangpunkte. Ein positiver Wert bedeutet eine relativ höhere Positionierung der Asset Manager gegenüber der eigenen Historie. Die zusätzliche Perzentilanzeige im Detail bewertet die Historie der Differenz selbst. Nicht meldepflichtige Positionen sind eine Restgröße. Sie identifizieren weder Privatanleger noch deren Erfolg.
+**Smart/Dumb Money Proxy – CFTC.** Für jeden Berichtstag werden die Nettoanteile von Asset Managern und nicht meldepflichtigen Positionen mit ihrer jeweiligen Historie verglichen. Berücksichtigt werden nur gemeinsame Stichtage aus den fünf vorhergehenden Kalenderjahren (rollierend ab dem gleichen Datum vor fünf Jahren bis ausschließlich zum Berichtstag). Mindestens 250 frühere Beobachtungen je Gruppe sind erforderlich. Rang = 100 × (Anzahl niedrigerer Werte + halbe Anzahl gleicher Werte) / Anzahl aller Vergleichswerte. Für Leveraged Funds sind mindestens 250 gültige frühere Werte aus denselben Berichtswochen erforderlich. Fehlende Werte dieser optionalen Linie verändern die beiden Hauptränge nicht.
+
+**Rangdifferenz.** Rang der Asset Manager minus Rang der nicht meldepflichtigen Positionen ergibt −100 bis +100 Rangpunkte. Erst die Anzeige rundet auf eine Nachkommastelle. Ein positiver Wert bedeutet eine relativ höhere Positionierung der Asset Manager gegenüber der eigenen Historie. Die Zonen 0–20 und 80–100 markieren historisch niedrige und hohe Ränge. Daraus folgt keine Handelsempfehlung. Nicht meldepflichtige Positionen sind eine Restgröße. Sie identifizieren weder Privatanleger noch deren Erfolg. Die Prognosekraft des Proxys ist nicht validiert. Der SentimenTrader-Originalindex wird nicht nachgebildet.
 
 **Positionsbreite.** Die 10- und 40-Wochen-Maße zählen den Anteil dieser vier Indexfutures über dem eigenen gleitenden Mittel einschließlich der aktuellen Berichtswoche. Weitere Kennzahlen zählen Zunahmen minus Abnahmen über vier Wochen und Überschreitungen des vorherigen 52-Wochen-Hochs minus Unterschreitungen des Tiefs. Gleichstände tragen null bei. Die Märkte überlappen sich. Diese Kennzahlen sind keine Messung der 500 Aktien und keine kursbasierte Advance/Decline-Linie.
 
