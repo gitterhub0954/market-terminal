@@ -260,7 +260,7 @@ def secured():
         for k, rows in part.items():
             out[k][0:0] = rows
         end = start - timedelta(days=1)
-    return {k: validate_rows for k, validate_rows in out.items() if validate_rows}
+    return {k: rows for k, rows in out.items() if rows}
 
 
 def secured_batch(batch, start, end):
@@ -272,11 +272,15 @@ def secured_batch(batch, start, end):
         if r["type"] != "SOFR" or not d or not start <= d <= end or d >= TODAY:
             raise ValueError("Invalid secured rate date or type")
         for k, field in fields.items():
-            if k == "sofr" or r.get(field) is not None:
-                out[k].append(point(d, r[field]))
-        if not (r.get("percentPercentile25") is None or r.get("percentPercentile75") is None):
-            if not r["percentPercentile25"] <= r["percentRate"] <= r["percentPercentile75"]:
+            v = r.get(field)
+            if k != "sofr" and v in (None, "NA"):
+                continue
+            if type(v) not in (int, float):
+                raise ValueError("Invalid SOFR field")
+            if ((k == "sofr25" and v > r["percentRate"]) or
+                (k == "sofr75" and v < r["percentRate"])):
                 raise ValueError("Inconsistent SOFR distribution")
+            out[k].append(point(d, v))
     for k, rows in out.items():
         rows.sort(key=lambda r: r["date"])
         if rows or k == "sofr":

@@ -5,39 +5,15 @@ on:
 permissions:
   contents: read
 jobs:
-  rights:
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    container: mcr.microsoft.com/playwright/python:v1.56.0-noble
+    timeout-minutes: 12
     steps:
-      - run: |
-          pip install xlrd==2.0.2
-          python3 - <<'PY'
-          import urllib.request as u, re, html, time, urllib.error, json
-          class Strict(u.HTTPRedirectHandler):
-           def redirect_request(self,*a):return None
-          def get(host,path,head=False):
-           time.sleep(1.05)
-           try:
-            with u.build_opener(Strict).open(u.Request('https://'+host+path,method='HEAD' if head else 'GET'),timeout=15) as f:
-             pass
-             return f.read() if path.endswith('.xls') else f.read().decode(errors='replace')
-           except Exception as e:
-            return 'HTTP'+str(getattr(e,'code',type(e).__name__))
-            return ''
-          def terms(host,path,regex):
-           s=get(host,path)
-           t=' '.join(html.unescape(re.sub('<[^>]*>',' ',re.sub('(?is)<(script|style).*?</\\1>','',s))).split())
-           print('::notice::',path,t[:65],' / '.join(m.group() for m in re.finditer('(?i).{0,55}(?:'+regex+').{0,165}',t))[:2400])
-          import xlrd
-          def sheet(issue,n):
-           k='ECONI-'+issue
-           raw=get('www.govinfo.gov',f'/content/pkg/{k}/xls/{k}-Pg{n}.xls')
-           if type(raw)!=bytes or not raw.startswith(b'\xd0\xcf'):print('::notice::',issue,n,str(raw)[:46]);return
-           return xlrd.open_workbook(file_contents=raw).sheet_by_index(0)
-          from collections import Counter
-          s=sheet("2025-12",14)
-          print('::notice::',[(i,repr(s.cell_value(i,0))[:42],s.cell_type(i,1)) for i in range(13,30)])
-          for year in range(2021,2027):
-           q=json.loads(get('markets.newyorkfed.org',f'/api/rates/secured/sofr/search.json?startDate={year}-01-01&endDate={year}-12-31'))['refRates']
-           print('::notice::',year,Counter((k,type(v).__name__,repr(v)[:16] if isinstance(v,str) and not re.fullmatch(r"-?\d+(\.\d+)?",v) else '') for o in q for k,v in o.items() if k.startswith('percent') or k=='volumeInBillions'))
-          PY
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install playwright==1.56.0 -r requirements-fundamentals.txt
+      - name: Direct sources only
+        run: python3 build.py
+

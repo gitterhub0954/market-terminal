@@ -583,7 +583,7 @@ for group, frequency, unit, factor, mapping in [
     ("board", "D", "U.S. Dollars to One Euro", 1, "eurusd:DEXUSEU"),
     ("board", "D", "Index Jan 2006=100", 1, "usd:DTWEXBGS"),
     ("board", "D", "Percent", 1, "cpaa:DCPN30 cpa2:RIFSPPNA2P2D30NB"),
-    ("h41", "W", "Millions of U.S. Dollars", 1e-6, "fedassets:H.4.1"),
+    ("h41", "W", "Millions of U.S. Dollars", 0.001, "fedassets:H.4.1"),
     ("dts", "D", "Millions of U.S. Dollars", 0.001, "tga:DTS-I"),
     ("labor", "W", "Number", 1, "claims:InitialClaims/SA continued:ContinuedClaims/SA"),
     ("bls", "M", "Percent", 1, "u6:LNS13327709"),

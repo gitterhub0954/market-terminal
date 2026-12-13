@@ -62,7 +62,13 @@ def parse(sheet, job, issue, today):
     # Require a labelled start followed by a contiguous monthly block.
     dates = []
     for i in range(4, sheet.nrows):
-        m = LABEL.fullmatch(clean(sheet.cell_value(i, 0)))
+        label = clean(sheet.cell_value(i, 0))
+        # Confirmed GPO typo, bounded by the adjacent months in this one edition.
+        if (job == "ces" and issue == date(2025, 12, 1) and label == "Juily."
+            and clean(sheet.cell_value(i - 1, 0)) == "June."
+            and clean(sheet.cell_value(i + 1, 0)) == "Aug."):
+            label = "July."
+        m = LABEL.fullmatch(label)
         if not m or m[2][:3] not in MONTHS:
             if dates:
                 break
