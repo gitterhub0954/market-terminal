@@ -142,7 +142,7 @@ const spec = [
     null,
     "Arbeitsmarkt",
     "Saisonbereinigte Zahl der Erstanträge auf US-Arbeitslosenhilfe für die Woche bis Samstag.",
-    "ICSA",
+    "InitialClaims/SA",
   ],
   [
     "unemp",
@@ -161,7 +161,7 @@ const spec = [
     "Bio. USD",
     null,
     "Liquidität",
-    "Fed-Bilanz am Mittwoch abzüglich TGA-Wochendurchschnitt und ON RRP. Die Stichtage müssen exakt übereinstimmen.",
+    "Fed-Bilanz am Mittwoch abzüglich TGA-Schlussbestand und ON RRP. Die Stichtage müssen exakt übereinstimmen.",
   ],
   [
     "fedassets",
@@ -171,7 +171,7 @@ const spec = [
     null,
     "Zentralbankbilanz",
     "Konsolidierte Bilanzsumme der Federal Reserve am Mittwoch in Billionen US-Dollar.",
-    "WALCL",
+    "H.4.1",
   ],
   [
     "tga",
@@ -180,8 +180,8 @@ const spec = [
     "Mrd. USD",
     null,
     "Staatskonto",
-    "Durchschnittlicher Kontostand des US-Finanzministeriums bei der Fed für die Woche bis einschließlich Mittwoch.",
-    "WTREGEN",
+    "Tagesendbestand des US-Finanzministeriums bei der Fed. DTS Tabelle I, Millionen USD durch 1.000. Ohne übrige Staatskonten.",
+    "DTS-I",
   ],
   [
     "rrp",
@@ -445,9 +445,28 @@ const frequency = (id) =>
           "adjusted",
           "adjustedGrowth",
           "creditStress",
+          "fdStress",
+          "fdNC",
+          "fdNCO",
+          "fdCover",
+          "fdCRE",
+          "fdShort",
+          "fdLoans",
+          "fdGrowth",
+          "fdBanks",
+          "fdFail",
         ].includes(id)
       ? "Quartal"
-      : ["sahm", "pce", "unemp"].includes(id)
+      : [
+            "sahm",
+            "pce",
+            "unemp",
+            "payrolls",
+            "unemployed",
+            "participation",
+            "u6",
+            "m2",
+          ].includes(id)
         ? "Monat"
         : [
               "cot",
@@ -456,7 +475,9 @@ const frequency = (id) =>
               "nfcicredit",
               "liq",
               "fedassets",
-              "tga",
+              "claims4",
+              "continued",
+              "continued4",
               "claims",
             ].includes(id)
           ? "Woche"
@@ -473,7 +494,12 @@ function stale(id, row) {
   return (
     !row ||
     Math.floor(Date.now() / DAY) - Date.parse(row.date) / DAY >
-      { Tag: 7, Woche: 14, Monat: 75, Quartal: 190 }[frequency(id)]
+      {
+        Tag: 7,
+        Woche: ["continued", "continued4"].includes(id) ? 21 : 14,
+        Monat: 75,
+        Quartal: 190,
+      }[frequency(id)]
   );
 }
 function normalize(payload) {
@@ -496,9 +522,18 @@ function changeAt(rows, id, days) {
   const last = rows.at(-1);
   if (!last) return null;
   const target = Date.parse(last.date) - days * DAY;
+  if (id.startsWith("fd") && days) {
+    const year = Number(last.date.slice(0, 4)) - Math.round(days / 365);
+    const prev = rows.find((r) => r.date === year + last.date.slice(4));
+    return prev ? last.value - prev.value : null;
+  }
   const prev = days ? priorAt(rows, target) : rows.at(-2);
   if (
     !prev ||
+    (id.startsWith("fd") &&
+      Date.parse(last.date) - Date.parse(prev.date) > 93 * DAY) ||
+    (["claims", "continued", "claims4", "continued4"].includes(id) &&
+      Date.parse(last.date) - Date.parse(prev.date) !== (days || 7) * DAY) ||
     (cotCodes[id] &&
       Math.abs(target - Date.parse(prev.date) - (days ? 0 : 7 * DAY)) >
         3 * DAY) ||

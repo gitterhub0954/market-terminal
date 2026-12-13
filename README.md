@@ -1,10 +1,21 @@
-# Market Intelligence · V0.8.1
+# Market Intelligence · V0.8.2
 
 Persönliches, nichtkommerzielles Research-Dashboard auf GitHub Pages. Zeitverzögerte Daten, keine persönlichen Finanzdaten, Orders oder Handelssignale.
 
 **Vor dem Merge beachten** · Die produktive V0.8 kann bis zur Bereinigung weiterhin betroffen sein. Die Entwicklungsversion sperrt alle FRED- und ALFRED-Datenwege. [Bereinigungsplan, betroffene Dateien und Lauf-IDs](docs/cleanup-v081.md).
 
-## Änderungen gegenüber V0.8
+## V0.8.2 · Arbeitsmarkt, Liquidität und Kreditstress
+
+[Änderungen, Datenstände, Formeln, Rechte, Tests und neun Kontrollbilder](docs/v082/README.md) · [Quellenregistrierung](sources.py)
+
+- **Macro** zeigt nationale saisonbereinigte Erst- und Folgeanträge des U.S. Department of Labor, eigene Vierwochenschnitte und die Dynamik.
+- **Liquidity** trennt den TGA-Tagesendbestand aus dem Daily Treasury Statement der US Treasury und die Overnight-Reverse-Repos der New York Fed. Keine Aggregation ohne verifizierte Fed-Bilanz.
+- **Credit** trennt kurzfristigen Finanzmarktstress, strukturelle Kreditqualität und Zinsvolatilität. FDIC Quarterly Banking Profile und BankFind liefern Quartalswerte. Das neue experimentelle Strukturmodell bleibt außerhalb des Regime-Modells.
+- **Data Quality** weist fehlende BLS-, OFR- und Board-Freigaben aus. Der vollständige Kontrolllauf enthält 58 Reihen einschließlich Ableitungen. Die Modellabdeckung bleibt auf höchstens 15 % begrenzt.
+
+Der bisherige Produktionsworkflow ist auf GitHub manuell deaktiviert. Sein Zeitplan ist weiterhin konfiguriert. Bis zur Prüfung und Bereinigung der Altbestände keine früheren Veröffentlichungsjobs erneut starten.
+
+## Historischer Vergleich von V0.8.1 mit V0.8
 
 | Bereich | V0.8 | V0.8.1 |
 | --- | --- | --- |

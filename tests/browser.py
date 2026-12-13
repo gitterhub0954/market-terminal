@@ -59,6 +59,7 @@ def feed():
     import sources
     data['attempts']={job:dict(ids=ids,attempt=ago(0),success=ago(0),error=None) for job,ids in sources.JOBS.items()}
     data['series'].update(us2=daily,us30=daily,real5=daily)
+    data['series'].update(claims=weekly,continued=weekly,claims4=weekly,continued4=weekly,tga=daily,tga4=daily,rrp=daily,fdStress=fear[::13],**{k:weekly[::13] for k in sources.JOBS['qbp']+['fdFail','fdGrowth']})
     data['series']={k:v for k,v in data['series'].items() if sources.permitted(k)}
     data['origins']={k:sources.ORIGINS[k] for k in data['series']}
     return data
@@ -361,9 +362,9 @@ def check_model(page):
 
         ("Tag", "Index"): "DTWEXBGS",
         ("Woche", "Index"): "NFCI NFCICREDIT",
-        ("Woche", "Anträge"): "ICSA",
-        ("Woche", "Bio. USD"): "WALCL",
-        ("Woche", "Mrd. USD"): "WTREGEN",
+        ("Woche", "Anträge"): "InitialClaims/SA",
+        ("Woche", "Bio. USD"): "H.4.1",
+        ("Tag", "Mrd. USD"): "DTS-I",
         ("Monat", "%"): "DPCCRG LNS14000000",
         ("Monat", "PP"): "SAHMREALTIME",
         ("Quartal", "%"): "A055RC DRTSCILM DRBLACBS",
@@ -417,7 +418,13 @@ def test(browser, engine, w, h, url):
                 return r.fulfill(body='invalid', content_type='application/json')
             if mode[0] == 'missing':
                 return r.fulfill(status=503)
-            return r.fulfill(json=feed())
+            data=feed()
+            if mode[0]=="eta_failure":
+                for k in ("claims","claims4","continued","continued4"):
+                    del data["series"][k],data["origins"][k]
+                data["errors"]=["eta"]
+                data["attempts"]["eta"].update(error="ValueError",success=None)
+            return r.fulfill(json=data)
         if u==url+'fixture/shiller.csv':
             if LIVE:
                 raise AssertionError('No Shiller fetch permitted')
@@ -494,6 +501,37 @@ def test(browser, engine, w, h, url):
             page.click('dialog form button')
             check_composite(page,engine,w,h)
             check_proxy(page)
+        if tab in ("Macro","Liquidity","Credit"):
+            view={"Macro":"labour","Liquidity":"liquidity","Credit":"fdStress"}[tab]
+            root=page.locator("#"+view)
+            if LIVE:
+                root.screenshot(path=OUTPUT/f"build-{engine}-{w}-{view}.png")
+            if tab=="Macro" and LIVE and page.evaluate('!!snapshot.attempts.eta.error'):
+                assert not root.locator(".spark").count()
+                assert "Kein aktueller Vierwochenvergleich" in root.inner_text()
+                assert page.evaluate('labourIds.every(id=>directory().some(r=>r.id===id&&r.state===FAIL&&!r.n))')
+            elif tab=="Credit":
+                assert root.locator(".driver").count()==2
+                for n in (1,3,5):
+                    root.locator(f"[data-years='{n}']").click()
+                svg=root.locator(".score-plot svg")
+                if w<1300:
+                    svg.tap(position={"x":72,"y":50})
+                else:
+                    svg.click(position={"x":72,"y":50})
+                cursor=root.locator("time").inner_text()
+                for a,b in [(h,w),(w,h)]:
+                    page.set_viewport_size(dict(width=a,height=b))
+                    page.wait_for_function("()=>{const s=document.querySelector('#fdStress .score-plot svg');return Math.abs(s.getBoundingClientRect().width-s.viewBox.baseVal.width)<1}")
+                    fits()
+                    assert root.locator("time").inner_text()==cursor
+                root.locator("input").press("Home")
+                assert root.locator("time").inner_text() in root.locator(".score-drivers").inner_text()
+            else:
+                root.locator(".metric").first.click()
+                page.locator("dialog input").press("Home")
+                assert page.locator("dialog .chart").count()==1
+                page.click("dialog form button")
         if tab=="Credit":
             assert "quartalsweise" in page.inner_text("#creditStress")
             assert "deaktiviert" in page.inner_text("#creditStress").lower() and not page.locator("#creditStress svg").count()
@@ -529,6 +567,14 @@ def test(browser, engine, w, h, url):
             if LIVE:
                 page.evaluate('scrollTo(0,0)')
                 shot("quality")
+            assert page.evaluate("""() => {
+               const rows=directory()
+               const labourOK=labourIds.every(id=>rows.some(r=>r.id===id&&(snapshot.attempts.eta.error ? r.state===FAIL&&!r.n : r.n>0)))
+               return labourOK && ["fdCover","fdStress","tga","tga4"].every(k=>rows.some(r=>r.id===k&&r.n>0)) &&
+                     ["payrolls","unemp","m2","liq","fedassets"].every(k=>rows.some(r=>r.id===k&&r.state===OFF)) &&
+                     !completePair("fdStress",series.fdStress.at(-1),{...series,fdCover:[]}) &&
+                     regimeModel().coverage<=15
+            }""")
             page.fill("#quality input","BC_10YEAR")
             assert page.locator("#quality tbody tr").count()==1
             page.fill("#quality input","")
@@ -588,6 +634,15 @@ def test(browser, engine, w, h, url):
         page.wait_for_selector('#fng-chart svg')
     page.click('.metric[data-tab="Internals"]')
     assert page.is_visible('#cot-proxy svg')
+    if not LIVE:
+        mode[0]="eta_failure"
+        page.goto(url)
+        page.wait_for_selector('#status:text("Abruffehler: eta")')
+        page.click('nav [data-tab="Macro"]')
+        assert page.locator('#labour .metric svg.spark').count()==0
+        assert 'Kein aktueller Vierwochenvergleich' in page.inner_text('#labour')
+        assert page.evaluate('labourIds.every(id=>directory().some(r=>r.id===id&&r.state===FAIL&&!r.n))')
+        mode[0]="ok"
     page.goto(url+'local.html')
     requests = []
     page.on('request',lambda r:requests.append(r.url))

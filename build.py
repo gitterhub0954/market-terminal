@@ -18,6 +18,8 @@ from pathlib import Path
 from statistics import stdev
 from urllib.error import HTTPError
 
+import economy
+import feeds
 import analytics
 import positioning
 import sources as registry
@@ -39,11 +41,26 @@ def fetch(url):
     for attempt in range(2):
         if host in blocked:
             raise OSError("Throttled")
-        time.sleep(1.05 if host == "markets.newyorkfed.org" else 0.75)
+        time.sleep(1.05 if host in ("markets.newyorkfed.org", "www.fdic.gov") else 0.75)
         try:
             with urllib.request.build_opener(NoRedirect).open(
-                url, timeout=30
+                url,
+                data=urllib.parse.urlencode(
+                    dict(
+                        level="us",
+                        strtdate="2000",
+                        enddate=str(TODAY.year),
+                        final_yr=str(TODAY.year + 1),
+                        filetype="xml",
+                        submit="Submit",
+                    )
+                ).encode()
+                if url == registry.ETA
+                else None,
+                timeout=40,
             ) as response:
+                if url.endswith((".xlsx", ".pdf")):
+                    return response.read()
                 return response.read().decode("utf-8")
         except HTTPError as e:
             if e.code == 429:
@@ -82,7 +99,7 @@ def point(d, v):
 
 
 def liquidity(assets, treasury, repo):
-    """Align backward only, rejecting missing weeks. Output in trillion USD."""
+    """Legacy regression only. Never used with DTS. See economy.net_liquidity."""
 
     def lookup(rows):
         dates = [date.fromisoformat(x["date"]) for x in rows]
@@ -397,6 +414,14 @@ def permissions():
 
 def calculate(name, series):
     inputs = [series[k] for k in registry.DERIVED[name]]
+    if name == "fdStress":
+        return economy.structural(*inputs, TODAY)
+    if name in ("claims4", "continued4"):
+        return economy.weekly_average(*inputs, TODAY)
+    if name == "tga4":
+        return economy.four_weeks(*inputs, TODAY)
+    if name == "fdGrowth":
+        return analytics.annual_change(*inputs)
     if name == "fear":
         return analytics.fear(*inputs)
     if name == "adjustedGrowth":
@@ -414,6 +439,24 @@ def collect():
     series, attempts = {}, {}
 
     def load(job):
+        if job == "dts":
+            return {
+                "tga": [
+                    r
+                    for band in registry.CASH
+                    for r in economy.treasury_balance(
+                        json.loads(fetch(registry.cash_url(band[0]))), *band, TODAY
+                    )
+                ]
+            }
+        if job == "eta":
+            return feeds.claims(fetch, TODAY)
+        if job == "qbp":
+            return feeds.qbp(fetch, TODAY)
+        if job == "failures":
+            return {
+                "fdFail": feeds.failures(json.loads(fetch(registry.FAILURES)), TODAY)
+            }
         if job in registry.CURVES:
             return treasury(job)
         if job in registry.NIPA:
@@ -479,6 +522,25 @@ def collect():
 
 
 def report(data):
+    print(
+        "::notice::Official observations "
+        + " | ".join(
+            f"{k} {len(v)} {v[0]['date']} {v[-1]['date']} {v[-1]['value']:.5f}"
+            for k, v in data["series"].items()
+            if k.startswith("fd")
+            or k
+            in (
+                "tga",
+                "tga4",
+                "claims",
+                "claims4",
+                "continued",
+                "continued4",
+                "fed",
+                "rrp",
+            )
+        )
+    )
     lines = [
         f"{k} {len(rows)} {rows[0]['date']} {rows[-1]['date']}"
         for k, rows in data["series"].items()
@@ -553,9 +615,17 @@ def write_site(data, site=Path("_site_direct")):
         extra = {
             "cotGap": {"managers", "small", "funds"},
             "positioning": {"parts", "managers", "small", "vix"},
+            "fdStress": {"ranks", "parts", "readings", "available"},
             "fear": {"ranks", "parts", "readings", "available"},
         }
         keys = {"date", "value"} | extra.get(k, set())
+        if origin == "eta" and "published" in rows[-1]:
+            end = rows[-1]
+            pub = day(end["published"])
+            if not pub or not 1 <= (pub - day(end["date"])).days <= 14:
+                raise PermissionError("Invalid weekly publication")
+            end = {key: end[key] for key in end if key != "published"}
+            rows = [*rows[:-1], end]
         if any(set(r) != keys for r in rows):
             raise PermissionError("Unregistered field")
         for r in rows:

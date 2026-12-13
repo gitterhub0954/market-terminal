@@ -29,6 +29,10 @@ function browserAllowed(key) {
 }
 // Independent client allowlist. A legacy registry cannot authorize itself.
 const directJobs = {
+  dts: ["tga"],
+  eta: ["claims", "continued"],
+  failures: ["fdFail"],
+  qbp: ["fdNC", "fdNCO", "fdCover", "fdShort", "fdCRE", "fdLoans", "fdBanks"],
   nominal: ["us2", "us5", "us10", "us30"],
   real: ["real", "real5"],
   monthly: ["pce"],
@@ -58,6 +62,10 @@ const directJobs = {
   coin: ["btc", "ratio", "realized", "ma200", "drawdown", "mvrv"],
 };
 const jobProviders = {
+  dts: "dts",
+  eta: "labor",
+  qbp: "qbp",
+  failures: "failures",
   nominal: "treasury",
   real: "treasury",
   monthly: "bea",
@@ -152,8 +160,13 @@ function verifiedSnapshot(data) {
             Object.keys(r).every(
               (k) =>
                 k === "date" ||
+                (k === "published" &&
+                  jobFor(id) === "eta" &&
+                  r === data.series[id].at(-1) &&
+                  validDate(r.published) &&
+                  r.published > r.date) ||
                 k === "value" ||
-                (id === "fear"
+                (["fear", "fdStress"].includes(id)
                   ? ["parts", "ranks", "readings", "available"]
                   : id === "positioning"
                     ? ["parts", "managers", "small", "vix"]
@@ -167,6 +180,11 @@ function verifiedSnapshot(data) {
   );
 }
 const derived = {
+  claims4: ["claims"],
+  continued4: ["continued"],
+  tga4: ["tga"],
+  fdGrowth: ["fdLoans"],
+  fdStress: ["fdNCO", "fdCover"],
   liq: ["fedassets", "tga", "rrp"],
   ratevol: ["us10"],
   rateBasket: ["us2", "us5", "us10", "us30"],
@@ -217,6 +235,17 @@ const blockedIndicators = {
   ],
 };
 const openIndicators = [
+  ...[
+    "Gesamtindex",
+    "Credit",
+    "Funding",
+    "Equity Valuation",
+    "Safe Assets",
+    "Volatility",
+    "USA",
+    "Sonstige Industrieländer",
+    "Schwellenländer",
+  ].map((n) => ["Credit", "OFR FSI · " + n, "ofr"]),
   ...[
     "High Yield OAS",
     "Investment Grade OAS",
@@ -308,7 +337,9 @@ function directory() {
       jobs = attempts.filter((a) =>
         a.ids.some((k) => (derived[id] || [id]).includes(k)),
       );
-    const type = ["positioning", "fear", "creditStress"].includes(id)
+    const type = ["positioning", "fear", "fdStress", "creditStress"].includes(
+      id,
+    )
       ? "Composite"
       : [
             "liq",
@@ -326,13 +357,11 @@ function directory() {
         ? "Proxy"
         : derived[id] ||
             cotCodes[id] ||
-            ["drawdown", "ma200", "pce", "profits"].includes(id)
+            ["drawdown", "ma200", "pce", "profits", "fdFail"].includes(id)
           ? "Berechnung"
           : "Original";
     const state = disabled(id)
-      ? id === "claims"
-        ? OPEN
-        : OFF
+      ? OFF
       : jobs.some((a) => a.error)
         ? FAIL
         : !last
@@ -340,7 +369,7 @@ function directory() {
           : stale(id, last)
             ? OLD
             : (id === "positioning" && !currentPositioning(last, series)) ||
-                (["creditStress", "fear"].includes(id) &&
+                (["creditStress", "fdStress", "fear"].includes(id) &&
                   !completePair(id, last))
               ? PART
               : OK;
@@ -369,9 +398,11 @@ function directory() {
       vintage: "—",
       back: !last
         ? "—"
-        : cotCodes[id] || id === "fear"
-          ? "Berichtslag · revidierbar"
-          : "Revidierbar · Zeitpunkt offen",
+        : last.published
+          ? "Aktuelle Ausgabe · revidierbar"
+          : cotCodes[id] || id === "fear"
+            ? "Berichtslag · revidierbar"
+            : "Revidierbar · Zeitpunkt offen",
     });
   }
   const fg = fngRows || [];
@@ -468,7 +499,21 @@ function directory() {
         { freq: "Jahr" },
       );
   for (const [area, name, k] of openIndicators)
-    row("open" + name, name, area, [k], OPEN, k === "ice" ? OFF : OPEN);
+    row(
+      "open" + name,
+      name,
+      area,
+      [k],
+      OPEN,
+      ["ice", "ofr"].includes(k) ? OFF : OPEN,
+      k === "ofr"
+        ? {
+            freq: "Tag",
+            unit: name.endsWith("Gesamtindex") ? "Index" : "Beitrag",
+            back: "Gesperrt",
+          }
+        : {},
+    );
   for (const name of ["Bitcoin Ende 2027", "S&P 500 Ende 2027"])
     row(name, name, "Research", [], STATIC, STATIC, { back: "Ausgeschlossen" });
   const m = regimeModel();
@@ -553,7 +598,7 @@ function qualityView() {
  <div id="counts"></div>
  <details class="panel"><summary>Zählweise, Aktualität und Grenzen</summary>
  <p>Jede registrierte Reihe zählt einmal, auch wenn sie in mehreren Charts steht. Je Branche und Kennzahl zählt eine Reihe. Typen umfassen auch gesperrte Einträge. Widgets zählen pro Symbol bzw. Vergleichspaar. Angebunden sind aktuelle und veraltete Reihen mit Beobachtungen. Fehlversuche zählen je Abrufauftrag, unabhängig von betroffenen Reihen.</p>
- <p>Altersgrenzen ab Beobachtungsdatum in Tagen · täglich 7, wöchentlich 14, monatlich 75, quartalsweise 190. Lücken zählen fehlende Perioden zwischen erstem und letztem Wert. Bei Geschäftstagen ohne verifizierten Kalender, fehlender Historie und unbekannten Zeitpunkten steht —. Alle Zeiten UTC. Vintage ist ein Datenbankstand. Der tatsächliche Veröffentlichungszeitpunkt kann abweichen.</p>
+ <p>Altersgrenzen ab Beobachtungsdatum in Tagen · täglich 7, wöchentlich 14 (fortlaufende Anträge 21), monatlich 75, quartalsweise 190. Lücken zählen fehlende Perioden zwischen erstem und letztem Wert. Bei Geschäftstagen ohne verifizierten Kalender, fehlender Historie und unbekannten Zeitpunkten steht —. Alle Zeiten UTC. Vintage ist ein Datenbankstand. Der tatsächliche Veröffentlichungszeitpunkt kann abweichen.</p>
  <p>Der Snapshot kennt keine Folgeversuche außerhalb dieses Builds. Browserabrufe gelten für die Sitzung. Bei Ableitungen stehen letzter Versuch und ältester erfolgreicher Eingangsabruf. Ein Erfolg bestätigt keine lückenlose Historie.</p></details>
  <div class="q-filters"><input type="search" aria-label="Suchen" placeholder="Indikator oder Quelle …">
  ${choices("state", "Alle Status")}${choices("area", "Alle Bereiche")}${choices("type", "Alle Typen")}${choices("license", "Alle Lizenzen")}</div>
