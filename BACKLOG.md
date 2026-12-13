@@ -4,6 +4,8 @@ Zuerst bestehende Indikatoren validieren. Die Reihenfolge berücksichtigt analyt
 
 ## V0.8.4 · Validierung
 
+[Explorative Ergebnisse](research/v084/README.md) für CFTC, Realzins und FDIC liegen vor. Offen bleiben echte Point-in-Time-Tests und freigegebene Zielhistorien für US-Aktien und Anleihe-Gesamtrenditen. Die BTC-Ergebnisse lassen sich darauf nicht übertragen. Den Einmonatsbefund zum Realzinsniveau und BTC-Drawdown erst an einem neuen, vorab festgelegten Zeitraum prüfen.
+
 | Rang | Aufgabe und Ergebnis | Mehrwert | Aufwand | Machbarkeit |
 | --- | --- | --- | --- | --- |
 | 1 | Pro Reihe Beobachtung, erste belegte Verfügbarkeit, Revisionen, Lücken und zulässige Nutzung erfassen. Für Backtests geeignete und rein beschreibende Reihen trennen. | Hoch | Mittel | Hoch mit dem Datenverzeichnis |
