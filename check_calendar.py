@@ -32,24 +32,25 @@ def ss(k,url,pattern):
  return t
 
 
+
 if sys.argv[1]=='1':
- t=get('NY','www.newyorkfed.org/research/calendars/nationalecon_cal','text') or ''
- i=t.find('November 2026')
- emit('NYheading',' '.join(t[i-1700:i+840].split()))
- emit('NYdata',re.findall(r'[^"\'<> ]*nationalecon[^"\'<> ]*',t)[:15])
- t=get('NYMon','www.newyorkfed.org/markets/desk-operations','text') or ''
- emit('FOMClinks',[l[:280] for l in t.splitlines() if 'calendar' in l.lower() and 'fomc' in l.lower()][:3])
+ for tag in ['dec26','jan27','sep26']:
+  t=get('NY'+tag,'www.newyorkfed.org/research/calendars/i-'+tag+'.html','text') or ''
+  if t:
+   i=t.find('ts-article-title')
+   emit('NY'+tag,plain(t[i:])[:2200])
+   emit(tag+'FOMC',re.findall(r'.{0,80}(?:FOMC|Policy Statement|Initial Claims|Consumer Price Index|Employment Situation|NEXT MONTH).{0,120}',t)[:9])
 if sys.argv[1]=='2':
- t=get('EC','ec.europa.eu/eurostat/news/release-calendar','text') or ''
- i=t.find('eventsJson')
- emit('ECconfig',' '.join(t[i-680:i+1700].split()))
- emit('ECbody',plain(t)[-1550:])
- ss("ECfeed","ec.europa.eu/eurostat/o/calendars/eventsJson",r'.{5}')
+ import json
+ url='ec.europa.eu/eurostat/o/calendars/eventsJson?start=2026-12-13T00%3A00%3A00%2B01%3A00&end=2027-01-16T00%3A00%3A00%2B01%3A00&timeZone=Europe%2FLuxembourg'
+ t=get('EC',url,'text') or ''
+ emit('ECres',t[:1300])
+ if t:
+  a=json.loads(t)
+  emit('eurhits',[str(s)[:620] for s in a if re.search('inflation|unemploy|job vacancy|GDP|consumer price',str(s),re.I)][:6])
 if sys.argv[1]=='3':
- t=get('BEA','www.bea.gov/news/schedule/ics/online-calendar-subscription.ics','text') or ''
- emit('BEA',[s for s in re.findall(r'SUMMARY:(.*)',re.sub(r'\r?\n[ \t]','',t)) if re.search('GDP|Gross Domestic Product|Personal Income and Outlays',s) and '2027' in s][:15])
- t=get('ECB','www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html','text') or ''
- emit('ECBform',re.findall(r'<dt>\s*(\d\d/\d\d/\d{4})\s*</dt>\s*<dd>\s*(Governing [^<]*?Day 2[^<]*)',t)[:12])
- t=get('EUrobot','ec.europa.eu/robots.txt','text') or ''
- emit('EUrobot',[s for s in t.splitlines() if 'eurostat' in s])
+ t=get('ny','www.newyorkfed.org/research/calendars','text') or ''
+ emit('ny',re.findall(r'href="([^"]*(?:calendar|fomc)[^"]*)"',t,flags=re.I)[-20:])
+ t=get('ec','ec.europa.eu/eurostat/news/release-calendar','text') or ''
+ emit('euopts',[l.strip()[:200] for l in t.splitlines() if re.search(r'(?:timeZone:|isEuroindicator =|authorInclude =|authorExclude =|type = |theme = )',l)][-14:])
 
