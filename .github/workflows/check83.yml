@@ -10,6 +10,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: |
+          pip install xlrd==2.0.2
           python3 - <<'PY'
           import urllib.request as u, re, html, time, urllib.error, json
           class Strict(u.HTTPRedirectHandler):
@@ -19,7 +20,7 @@ jobs:
            try:
             with u.build_opener(Strict).open(u.Request('https://'+host+path,method='HEAD' if head else 'GET'),timeout=15) as f:
              pass
-             return f.read().decode(errors='replace')
+             return f.read() if path.endswith('.xls') else f.read().decode(errors='replace')
            except Exception as e:
             return 'HTTP'+str(getattr(e,'code',type(e).__name__))
             return ''
@@ -27,20 +28,19 @@ jobs:
            s=get(host,path)
            t=' '.join(html.unescape(re.sub('<[^>]*>',' ',re.sub('(?is)<(script|style).*?</\\1>','',s))).split())
            print('::notice::',path,t[:65],' / '.join(m.group() for m in re.finditer('(?i).{0,55}(?:'+regex+').{0,165}',t))[:2400])
-          def plain(s):
-           return ' '.join(html.unescape(re.sub('<[^>]*>',' ',re.sub('(?is)<(script|style).*?</\\1>','',s))).split())
-          s=plain(get('www.newyorkfed.org','/privacy/termsofuse'))
-          i=s.find('Content means')
-          print('::notice::',s[i:i+2500])
-          i=s.find('Use Restrictions',i)
-          print('::notice::',s[i:i+2300])
-          s=plain(get('www.newyorkfed.org','/markets/reference-rates/sofr'))
-          print('::notice::',s[-2400:])
-          terms('www.govinfo.gov','/help/econi','data|files|public|pdf|granule')
-          terms('www.govinfo.gov','/developers','bulk|api key|downloads|access')
-          print('::notice::',[(p,get('www.govinfo.gov',p,True)) for p in ['/content/pkg/ECONI-2026-10/pdf/ECONI-2026-10-Pg11.pdf','/content/pkg/ECONI-2026-10/html/ECONI-2026-10-Pg11.htm','/metadata/granule/ECONI-2026-10/ECONI-2026-10-Pg11/mods.xml']])
-          s=get('apps.bea.gov','/national/Release/TXT/NipaDataM.txt')
-          print('::notice::',[(k,s.count(k+',')) for k in ['DPCERG','DPCCRG','A576RC','A065RC','A067RC']])
-          terms('www.imf.org','/en/about/copyright','third.party|reproduction|data')
-          terms('www.imf.org','/en/about/terms-of-use','third.party|reproduction|data')
+          import xlrd
+          def sheet(issue,n):
+           k='ECONI-'+issue
+           raw=get('www.govinfo.gov',f'/content/pkg/{k}/xls/{k}-Pg{n}.xls')
+           if type(raw)!=bytes or not raw.startswith(b'\xd0\xcf'):print('::notice::',issue,n,str(raw)[:46]);return
+           return xlrd.open_workbook(file_contents=raw).sheet_by_index(0)
+          for n in [10,11,12,13,14,15,27,28]:
+           s=sheet('2026-10',n)
+           if s:
+            print('::notice::',n,s.nrows,s.ncols,' '.join(' '.join(str(x) for x in s.row_values(i) if x and type(x)==str) for i in [*range(9),*range(s.nrows-5,s.nrows)]).strip()[:990])
+          t=' '.join(html.unescape(re.sub('<[^>]*>',' ',get('www.newyorkfed.org','/privacy/termsofuse'))).split())
+          i=t.find('If you offer a product')
+          print('::notice::',t[i:i+1650])
+          q=get('markets.newyorkfed.org','/api/rates/secured/sofr/search.json?startDate=2026-11-01&endDate=2026-12-01')
+          print('::notice::',list(json.loads(q)['refRates'][0]) if q.startswith('{') else q[:15])
           PY
