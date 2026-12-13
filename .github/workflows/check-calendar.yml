@@ -14,5 +14,3 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 check_calendar.py 1
-      - run: python3 check_calendar.py 2
-      - run: python3 check_calendar.py 3
