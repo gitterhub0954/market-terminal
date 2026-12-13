@@ -34,13 +34,11 @@ jobs:
            raw=get('www.govinfo.gov',f'/content/pkg/{k}/xls/{k}-Pg{n}.xls')
            if type(raw)!=bytes or not raw.startswith(b'\xd0\xcf'):print('::notice::',issue,n,str(raw)[:46]);return
            return xlrd.open_workbook(file_contents=raw).sheet_by_index(0)
-          for n in [10,11,12,13,14,15,27,28]:
+          for n in [11,14,15,26,29,30]:
            s=sheet('2026-10',n)
            if s:
-            print('::notice::',n,s.nrows,s.ncols,' '.join(' '.join(str(x) for x in s.row_values(i) if x and type(x)==str) for i in [*range(9),*range(s.nrows-5,s.nrows)]).strip()[:990])
-          t=' '.join(html.unescape(re.sub('<[^>]*>',' ',get('www.newyorkfed.org','/privacy/termsofuse'))).split())
-          i=t.find('If you offer a product')
-          print('::notice::',t[i:i+1650])
-          q=get('markets.newyorkfed.org','/api/rates/secured/sofr/search.json?startDate=2026-11-01&endDate=2026-12-01')
-          print('::notice::',list(json.loads(q)['refRates'][0]) if q.startswith('{') else q[:15])
+            print('::notice::',n,' / '.join(str(i)+' '+str([(j,' '.join(str(x).split())) for j,x in enumerate(s.row_values(i)) if x and type(x)==str]) for i in [*range(5),*range(s.nrows-4,s.nrows)])[:1330], 'periods',[(i,str(s.cell_value(i,0)).strip()[:18],s.cell_type(i,1)) for i in range(13,s.nrows-3)])
+          for issue in ['2026-12','2026-11','2020-12','2022-12']:
+           s=sheet(issue,26)
+           if s:print('::notice::',issue,s.nrows,s.ncols,[(j,str(x)[:67]) for i in range(5) for j,x in enumerate(s.row_values(i)) if x and type(x)==str],[(i,str(s.cell_value(i,0)).strip()[:18]) for i in range(12,s.nrows-3)])
           PY
