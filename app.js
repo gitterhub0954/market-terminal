@@ -338,6 +338,7 @@ function decisionView() {
     })
     .join("");
   return `<div class="briefs">${assetBrief(true)}${assetBrief(false)}</div>
+    ${calendarView(true)}
     <div class="brief-head"><h2>Global Macro · gemeinsamer Kontext</h2><button data-tab="Macro">Vertiefen →</button></div>
     <div class="context-grid">${context}</div>
     <p class="context-note"><span class="tag">EINORDNUNG</span> ${macro}</p>
@@ -410,6 +411,9 @@ function render() {
     case "Rotation":
       c.innerHTML =
         "<h2>Sektor- und Faktorrotation</h2>" + rotationShell() + sectorGrid();
+      break;
+    case "Calendar":
+      c.innerHTML = calendarView();
       break;
     case "Strategy":
       c.innerHTML = strategyView();
@@ -535,7 +539,7 @@ async function load() {
     const ts = Number.isFinite(+stamp)
       ? stamp.toISOString().slice(0, 16).replace("T", " ") + " UTC"
       : "unbekannt";
-    if (data.version !== "0.8.6" || !data.ids || !data.sources)
+    if (data.version !== "0.8.7" || !data.ids || !data.sources)
       throw Error("Falscher Snapshot");
     const accepted = Object.fromEntries(
       Object.entries(clean).filter(

@@ -134,6 +134,7 @@ function verifiedSnapshot(data) {
     Object.keys(data).every((k) =>
       [
         "schema",
+        "calendar",
         "series",
         "sources",
         "ids",
@@ -744,11 +745,20 @@ function sourceDetails(rows) {
       const attempts = Object.entries(snapshot.attempts).filter(([, v]) =>
         v.ids.some((id) => snapshot.ids[id]?.includes(k)),
       );
-      const stats = attempts
-        .map(
-          ([id, v]) => id + " · " + (v.error || "OK") + " " + stamp(v.attempt),
-        )
-        .join(" / ");
+      const calendar = snapshot.calendar?.[k];
+      const stats = calendar
+        ? "Calendar · " +
+          ({ ok: "OK", partial: "Unvollständig", error: "Abruffehler" }[
+            calendar.state
+          ] || "Unbekannt") +
+          " · Snapshot " +
+          stamp(snapshot.updated)
+        : attempts
+            .map(
+              ([id, v]) =>
+                id + " · " + (v.error || "OK") + " " + stamp(v.attempt),
+            )
+            .join(" / ");
       return `<details class="panel"><summary>${esc(p.provider + " · " + p.owner)} · ${p.status}</summary>
  <p>${esc(p.license)} · geprüft ${p.checked} · ${p.cost} € zusätzlich · ${esc(p.limits)}</p>
  <p><a href="${esc(p.url)}" rel="noreferrer">Originalquelle</a> ${p.terms.map((u, i) => ` · <a href="${esc(u)}" rel="noreferrer">Bedingungen ${i + 1}</a>`).join("")}</p>

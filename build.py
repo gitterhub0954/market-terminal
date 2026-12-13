@@ -1,5 +1,7 @@
 """Static site from direct, allowlisted feeds only."""
 
+import base64
+import hashlib
 import re
 from copy import deepcopy
 import csv
@@ -20,6 +22,7 @@ from urllib.error import HTTPError
 
 import economy
 import economic_tables
+import economic_calendar
 import feeds
 import analytics
 import positioning
@@ -643,6 +646,7 @@ ASSETS = (
     "providers.js",
     "quality.js",
     "strategy.js",
+    "calendar.js",
     "app.js",
     "style.css",
     "proxy.js",
@@ -652,8 +656,21 @@ ASSETS = (
 )
 
 
+def version_assets(html, site):
+    """Fingerprint the exact published bytes, including local CSV page assets."""
+    def reference(match):
+        attr, name = match.groups()
+        if name not in ASSETS:
+            raise PermissionError("Unknown asset")
+        digest = hashlib.sha256((site / name).read_bytes()).digest()
+        integrity = base64.b64encode(digest).decode("ascii")
+        return f'{attr}="{name}?v={digest.hex()[:20]}" integrity="sha256-{integrity}"'
+
+    return re.sub(r'(src|href)="([^"]+\.(?:js|css))"', reference, html)
+
+
 def write_site(data, site=Path("_site_direct")):
-    if set(data) != {
+    if set(data) - {"calendar"} != {
         "series",
         "attempts",
         "origins",
@@ -668,7 +685,9 @@ def write_site(data, site=Path("_site_direct")):
         raise PermissionError("Origin mismatch")
     if data["errors"] != [k for k, a in data["attempts"].items() if a["error"]]:
         raise PermissionError("Invalid diagnostics")
-    datetime.fromisoformat(data["updated"])
+    updated = datetime.fromisoformat(data["updated"])
+    if "calendar" in data:
+        economic_calendar.validate(data["calendar"], updated)
     for job, info in data["attempts"].items():
         if (
             job not in registry.JOBS
@@ -753,7 +772,10 @@ def write_site(data, site=Path("_site_direct")):
         if any(token in text for token in registry.DENIED_ASSET_TOKENS):
             raise PermissionError("Blocked static reference")
     for name in ASSETS:
-        shutil.copyfile(name, site / name)
+        if not name.endswith(".html"):
+            shutil.copyfile(name, site / name)
+    for name in ("index.html", "local.html"):
+        (site / name).write_text(version_assets(Path(name).read_text(), site))
     payload = json.dumps(
         data, allow_nan=False, separators=(",", ":"), ensure_ascii=False
     )
@@ -771,6 +793,9 @@ def build():
     data = collect()
     if not data["series"]:
         raise SystemExit("No usable direct data")
+    data["calendar"] = economic_calendar.collect(
+        fetch, datetime.fromisoformat(data["updated"])
+    )
     write_site(data)
     report(data)
     print(f"::notice::Build seconds {time.monotonic() - start:.1f}")

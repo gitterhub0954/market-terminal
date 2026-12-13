@@ -1782,3 +1782,54 @@ footer {
   #strategy .ranges { display: grid; grid-template-columns: repeat(4, 1fr); }
   #strategy .ranges button { font-size: 12px; padding-inline: 2px; }
 }
+
+/* Economic Calendar */
+.release-controls, .release-controls > div {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+.release-controls { margin: 0 0 12px; }
+.release-controls label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.release-controls select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 9px;
+  border-radius: 8px;
+  min-height: 42px;
+}
+.release-grid { display: grid; gap: 8px; }
+.compact .release-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.release {
+  display: grid;
+  grid-template-columns: 128px 1fr auto;
+  align-items: start;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.release time { font-variant-numeric: tabular-nums; font-size: 14px; }
+.release time strong { display: block; margin-top: 4px; color: var(--blue); }
+.release h3 { margin: 3px 0 5px; font-size: 16px; }
+.release p { margin: 0 0 5px; font-size: 14px; }
+.release a { font-size: 13px; }
+.tier-1 small span { color: var(--green); font-weight: 600; }
+.tier-2 small span { color: var(--blue); }
+#releases > small { display: block; margin-top: 8px; }
+.compact .release { grid-template-columns: 1fr; gap: 6px; }
+.compact .release time strong { display: inline; margin-left: 5px; }
+@media (max-width: 760px) {
+  .compact .release-grid { grid-template-columns: 1fr; }
+  .release, .compact .release { grid-template-columns: 1fr auto; gap: 6px; }
+  .release time strong { display: inline; margin-left: 4px; }
+  .release a { grid-column: 2; grid-row: 1; }
+  .release > div { grid-column: 1/-1; }
+  .release-controls > div { width: 100%; }
+  .release-controls label { flex: 1; }
+}
