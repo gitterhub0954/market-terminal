@@ -1,6 +1,6 @@
 # Bestehende Entscheidungen
 
-Stand der Anwendung V0.8.8. Historische Berichte erklären frühere Entscheidungen. Maßgeblich für den zulässigen Betrieb ist die aktuelle [Quellenregistrierung](sources.py).
+Stand der Anwendung „V0.8.8 – Chart Usability & Mobile Optimization“. Historische Berichte erklären frühere Entscheidungen. Maßgeblich für den zulässigen Betrieb ist die aktuelle [Quellenregistrierung](sources.py).
 
 ## Decision Dashboard
 
@@ -8,11 +8,6 @@ Stand der Anwendung V0.8.8. Historische Berichte erklären frühere Entscheidung
 - **Getrennter Informationsfluss.** Global Macro liefert gemeinsame Zins-, Konjunktur-, Liquiditäts- und Kreditdaten. Equities nutzt Aktienindex- und Volatilitätsfutures. Crypto nutzt Bitcoin, CME-Bitcoin-Futures und die separate Krypto-Stimmungsanzeige. Ein neuer Bitcoin-Bericht bestimmt nicht die Aktualität eines Aktienmodells.
 - **Vergleiche.** Tagesreihen werden mit dem exakten Kalendertag der Vorwoche verglichen. CFTC-Vergleiche nutzen die vorherige Berichtswoche mit der bestehenden Feiertagstoleranz. Kursänderungen sind relativ, Zinsänderungen in Prozentpunkten und Spreadänderungen in Rangpunkten. Bei Datenlücken entfällt der jeweilige Vergleich.
 - **Evidenz.** Messwerte und regelbasierte Einordnungen sind getrennt. Das experimentelle Regime-Modell, statische Arbeitshypothesen und das Datenverzeichnis liegen unter Research. Fehlende Evidenz begründet keine Handlungsaufforderung.
-
-## Analyst Thesis Tracker
-
-- **Trennung.** Der [Tracker](theses.js) speichert nur manuelle Versionen mit Quelldatum, Erfassungszeit und eigener Beurteilung. Keine Marktwerte im lokalen Journal. Bei gleichzeitigen Änderungen desselben Eintrags wird ein veralteter Schreibversuch abgewiesen.
-- **Heutige Evidenz.** Die vier Standardhorizonte verwenden dieselben Vergleiche wie Strategy. Bei fallender Kursrichtung tauschen unterstützende und widersprechende Faktoren die Seiten. Ohne Richtung bleibt der Vergleich beschreibend. Freie Zeiträume erhalten keine ersatzweise Zuordnung. Kein Rückschluss auf damalige Datenstände oder Zielerreichung.
 
 ## Investment Strategy
 

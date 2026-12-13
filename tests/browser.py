@@ -19,7 +19,7 @@ NAV = {
     'Global Macro': ['Macro', 'Liquidity', 'Credit', 'Markets'],
     'Equities': ['Internals', 'Indices', 'Volatility', 'Fundamentals', 'Rotation'],
     'Crypto': ['Crypto'],
-    'Strategy': ['Strategy'], 'Theses': ['Theses'],
+    'Strategy': ['Strategy'],
     'Research': ['Research', 'Data Quality'],
 }
 LIVE = '--built' in sys.argv
@@ -385,86 +385,6 @@ def check_calendar(page, shot, fits):
         return calendarData(d,now).events.length===0;
     }""")
 
-
-
-def check_theses(page, shot, fits):
-    root=page.locator('#theses')
-    root.get_by_text('Noch keine Thesen').wait_for()
-    root.locator('[data-create]').click()
-    author=root.locator('[name=analyst]')
-    root.locator('[data-fenofolio]').click()
-    assert author.input_value()=='Fenofolio'
-    for field in ('source','date','thesis','forecast','horizon'):
-        assert root.locator(f'[name={field}]').input_value()==''
-    fits()
-    shot('thesis-form')
-    root.locator('[name=horizon]').select_option('other')
-    assert root.locator('[name=period]').is_visible()
-    assert root.locator('[name=period]').evaluate('el=>el.required')
-    root.locator('[name=period]').fill('Freier Zeitraum')
-    assert page.evaluate('''() => !thesisEvidence({asset:"equities",direction:"up",horizon:"other"}).includes("data-id=")''')
-    # Never attribute fixture text to a real analyst.
-    author.fill('Testperson')
-    for key,value in dict(source='javascript:alert(1)',date=ago(2),
-                          thesis='<i>Testthese</i>',forecast='Test A').items():
-        root.locator(f'[name={key}]').fill(value)
-    for key,value in dict(asset='bitcoin',direction='up',horizon='6m').items():
-        root.locator(f'[name={key}]').select_option(value)
-    assert root.locator('[name=period]').input_value()==''
-    save=root.locator('[type=submit]')
-    save.click()
-    card=root.locator('.thesis-card')
-    card.wait_for()
-    assert '<i>Testthese</i>' in card.inner_text() and not card.locator('i, a').count()
-    assert card.locator('[data-id=btc]').count()==1
-    assert not card.locator('[data-id=posAbove40]').count()
-    before=card.locator('[data-side]:has([data-id=btc])').get_attribute('data-side')
-    assert before in ('support','counter')
-    card.locator('[data-revise]').click()
-    root.locator('[name=date]').fill(ago(1))
-    root.locator('[name=source]').fill('https://example.invalid/test')
-    root.locator('[name=forecast]').fill('Test B')
-    root.locator('[name=direction]').select_option('down')
-    root.locator('[name=status]').select_option(label='In Prüfung')
-    root.locator('[name=note]').fill('Test der neuen Einschätzung')
-    save.click()
-    card.wait_for()
-    assert card.locator('[data-side]:has([data-id=btc])').get_attribute('data-side')!=before
-    fits()
-    shot('theses')
-    page.reload()
-    page.wait_for_selector('#status:text("Reihen")')
-    page.click('[data-tab=Theses]')
-    card.wait_for()
-    assert 'Test B' in card.inner_text() and 'In Prüfung' in card.inner_text()
-    assert card.locator('a').get_attribute('rel')=='noopener noreferrer'
-    assert page.evaluate('''async () => {
-        const [item]=await thesisStore();
-        if(item.versions.length!==2 || item.versions.some(v=>Object.keys(v).some(k=>
-          !thesisFields.includes(k) && k!=="saved")))return false;
-        try {
-            await thesisStore({id:item.id,count:1,revision:item.versions[0]});
-            return false;
-        } catch {return (await thesisStore())[0].versions.length===2}
-    }''')
-    card.locator('.thesis-history summary').click()
-    assert 'Test A' in card.inner_text() and 'Offen' in card.inner_text()
-    assert page.evaluate("""() => {
-        const v={asset:'equities',direction:'open',horizon:'6m'};
-        const html=thesisEvidence(v);
-        if(html.includes('data-side="support"') || html.includes('data-id="btc"') ||
-           !html.includes('data-id="posAbove40"'))return false;
-        const saved=series;
-        try {
-            series={};
-            const missing=thesisEvidence({...v,direction:'down'});
-            return missing.includes('Fehlend') && !missing.includes('data-id=');
-        } finally {series=saved}
-    }""")
-    fits()
-    page.once('dialog',lambda dialog:dialog.accept())
-    card.locator('[data-remove]').click()
-    root.get_by_text('Noch keine Thesen').wait_for()
 
 
 def check_tv(page, shot, fits):
@@ -1009,8 +929,6 @@ def test(browser, engine, w, h, url):
                 shot('bitcoin')
         if tab == 'Strategy':
             check_strategy(page, shot, fits)
-        if tab == 'Theses' and not LIVE:
-            check_theses(page, shot, fits)
         if tab == 'Research':
             assert 'Gesamtscore: —' in page.inner_text('#content')
             assert 'Forecast Tracker' in page.inner_text('#content')

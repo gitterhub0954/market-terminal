@@ -224,7 +224,6 @@ const sections = {
   Equities: ["Internals", "Indices", "Volatility", "Fundamentals", "Rotation"],
   Crypto: ["Crypto"],
   Strategy: ["Strategy"],
-  Theses: ["Theses"],
   Research: ["Research", "Data Quality"],
 };
 const viewNames = {

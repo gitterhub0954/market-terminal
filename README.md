@@ -1,12 +1,8 @@
-# Market Intelligence · V0.8.8
+# Market Intelligence · V0.8.8 – Chart Usability & Mobile Optimization
 
 Persönliches, nichtkommerzielles Decision Dashboard für Tagesanalysen und wöchentliche Strategieentscheidungen. Zeitverzögerte Daten, keine persönlichen Finanzdaten, Orders oder Handelssignale.
 
 **Overview** trennt Aktien und Krypto. **Global Macro** liefert den gemeinsamen Kontext. Unter **Equities** beginnt die Analyse mit dem CFTC-Rangspread, unter **Crypto** mit Bitcoin und den On-Chain-Daten. **Research** enthält den Market Regime Score und Data Quality. **Strategy** vergleicht Aktien und Bitcoin für eine Woche sowie einen, sechs und zwölf Monate. Der Schwerpunkt liegt auf sechs Monaten. Fakten lassen sich im Chart nachprüfen. Die Szenarien bleiben unvalidierte Hypothesen. [Methodik](DECISIONS.md) · [Roadmap](ROADMAP.md)
-
-**Theses** erfasst eigene Notizen zu Analystenaussagen. „Fenofolio“ füllt nur den Namen aus. Gib Quelle, Datum, These, Prognose, Anlageklasse und Horizont an. „Neu beurteilen“ ergänzt eine begründete Version. Frühere Einschätzungen bleiben aufklappbar. Nur das aktuelle Urteil erhält die heutigen Strategy-Vergleiche. Keine Videoanalyse.
-
-Die Einträge liegen unverschlüsselt in IndexedDB im jeweiligen Browserprofil. Keine Synchronisation oder Sicherung im Repository. Andere Nutzer desselben Profils und Skripte derselben Webherkunft können darauf zugreifen. Beim Löschen der Websitedaten gehen die Einträge verloren.
 
 **TradingView** lässt sich im selben Fenster vergrößern. „Schließen“ bringt den Chart in seine vorherige Größe zurück. Das Terminal liest keine Widget-Werte aus.
 

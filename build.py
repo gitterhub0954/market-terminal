@@ -646,7 +646,6 @@ ASSETS = (
     "providers.js",
     "quality.js",
     "strategy.js",
-    "theses.js",
     "calendar.js",
     "app.js",
     "style.css",

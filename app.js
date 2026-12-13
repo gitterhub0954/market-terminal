@@ -416,9 +416,6 @@ function render() {
     case "Calendar":
       c.innerHTML = calendarView();
       break;
-    case "Theses":
-      mountTheses(c);
-      break;
     case "Strategy":
       c.innerHTML = strategyView();
       break;
