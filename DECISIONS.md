@@ -1,6 +1,13 @@
 # Bestehende Entscheidungen
 
-Stand der Anwendung V0.8.3. Historische Berichte erklären frühere Entscheidungen. Maßgeblich für den zulässigen Betrieb ist die aktuelle [Quellenregistrierung](sources.py).
+Stand der Anwendung V0.8.5. Historische Berichte erklären frühere Entscheidungen. Maßgeblich für den zulässigen Betrieb ist die aktuelle [Quellenregistrierung](sources.py).
+
+## Decision Dashboard
+
+- **Täglich und wöchentlich.** Overview stellt die jüngsten überprüften Werte und ihre Veränderung dar. Die vertiefte Wochenanalyse erfolgt je Anlageklasse. Strategy und Theses bleiben bis zum fachlichen Ausbau deaktiviert.
+- **Getrennter Informationsfluss.** Global Macro liefert gemeinsame Zins-, Konjunktur-, Liquiditäts- und Kreditdaten. Equities nutzt Aktienindex- und Volatilitätsfutures. Crypto nutzt Bitcoin, CME-Bitcoin-Futures und die separate Krypto-Stimmungsanzeige. Ein neuer Bitcoin-Bericht bestimmt nicht die Aktualität eines Aktienmodells.
+- **Vergleiche.** Tagesreihen werden mit dem exakten Kalendertag der Vorwoche verglichen. CFTC-Vergleiche nutzen die vorherige Berichtswoche mit der bestehenden Feiertagstoleranz. Kursänderungen sind relativ, Zinsänderungen in Prozentpunkten und Spreadänderungen in Rangpunkten. Bei Datenlücken entfällt der jeweilige Vergleich.
+- **Evidenz.** Messwerte und regelbasierte Einordnungen sind getrennt. Das experimentelle Regime-Modell, statische Arbeitshypothesen und das Datenverzeichnis liegen unter Research. Fehlende Evidenz begründet keine Handlungsaufforderung.
 
 ## Architektur und Compliance
 

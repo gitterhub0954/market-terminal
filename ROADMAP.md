@@ -1,11 +1,15 @@
-# Roadmap
+# Roadmap · Persönliche Entscheidungsunterstützung
 
-| Version | Ziel | Woran wir den Abschluss erkennen |
+Das Terminal unterstützt tägliche Kurzanalysen und wöchentliche Strategieentscheidungen. Die gemeinsame Makrolage liefert Kontext. Aktien und Krypto behalten eigene Daten, Zielgrößen und Einschätzungen.
+
+| Etappe | Ziel | Prüfkriterium |
 | --- | --- | --- |
-| V0.8.4 | Backtesting und Validierung bestehender Indikatoren | Reproduzierbare Tests zeigen je Indikator, welche Aussagen die damalige Datenlage trägt und wo die Evidenz fehlt. |
-| V0.8.5 | Relevante Datenlücken gezielt schließen | Die wichtigsten in der Validierung belegten Lücken sind mit zulässigen Quellen geschlossen oder mit Grund zurückgestellt. |
-| V0.9 | Modellkalibrierung | Gewichte und Schwellen sind begründet und an zurückgehaltenen Zeiträumen gegen eine einfache Referenz geprüft. |
-| V0.9.1 | Automatisierte Marktinterpretation | Jede Aussage lässt sich auf Messwerte, Zeitstand und Modellabdeckung zurückführen. Fehlende Evidenz bleibt sichtbar. |
-| V1.0 | Konsolidiertes, validiertes Market Terminal | Datenwege, validierte Modelle und Darstellung sind konsistent dokumentiert und die Release-Regression ist bestanden. |
+| V0.8.4 | Empirische Validierung | Prüfpläne, Stichproben, Datenstände und Grenzen sind je Zielmarkt reproduzierbar. |
+| V0.8.5 | Decision Dashboard | Overview erklärt beobachtete Veränderungen getrennt nach Anlageklasse. Details und Quellen sind erreichbar. Research bündelt Modell, Hypothesen und Datenqualität. |
+| Danach · Strategy | Wöchentliche Lagebeurteilung | Veränderungen, Widersprüche und offene Fragen je Anlageklasse lassen sich für die Woche überprüfen. Abwarten bleibt möglich. |
+| Danach · Theses | Überprüfbare Investmentthesen | Herkunft, Datum, Horizont, Gegenargumente und Kriterien für eine Neubewertung sind nachvollziehbar. |
+| V0.9 | Modellkalibrierung | Nur bei geeigneter Evidenz je Zielmarkt und unabhängigen Testzeiträumen. |
+| V0.9.1 | Automatisierte Interpretation | Jede Aussage verweist auf Beobachtungen, Stichtag und Unsicherheit. |
+| V1.0 | Konsolidiertes Entscheidungssystem | Tages- und Wochenablauf sind validiert, Datenrechte und Regression geprüft. |
 
-Die [priorisierten Aufgaben](BACKLOG.md) beginnen mit der Prüfung vorhandener Indikatoren. Die [Methodenentscheidungen](DECISIONS.md) gelten auch für spätere Ausbaustufen.
+Strategy und Theses haben noch keinen festen Liefertermin. [Backlog](BACKLOG.md) · [Entscheidungen](DECISIONS.md)

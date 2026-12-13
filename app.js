@@ -202,37 +202,175 @@ function scrub(e) {
 document.addEventListener("pointermove", scrub);
 document.addEventListener("pointerdown", scrub);
 const grid = (items) => `<div class="grid">${items.map(card).join("")}</div>`;
-const overview = [
-  "us10",
-  "real",
-  "liq",
-  "tight",
-  "cotGap",
-  "cpRisk",
-  "fed",
-  "curve",
-  "late",
-  "btc",
-  "adjustedGrowth",
-  "pce",
-  "be5",
-  "claims",
-  "usd",
-];
+// Decision summaries use only the last verified snapshot. No widget values.
+function weeklyFact(id) {
+  const rows = series[id] || [],
+    last = currentReading(id);
+  if (
+    !last ||
+    !receipt(id, snapshot) ||
+    (id === "cotGap" && !latestPair(last)) ||
+    (id === "btc" && last.value <= 0)
+  )
+    return null;
+  let delta = null;
+  if (id === "cotGap") delta = spreadChange(rows);
+  else if (cotCodes[id]) delta = changeAt(rows, id, 0);
+  else {
+    const target = Date.parse(last.date) - 7 * DAY;
+    const base = rows.find((r) => Date.parse(r.date) === target);
+    if (id === "btc") {
+      if (base?.value > 0) delta = 100 * (last.value / base.value - 1);
+    } else if (base) delta = last.value - base.value;
+  }
+  return { ...last, delta, previous: rows.at(-2) };
+}
+
+function comparison(id, fact) {
+  if (fact?.delta == null) return "Kein Wochenvergleich";
+  const delta = Number(fact.delta.toFixed(id === "cotGap" ? 1 : 2));
+  const unit = id === "btc" ? "%" : find(id)[3] === "%" ? "PP" : find(id)[3];
+  return (
+    (delta > 0 ? "+" : "") +
+    fmt(delta, unit) +
+    (cotCodes[id] ? " zur Vorwoche" : " in 7 Tagen")
+  );
+}
+
+function explainSpread(fact) {
+  const ranks = `Asset Manager ${rankLabel("managers", fact.managers)}, nicht meldepflichtige Teilnehmer ${rankLabel("small", fact.small)}.`;
+  if (fact.delta === null || !fact.previous) return ranks;
+  if (Math.round(fact.delta * 10) === 0)
+    return ranks + " Der Spread blieb gerundet stabil.";
+  const prior = fact.previous;
+  const a = fact.managers - prior.managers,
+    b = fact.small - prior.small;
+  // Contributions to the change in A − B are ΔA and −ΔB.
+  const source =
+    Math.abs(Math.abs(a) - Math.abs(b)) < 1e-8
+      ? "Beide Gruppen trugen gleich stark dazu bei."
+      : Math.abs(a) > Math.abs(b)
+        ? `Ausschlaggebend war der ${a > 0 ? "höhere" : "niedrigere"} Rang der Asset Manager.`
+        : `Ausschlaggebend war der ${b > 0 ? "höhere" : "niedrigere"} Rang der nicht meldepflichtigen Teilnehmer.`;
+  return `${ranks} Der Spread ${fact.delta > 0 ? "stieg" : "sank"}. ${source}`;
+}
+
+function explainBitcoin(fact, positions) {
+  if (fact.delta === null)
+    return "Der Vergleichskurs vor sieben Tagen fehlt. Die Wochenrichtung bleibt offen.";
+  const previous = fact.previous;
+  const daily =
+    previous?.value > 0 &&
+    Date.parse(fact.date) - Date.parse(previous.date) === DAY
+      ? Number((100 * (fact.value / previous.value - 1)).toFixed(2))
+      : null;
+  const week = Number(fact.delta.toFixed(2));
+  let text =
+    week === 0
+      ? "Bitcoin blieb auf Wochensicht gerundet stabil."
+      : `Bitcoin liegt im Wochenvergleich im ${week > 0 ? "Plus" : "Minus"}.`;
+  if (daily !== null) {
+    text +=
+      ` Zum Vortag ${daily > 0 ? "+" : ""}${fmt(daily, "%")}` +
+      (daily * week < 0 ? " gegen die Wochenrichtung." : ".");
+  }
+  if (positions?.delta != null) {
+    const move = Number(positions.delta.toFixed(2));
+    text += ` Der Nettoanteil der Asset Manager ${move > 0 ? "stieg" : move < 0 ? "sank" : "blieb gerundet gleich"} laut CFTC. Auch Absicherungen beeinflussen ihn.`;
+  }
+  return text;
+}
+
+function assetBrief(equity) {
+  const id = equity ? "cotGap" : "btc",
+    extraId = equity ? "posAbove40" : "btcManagers";
+  const fact = weeklyFact(id),
+    extra = weeklyFact(extraId);
+  const title = equity ? "Equities" : "Crypto";
+  const label = equity ? "S&P 500 · CFTC-Rangspread" : "Bitcoin · BTC/USD";
+  const secondary = equity
+    ? "Indexfutures über 40W-Mittel"
+    : "CME · Asset Manager netto";
+  const value = !fact
+    ? "—"
+    : equity
+      ? rankLabel("value", fact.value) + " Rangpkt."
+      : fmt(fact.value, "USD");
+  const text = !fact
+    ? "Kein aktueller, vollständiger Datenstand für diese Einordnung."
+    : equity
+      ? explainSpread(fact)
+      : explainBitcoin(fact, extra);
+  return `<article class="panel brief" data-asset="${title}">
+    <div class="brief-head"><h2>${title}</h2><button data-tab="${equity ? "Internals" : "Crypto"}">${equity ? "Positionierung" : "Bitcoin"} →</button></div>
+    <div class="tag">FAKTEN · ${equity ? "CFTC" : "Coin Metrics Community / CFTC"}</div>
+    <button class="brief-main" ${equity ? 'data-tab="Internals"' : 'data-id="btc"'}>
+      <span>${label}</span>
+      <strong class="value">${value}</strong>
+      <small>${fact ? fact.date + " · " + comparison(id, fact) : "Kein aktueller Wert"}</small>
+      ${fact ? plot(segment(series[id], equity ? "1Y" : "3M"), false, id) : ""}
+    </button>
+    <button class="brief-extra" data-id="${extraId}"><span>${secondary} →</span><strong>${extra ? fmt(extra.value, "%") : "—"}</strong>
+      <small>${extra ? extra.date + " · " + comparison(extraId, extra) : "Kein aktueller Wert"}</small></button>
+    <div class="tag">EINORDNUNG</div><p>${text}</p>
+  </article>`;
+}
+
+let contextFocus = "us10";
+const contextIds = ["us10", "real", "curve", "funding"];
+function decisionView() {
+  const real = weeklyFact("real");
+  const direction = real?.delta == null ? null : Number(real.delta.toFixed(2));
+  const macro =
+    direction === null
+      ? "Kein aktueller Wochenvergleich für den Realzins."
+      : direction === 0
+        ? "Der zehnjährige Realzins blieb gerundet stabil."
+        : `Der zehnjährige Realzins ${direction > 0 ? "stieg" : "sank"}. Damit ${direction > 0 ? "erhöhte" : "verringerte"} sich die inflationsbereinigte Vergleichsrendite für riskante Anlagen.`;
+  const context = contextIds
+    .map((id) => {
+      const fact = weeklyFact(id);
+      return `<button class="panel context-item" data-id="${id}">
+      <span>${find(id)[1]} →</span>
+      <strong>${fact ? fmt(fact.value, find(id)[3]) : "—"}</strong>
+      <small>${fact ? comparison(id, fact) + "<br>" + fact.date : "Kein aktueller Wert"}</small>
+    </button>`;
+    })
+    .join("");
+  return `<div class="briefs">${assetBrief(true)}${assetBrief(false)}</div>
+    <div class="brief-head"><h2>Global Macro · gemeinsamer Kontext</h2><button data-tab="Macro">Vertiefen →</button></div>
+    <div class="context-grid">${context}</div>
+    <p class="context-note"><span class="tag">EINORDNUNG</span> ${macro}</p>
+    <p class="muted">Die Beobachtungen liefern keine validierte Prognose. Berichtsstände können voneinander abweichen.</p>
+    <details class="context-history"><summary>Makrochart · zuletzt gewählte Kontextreihe</summary>${chart(find(contextFocus))}</details>`;
+}
+
 const fileLink =
-  '<details class="panel"><summary>Eigene Marktdaten auswerten</summary><p>Für lizenzierte Reihen und Bitcoin-Spot-ETF-Flüsse steht die <a href="local.html" target="_blank" rel="noopener">lokale CSV-Auswertung</a> bereit. Die Daten bleiben im separaten Tab.</p></details>';
+  '<details class="panel"><summary>Eigene Marktdaten auswerten</summary><p>Für eigene lizenzierte Reihen steht die <a href="local.html" target="_blank" rel="noopener">lokale CSV-Auswertung</a> bereit. Die Daten bleiben im separaten Tab.</p></details>';
 const gaps = `<details class="panel"><summary>Datenlücken und Abgrenzung</summary>
 <p>Für SentimenTrader Confidence, AAII Bull/Bear, CNN Fear &amp; Greed, Forward-EPS und Forward-KGV ist keine zur Weitergabe freigegebene Historie hinterlegt. Die <a href="https://sentimentrader.com/dumb-money">Confidence-Methodik</a>, die <a href="https://www.aaii.com/sentiment-survey">AAII-Umfrage</a> und der <a href="https://www.cnn.com/markets/fear-and-greed">CNN-Index</a> bleiben beim Anbieter. Die CFTC misst Positionierung. Alternative.me misst die Stimmung am Kryptomarkt.</p>
 <p>NAAIM erhebt Aktienquoten. Die Positionsquoten der CFTC haben eine andere Bezugsgröße. Die ETF-Vergleiche unter Rotation zeigen Kursentwicklungen. Equal Weight vs. S&amp;P 500 ist ein Hinweis auf Marktbreite, kein Anteil der Aktien über dem 200-Tage-Mittel.</p></details>`;
 function render() {
   const nav = document.querySelector("#nav"),
     c = document.querySelector("#content");
-  nav.innerHTML = tabs
+  const activeSection = sectionOf(tab);
+  nav.innerHTML = Object.entries(sections)
     .map(
-      (t) =>
-        `<button data-tab="${t}" class="${t === tab ? "active" : ""}" aria-pressed="${t === tab}">${t}</button>`,
+      ([name, views]) =>
+        `<button data-section="${name}" ${views.length ? `data-tab="${views[0]}"` : 'disabled title="Für eine spätere Version vorgesehen"'} class="${activeSection === name ? "active" : ""}" aria-pressed="${activeSection === name}">${name}</button>`,
     )
     .join("");
+  const views = sections[activeSection];
+  document.querySelector("#subnav").innerHTML =
+    views.length < 2
+      ? ""
+      : views
+          .map(
+            (view) =>
+              `<button data-tab="${view}" class="${tab === view ? "active" : ""}" aria-pressed="${tab === view}">${viewNames[view] || view}</button>`,
+          )
+          .join("");
+
   const group = spec.filter(
     ([k, , area]) =>
       area === tab &&
@@ -242,14 +380,25 @@ function render() {
   updateStrip();
   switch (tab) {
     case "Overview":
-      c.innerHTML = `<div class="split">${chart(find(selected))}${regimeView()}</div>
- <h2>Marktüberblick</h2>${grid(overview.filter((k) => !disabled(k)).map(find))}
- <h2>Marktpreise</h2>${widgetShell("overview")}
- <button data-tab="Rotation">Sektor- und Faktorrotation →</button>
- <h2>Krypto-Stimmung</h2>${fngShell()}${gaps}`;
+      c.innerHTML = decisionView();
       break;
     case "Internals":
-      c.innerHTML = `<section class="panel" id="positioning"></section><div id="cot-proxy"></div><section id="fear" class="panel independent"></section><h2>Positionsbreite · vier Indexfutures</h2><p class="muted">Anteile der Asset Manager im S&amp;P 500, Nasdaq 100, DJIA und S&amp;P 400. Kein Maß für die Kursentwicklung der Indexmitglieder.</p>${grid(positionBasket.map(find))}<h2>Aktienbreite &amp; Optionen</h2>${providerPanel(tab)}<h2>VIX · Laufzeitstruktur</h2>${widgetShell("risk")}${grid([find("vixFunds"), find("profits")])}<h2>Krypto-Stimmung</h2>${fngShell()}${gaps}`;
+      c.innerHTML = `<div id="cot-proxy"></div><section class="panel" id="positioning"></section>
+        <section id="fear" class="panel independent"></section>
+        <h2>Positionsbreite · vier Indexfutures</h2>
+        <p class="muted">Anteile der Asset Manager im S&amp;P 500, Nasdaq 100, DJIA und S&amp;P 400. Kein Maß für die Kursentwicklung der Indexmitglieder.</p>
+        ${grid(positionBasket.map(find))}
+        <h2>Aktienbreite &amp; Optionen</h2>${providerPanel(tab)}${grid([find("vixFunds")])}`;
+      break;
+    case "Indices":
+      c.innerHTML =
+        "<h2>Aktienindizes</h2>" + providerPanel(tab) + widgetShell("indices");
+      break;
+    case "Volatility":
+      c.innerHTML =
+        "<h2>VIX · Laufzeitstruktur</h2>" +
+        providerPanel(tab) +
+        widgetShell("risk");
       break;
     case "Data Quality":
       c.innerHTML = qualityView();
@@ -263,14 +412,14 @@ function render() {
         "<h2>Sektor- und Faktorrotation</h2>" + rotationShell() + sectorGrid();
       break;
     case "Research":
-      c.innerHTML = `<h2>Research Lab</h2>${regimeView(true)}
- <details class="panel"><summary>Forecast Tracker · Historische Arbeitshypothesen</summary>
+      c.innerHTML = `<h2>Market Regime Score</h2>${regimeView(true)}
+ <details class="panel"><summary>Forecast Tracker · Historische Arbeitshypothesen · empirisch nicht validiert</summary>
  <p>Übernommen aus dem Research Lab der V0.8. Als Erstellungsdatum ist dort der 12.12.2026 angegeben. Beide Hypothesen sind statisch, ohne automatische Aktualisierung und ohne Einfluss auf Marktindikatoren.</p>
  <div class="row"><span>S&amp;P 500 Ende 2027</span><strong>7.700</strong></div><div class="row"><span>Bitcoin Ende 2027</span><strong>65.000 USD</strong></div></details>${gaps}`;
       break;
     case "Markets":
       c.innerHTML =
-        "<h2>Indizes &amp; Rohstoffe</h2>" +
+        "<h2>Rohstoffe &amp; Devisen</h2>" +
         providerPanel(tab) +
         grid(group) +
         widgetShell("markets");
@@ -292,9 +441,9 @@ function render() {
     case "Credit":
       c.innerHTML =
         creditView(group) +
-        "<p class='muted'>Die Zinsvolatilität beruht auf Treasury-Renditen. Commercial-Paper-Spreads und OAS sind deaktiviert.</p><h2>Implizite Volatilität</h2>" +
+        "<p class='muted'>Die Zinsvolatilität beruht auf Treasury-Renditen. Commercial-Paper-Spreads und OAS sind deaktiviert.</p><h2>MOVE · implizite Zinsvolatilität</h2>" +
         providerPanel(tab) +
-        `<button data-tab="Rotation" data-credit-pair="1">HYG und LQD vergleichen →</button>`;
+        `<section class="panel"><div class="tag">HYG / LQD · KREDITMARKT</div><div id="rotation-chart"></div><small>Prozentuale ETF-Kursentwicklung in USD ohne Ausschüttungen.</small></section>`;
       break;
     case "Crypto":
       c.innerHTML = `<h2>Bitcoin &amp; On-Chain</h2>${grid(group)}<p class="muted">∗ Eigene Näherungen mit Coin Metrics Community. Der CFTC-Anteil zeigt Futures-Positionen. Für Spot-ETF-Flüsse fehlt eine zur Weitergabe freigegebene Historie.</p>${fngShell()}${widgetShell("crypto")}`;
@@ -326,27 +475,30 @@ function detail(id) {
 }
 dialog.addEventListener("close", () => {
   const focus = document.querySelector("#content .focus");
-  if (focus) focus.outerHTML = chart(find(selected));
+  if (focus && contextIds.includes(selected)) {
+    contextFocus = selected;
+    focus.outerHTML = chart(find(contextFocus));
+  }
 });
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b) return;
   if (b.dataset.tab) {
-    if (b.dataset.creditPair) rotationIndex = 6;
     tab = b.dataset.tab;
     render();
     document
       .querySelector("nav .active")
       .scrollIntoView({ block: "nearest", inline: "nearest" });
-    if (b.matches(".metric[data-tab=Internals]"))
-      document.querySelector("#cot-proxy").scrollIntoView();
-    else window.scrollTo(0, 0);
+    window.scrollTo(0, 0);
   }
   if (b.dataset.id) detail(b.dataset.id);
   if (b.dataset.range) {
     range = b.dataset.range;
     if (dialog.open) detail(selected);
-    else b.closest(".focus").outerHTML = chart(find(selected));
+    else {
+      const focus = b.closest(".focus");
+      focus.outerHTML = chart(find(focus.dataset.series));
+    }
   }
   if (b.dataset.provider) {
     panelIndex[tab] = Number(b.dataset.provider);
@@ -374,7 +526,7 @@ async function load() {
     const ts = Number.isFinite(+stamp)
       ? stamp.toISOString().slice(0, 16).replace("T", " ") + " UTC"
       : "unbekannt";
-    if (data.version !== "0.8.3" || !data.ids || !data.sources)
+    if (data.version !== "0.8.5" || !data.ids || !data.sources)
       throw Error("Falscher Snapshot");
     const accepted = Object.fromEntries(
       Object.entries(clean).filter(
@@ -506,7 +658,7 @@ function fundingView() {
   <small>Quartalsenden, Sicherheitenangebot und geldpolitische Regimewechsel können die Differenz verschieben. Kein Maß für Hochzinsanleihen.</small></div>
   ${tiles(["funding", "sofr", "fed", "dispersion"])}
   <details class="panel"><summary>Repo-Volumen und tägliche Verteilung</summary>${tiles(fundingIds.slice(3))}</details>
-  <small>${esc(snapshot.sources.ny.credit)}</small></section>`;
+  <small>${esc(snapshot.sources?.ny?.credit || "")}</small></section>`;
 }
 function creditView(group) {
   return `${fundingView()}<h2>Unternehmensanleihen und Marktstress</h2>

@@ -359,10 +359,14 @@ function directory() {
     attempts = Object.values(snapshot.attempts || {});
   function row(id, name, area, keys, type, state, opts = {}) {
     const ps = keys.map((k) => sources[k]).filter(Boolean);
+    const section = sectionOf(area);
     result.push({
       id,
       name,
-      area,
+      area:
+        section && section !== area
+          ? section + " · " + (viewNames[area] || area)
+          : area,
       keys,
       type,
       state,
@@ -415,7 +419,8 @@ function directory() {
             ? PART
             : stale(id, last)
               ? OLD
-              : (id === "positioning" && !currentPositioning(last, series)) ||
+              : (id === "cotGap" && !latestPair(last)) ||
+                  (id === "positioning" && !currentPositioning(last, series)) ||
                   (["creditStress", "fdStress", "fear"].includes(id) &&
                     !completePair(id, last))
                 ? PART
@@ -491,10 +496,13 @@ function directory() {
       if (!widgets.has(symbol))
         widgets.set(symbol, [
           label,
-          area === "risk" ? "Internals" : area[0].toUpperCase() + area.slice(1),
+          area === "risk"
+            ? "Volatility"
+            : area[0].toUpperCase() + area.slice(1),
         ]);
-  for (const [label, a, b] of rotationPairs)
-    widgets.set(a + "/" + b, [label, "Rotation"]);
+  rotationPairs.forEach(([label, a, b], i) =>
+    widgets.set(a + "/" + b, [label, i === creditPair ? "Credit" : "Rotation"]),
+  );
   for (const [id, [name, area]] of widgets)
     row(
       id,
@@ -612,7 +620,7 @@ function updateStrip() {
   el.hidden = tab !== "Overview";
   if (el.hidden || !snapshot.updated) return;
   const t = totals(directory());
-  el.innerHTML = `<button data-tab="Data Quality">Data Quality ↗</button><span>Veröffentlichter Snapshot vom ${stamp(snapshot.updated)} UTC · ${t.Veraltet} veraltet · ${t.Offen} offen · ${t.Unvollständig} unvollständig · ${t["Gesperrte Indikatoren"]} gesperrt · ${t.Abruffehler} Abruffehler · Modell ${t.Modellabdeckung}</span>
+  el.innerHTML = `<button data-tab="Data Quality">Data Quality →</button><span>Veröffentlichter Snapshot vom ${stamp(snapshot.updated)} UTC · ${t.Veraltet} veraltet · ${t.Offen} offen · ${t.Unvollständig} unvollständig · ${t["Gesperrte Indikatoren"]} gesperrt · ${t.Abruffehler} Abruffehler</span>
  <small>${esc(workflowInfo || "Veröffentlichungszeit nicht bestätigt.")} Spätere Datenabrufe außerhalb dieses Snapshots sind unbekannt. <a href="https://github.com/gitterhub0954/market-terminal/actions">Workflow prüfen</a></small>`;
 }
 
@@ -795,7 +803,7 @@ function earningsView() {
  <div class="panel"><div class="tag">Erwartungen</div><p>SPF und Analystenrevisionen offen. Keine belastbare Aussage zur Prognosedynamik.</p></div></div>
  ${grid(["profits", "adjustedGrowth", "adjusted"].map(find))}
  <details class="panel"><summary>BEA · NIPA-Direktdownload</summary><p>Quartalsbeginn kennzeichnet das Beobachtungsquartal. A055RC ohne und A551RC mit IVA und CCAdj, saisonbereinigte Jahresraten. Veränderungen beziehen sich auf das Vorjahresquartal. Der aktuelle Datenstand enthält Revisionen und keine historischen Erstveröffentlichungen. Keine Gewichtung im Regime-Modell.</p></details>
- <h2>Bewertung und Sektoren</h2><p class="muted">Die V0.8-Quellen für Bewertungsreihen und Branchenkennzahlen sind gesperrt. Die betroffenen Kennzahlen und Gründe stehen im Verzeichnis.</p><button data-tab="Data Quality">Data Quality ↗</button></div>`;
+ <h2>Bewertung und Sektoren</h2><p class="muted">Die V0.8-Quellen für Bewertungsreihen und Branchenkennzahlen sind gesperrt. Die betroffenen Kennzahlen und Gründe stehen im Verzeichnis.</p><button data-tab="Data Quality">Data Quality →</button></div>`;
 }
 
 let workflowInfo = "",

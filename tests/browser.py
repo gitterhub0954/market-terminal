@@ -13,7 +13,14 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 
 SIZES = [(390, 844), (820, 1180), (1180, 820), (1440, 900)]
-TABS = ['Overview', 'Markets', 'Macro', 'Credit', 'Liquidity', 'Internals', 'Fundamentals', 'Rotation', 'Crypto', 'Research', 'Data Quality']
+NAV = {
+    'Overview': ['Overview'],
+    'Global Macro': ['Macro', 'Liquidity', 'Credit', 'Markets'],
+    'Equities': ['Internals', 'Indices', 'Volatility', 'Fundamentals', 'Rotation'],
+    'Crypto': ['Crypto'],
+    'Strategy': [], 'Theses': [],
+    'Research': ['Research', 'Data Quality'],
+}
 LIVE = '--built' in sys.argv
 ROOT = '_site_direct' if LIVE else '.'
 OUTPUT = Path('test-results')
@@ -187,8 +194,8 @@ def check_fundamentals(page, engine, w, shot):
 
 def check_composite(page, engine, w, h):
     root = page.locator('#positioning')
-    assert page.locator('#content > :first-child').get_attribute('id') == 'positioning'
-    assert page.locator('#positioning + #cot-proxy').count() == 1
+    assert page.locator('#content > :first-child').get_attribute('id') == 'cot-proxy'
+    assert page.locator('#cot-proxy + #positioning').count() == 1
     assert root.locator('.score-plot rect').count() == 5
     assert root.locator('.driver').count() == 3
     assert root.locator('h3').inner_text() == 'Was treibt den Score?'
@@ -274,6 +281,12 @@ def check_proxy(page):
     assert page.evaluate("""() => ['managers','small','value'].every(k=>
         document.querySelector('.proxy-legend .proxy-'+k+' strong').textContent ===
           rankLabel(k,series.cotGap.at(-1)[k]))""")
+    assert page.evaluate('''() => {
+        const [prev, now] = series.cotGap.slice(-2);
+        return document.querySelector('.week-change').textContent.trim() ===
+          'Δ Vorwoche ' + (Date.parse(now.date)-Date.parse(prev.date)>10*DAY ? '—' :
+          rankLabel('value',now.value-prev.value))
+    }''')
     slider = root.locator('input[type=range]')
     lengths = []
     for yr in [1,3,5]:
@@ -324,6 +337,52 @@ def check_proxy(page):
         for key in ['managers','small','value']:
             assert root.locator(f'[data-trace={key}]').get_attribute('d').count('M') == 2
         page.evaluate('series.cotGap = window.savedPairs; delete window.savedPairs; mountProxy()')
+
+
+def check_briefs(page):
+    equity = page.locator('[data-asset=Equities]')
+    crypto = page.locator('[data-asset=Crypto]')
+    assert 'Bitcoin' not in equity.inner_text() and 'CME' not in equity.inner_text()
+    assert 'S&P' not in crypto.inner_text() and 'Rangspread' not in crypto.inner_text()
+    assert not page.locator('#content iframe, #content .regime').count()
+    for root in (equity, crypto):
+        assert "FAKTEN" in root.inner_text() and "EINORDNUNG" in root.inner_text()
+    if LIVE:
+        return
+    assert page.evaluate("""() => {
+        const save = series;
+        try {
+            const price = weeklyFact("btc"), spread = weeklyFact("cotGap");
+            if (price.delta !== 100 * (save.btc.at(-1).value / save.btc.at(-8).value - 1) ||
+                spread.delta !== save.cotGap.at(-1).value - save.cotGap.at(-2).value ||
+                !comparison("real",weeklyFact("real")).includes("PP")) return false;
+            const previous = {managers:55,small:52};
+            if (!explainSpread({previous,delta:9,managers:56,small:44}).includes("niedrigere Rang der nicht meldepflichtigen") ||
+                !explainSpread({previous,delta:9,managers:64,small:52}).includes("höhere Rang der Asset Manager")) return false;
+            const reversal = {previous:{date:"2026-01-02",value:120},date:"2026-01-03",value:110,delta:10};
+            if (!explainBitcoin(reversal).includes("gegen die Wochenrichtung")) return false;
+            const stocks = assetBrief(true), crypto = assetBrief(false);
+            series = {...save, btc:[], btcManagers:[]};
+            if (stocks !== assetBrief(true) || weeklyFact("btc")) return false;
+            series = {...save, cotGap:[], cotManagers:[]};
+            if (crypto !== assetBrief(false) || weeklyFact("cotGap")) return false;
+            series = {...save, btc:save.btc.filter((r,i,a)=>i !== a.length-8),
+                cotGap:save.cotGap.filter((r,i,a)=>i !== a.length-2)};
+            if (weeklyFact("btc").delta !== null || weeklyFact("cotGap").delta !== null)
+                return false;
+            series = {...save, btc:save.btc.slice(0,-10), cotSmall:save.cotSmall.slice(0,-1)};
+            if (weeklyFact("btc") || weeklyFact("cotGap")) return false;
+            const altered = {...save, btcManagers:[{date:'2099-01-01',value:1}]};
+            return currentPositioning(save.positioning.at(-1),altered) &&
+                completePair("fear", save.fear.at(-1),altered);
+        } finally {series = save;}
+    }""")
+    page.click('[data-id=real]')
+    page.click('dialog form button')
+    crypto.locator('[data-id=btc]').click()
+    page.click('dialog form button')
+    assert page.get_attribute('.context-history .focus','data-series') == 'real'
+
 
 
 def check_model(page):
@@ -465,9 +524,22 @@ def test(browser, engine, w, h, url):
         page.screenshot(path=OUTPUT/f'{prefix}-{engine}-{w}-{name}.png')
     def fits():
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (w, tab)
-    for tab in TABS:
-        page.click(f'nav [data-tab="{tab}"]')
-        assert page.inner_text('nav .active') == tab
+    assert page.locator('#nav button').all_text_contents() == list(NAV)
+    assert page.locator('#nav :disabled').all_text_contents() == ['Strategy','Theses']
+    for section, tab in [(s,t) for s,views in NAV.items() for t in views]:
+        if tab == NAV[section][0]:
+            page.click(f'nav [data-section="{section}"]')
+        else:
+            page.click(f'#subnav [data-tab="{tab}"]')
+        assert page.inner_text('nav .active') == section
+        if len(NAV[section]) > 1:
+            assert page.get_attribute('#subnav .active','data-tab') == tab
+        assert page.locator('#content .regime').count() == int(tab == "Research")
+        assert page.locator('#fng-chart').count() == int(tab == "Crypto")
+        if section == "Equities":
+            assert "Bitcoin" not in page.inner_text("#content")
+        if section == "Crypto":
+            assert not page.locator('#cot-proxy, #positioning, #fear, #content [data-id=cotManagers]').count()
         fits()
         if tab in ('Internals','Credit'):
             shot(tab.lower())
@@ -482,6 +554,7 @@ def test(browser, engine, w, h, url):
             page.click('dialog form button')
         if tab == 'Overview':
             shot('overview')
+            check_briefs(page)
             page.click('[data-id=us10]')
             for label in ('1M','3M','1Y','5Y','Max'):
                 page.click(f'dialog [data-range="{label}"]')
@@ -495,12 +568,12 @@ def test(browser, engine, w, h, url):
             page.evaluate('document.querySelector("dialog").scrollTop=0')
             shot('detail')
             page.click('dialog form button')
-        if tab in ('Markets','Credit','Internals'):
+        if tab in ('Markets','Credit','Internals','Indices','Volatility'):
             for i in range(page.locator('[data-provider]').count()):
                 page.click(f'[data-provider="{i}"]')
                 page.wait_for_selector('#provider .warn')
                 fits()
-        if tab == 'Internals':
+        if tab == 'Fundamentals':
             page.click('[data-id=profits]')
             description = page.inner_text('dialog details')
             assert 'ohne Anpassungen für Vorratsbewertung (IVA) und Kapitalverzehr (CCAdj)' in description
@@ -509,6 +582,7 @@ def test(browser, engine, w, h, url):
             assert '%' in page.inner_text('dialog output')
             assert 'PP' in page.inner_text('dialog .deltas')
             page.click('dialog form button')
+        if tab == 'Internals':
             check_composite(page,engine,w,h)
             check_proxy(page)
         if tab in ("Macro","Liquidity","Credit"):
@@ -576,6 +650,7 @@ def test(browser, engine, w, h, url):
                 assert page.locator("dialog .chart").count()==1
                 page.click("dialog form button")
         if tab=="Credit":
+            assert "HYG" in page.inner_text("#rotation-chart")
             assert "quartalsweise" in page.inner_text("#creditStress")
             assert "deaktiviert" in page.inner_text("#creditStress").lower() and not page.locator("#creditStress svg").count()
         if tab=="Internals":
@@ -645,8 +720,9 @@ def test(browser, engine, w, h, url):
                 check_fundamentals(page, engine, w, shot)
         if tab == 'Rotation':
             assert page.locator('[data-rotation]').count() >= 7
-            for i in range(page.locator('[data-rotation]').count()):
-                page.click(f'[data-rotation="{i}"]')
+            assert not page.locator('[data-rotation="6"]').count()
+            for item in page.locator('[data-rotation]').all():
+                item.click()
                 assert page.inner_text('#rotation-chart h2') == page.inner_text('[data-rotation].active')
                 fits()
         if tab == 'Crypto':
@@ -675,10 +751,13 @@ def test(browser, engine, w, h, url):
     page.wait_for_selector('#cot-proxy svg')
     page.click('nav [data-tab="Overview"]')
     if not LIVE:
+        page.click('nav [data-tab="Crypto"]')
+        page.wait_for_function("!fngPromise && !!fngRows")
         page.evaluate("fngRows=null;fngError=true;drawFng()")
         page.click('[data-fng-retry]')
         page.wait_for_selector('#fng-chart svg')
-    page.click('.metric[data-tab="Internals"]')
+    page.click('nav [data-tab="Overview"]')
+    page.click('.brief-main[data-tab="Internals"]')
     assert page.is_visible('#cot-proxy svg')
     if not LIVE:
         mode[0]="eta_failure"

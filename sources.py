@@ -3,7 +3,7 @@
 import re
 from urllib.parse import parse_qs, urlsplit, urlencode
 
-VERSION = "0.8.3"
+VERSION = "0.8.5"
 CHECKED = "2026-12-12"
 CFTC = "https://publicreporting.cftc.gov/resource/gpe5-46if.json"
 ARCHIVE = "https://raw.githubusercontent.com/coinmetrics/data/master/csv/btc.csv"
@@ -852,7 +852,7 @@ BROWSER["actions"] = ["fetch", "process", "display"]
 
 MODELS = {
     "fdStress": dict(
-        version=VERSION,
+        version="0.8.3",
         universe="FDIC All Insured Institutions",
         weights=[0.5, 0.5],
         directions=[1, -1],
@@ -863,7 +863,7 @@ MODELS = {
         unit="0–100",
     ),
     "fear": dict(
-        version=VERSION,
+        version="0.8.3",
         universe="TFF 13874A AM / 1170E1 leveraged",
         weights=[0.5, 0.5],
         directions=[1, -1],
@@ -874,7 +874,7 @@ MODELS = {
         unit="0–100",
     ),
     "creditStress": dict(
-        version=VERSION,
+        version="0.8.3",
         enabled=False,
         universe="SLOOS / Geschäftskredite · strukturell",
         weights=[0.5, 0.5],

@@ -10,7 +10,8 @@ const proxyGroups = [
 ];
 const isRank = (n) => Number.isFinite(n) && n >= 0 && n <= 100;
 function rankLabel(key, number) {
-  if (!Number.isFinite(number) || (key !== "value" && !isRank(number))) return "—";
+  if (!Number.isFinite(number) || (key !== "value" && !isRank(number)))
+    return "—";
   const n = Math.round(number * 10) / 10;
   return (
     (key === "value" ? (n > 0 ? "+" : "") : "P") +
@@ -21,17 +22,35 @@ function rankLabel(key, number) {
   );
 }
 
+function validPair(r) {
+  return (
+    Number.isFinite(r?.value) &&
+    isRank(r.managers) &&
+    isRank(r.small) &&
+    Math.abs(r.value - (r.managers - r.small)) < 1e-8
+  );
+}
+function latestPair(row) {
+  return (
+    validPair(row) &&
+    !stale("cotGap", row) &&
+    ["cotGap", "cotManagers", "cotSmall"].every(
+      (id) => series[id]?.at(-1)?.date === row.date,
+    )
+  );
+}
+function spreadChange(rows) {
+  return latestPair(rows.at(-1)) && validPair(rows.at(-2))
+    ? changeAt(rows, "cotGap", 0)
+    : null;
+}
+
 function mountProxy() {
   proxyObserver?.disconnect();
   const root = document.querySelector("#cot-proxy");
   if (!root) return;
-  const rows = (series.cotGap || []).filter(
-    (r) =>
-      Number.isFinite(r.value) &&
-      isRank(r.managers) &&
-      isRank(r.small) &&
-      Math.abs(r.value - (r.managers - r.small)) < 1e-8,
-  );
+  const rows = (series.cotGap || []).filter(validPair);
+  const delta = spreadChange(rows);
   const last = rows.at(-1);
   root.className = "panel";
   root.innerHTML = `
@@ -59,7 +78,9 @@ function mountProxy() {
     </details>`;
   const body = root.querySelector(".proxy-body");
   if (!last) {
-    root.querySelectorAll("[data-cot-years]").forEach((b) => (b.disabled = true));
+    root
+      .querySelectorAll("[data-cot-years]")
+      .forEach((b) => (b.disabled = true));
     body.innerHTML =
       '<p class="warn">Keine vollständigen CFTC-Rangpaare verfügbar.</p><button>Erneut laden</button>';
     body.querySelector("button").onclick = () =>
@@ -161,7 +182,7 @@ function mountProxy() {
     );
     body.innerHTML = `
       <div class="proxy-controls">
-        <small>Stand ${last.date}${freshness("cotGap", last)}</small>
+        <small>${latestPair(last) ? "Stand" : "Historisch"} ${last.date}${freshness("cotGap", last)}</small>
         <label><input type="checkbox" id="cot-funds" ${showFunds && hasFunds ? "checked" : ""} ${hasFunds ? "" : "disabled"}> Leveraged Funds${hasFunds ? "" : " · keine Daten"}</label>
       </div>
       <div class="proxy-legend ${groups.length === 4 ? "with-funds" : ""}">
@@ -174,7 +195,9 @@ function mountProxy() {
       </div>
       ${graph(false)}
       <div class="proxy-zones"><span>0–20 · historisch niedrig</span><span>80–100 · historisch hoch</span></div>
-      <div class="proxy-diff-title">Differenz <small>in Rangpunkten</small></div>
+      <div class="proxy-diff-title">Spread <small>in Rangpunkten</small>
+        <span class="week-change">Δ Vorwoche ${delta === null ? "—" : rankLabel("value", delta)}</span>
+      </div>
       ${graph(true)}
       <div class="proxy-dates">${dates.map((d) => `<span>${d}</span>`).join("")}</div>
       <input type="range" min="0" max="${data.length - 1}" value="${cursor - startIndex}" aria-label="CFTC-Berichtswoche auswählen">
