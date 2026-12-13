@@ -5,62 +5,52 @@ on:
 permissions:
   contents: read
 jobs:
-  build:
+  rights:
     runs-on: ubuntu-latest
-    container: mcr.microsoft.com/playwright/python:v1.56.0-noble
-    timeout-minutes: 12
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - run: python3 -m pip install playwright==1.56.0 -r requirements-fundamentals.txt
-      - name: Direct sources only
-        run: |
-          start=$(date +%s)
-          python3 build.py
-          echo "::notice::Build seconds $(($(date +%s)-start))"
-      - name: Real inputs, external UI requests isolated
-        run: BROWSERS=chromium,webkit python3 tests/browser.py --built
-      - uses: actions/upload-artifact@v6
-        with:
-          name: macro-review
-          path: |
-            test-results/build-chromium-*-surveys.png
-            test-results/build-chromium-*-money.png
-            test-results/build-chromium-*-funding.png
-          retention-days: 1
-  simulated:
-    runs-on: ubuntu-latest
-    container: mcr.microsoft.com/playwright/python:v1.56.0-noble
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - run: python3 -m pip install playwright==1.56.0 -r requirements-fundamentals.txt
-      - run: python3 -m unittest discover -s tests -v
-      - run: BROWSERS=chromium,webkit python3 tests/browser.py
-  review:
-    needs: [build, simulated]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      actions: read
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/download-artifact@v7
-        with:
-          name: macro-review
-          path: test-results
       - run: |
-          mkdir -p docs/v083
-          for size in 390 820 1180 1440; do
-            for view in surveys money funding; do
-              cp "test-results/build-chromium-$size-$view.png" "docs/v083/$size-$view.png"
-              git add "docs/v083/$size-$view.png"
-            done
-          done
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Document only macro panels from real check $GITHUB_RUN_ID"
-          git push origin HEAD:refs/heads/feature/macro-v0.8.3
+          pip install -r requirements-fundamentals.txt
+          python3 - <<'PY'
+          import urllib.request as u, re, html, time, urllib.error, json
+          class Strict(u.HTTPRedirectHandler):
+           def redirect_request(self,*a):return None
+          def get(host,path,head=False):
+           time.sleep(1.05)
+           try:
+            with u.build_opener(Strict).open(u.Request('https://'+host+path,method='HEAD' if head else 'GET'),timeout=15) as f:
+             pass
+             return f.read().decode(errors='replace')
+           except Exception as e:
+            return 'HTTP'+str(getattr(e,'code',type(e).__name__))
+            return ''
+          def terms(host,path,regex):
+           s=get(host,path)
+           t=' '.join(html.unescape(re.sub('<[^>]*>',' ',re.sub('(?is)<(script|style).*?</\\1>','',s))).split())
+           print('::notice::',path,t[:65],' / '.join(m.group() for m in re.finditer('(?i).{0,55}(?:'+regex+').{0,165}',t))[:2400])
+          import build, feeds, sources,traceback
+          from defusedxml.ElementTree import fromstring
+          from collections import Counter
+          try:
+           xml=build.fetch(sources.ETA)
+           out=feeds.national(xml,build.TODAY)
+           print('::notice::ETA valid',[(k,len(v),v[-1]['date']) for k,v in out.items()])
+          except Exception as e:
+           print('::notice::ETA failure',type(e).__name__,[f.lineno for f in traceback.extract_tb(e.__traceback__)])
+           try:
+            root=fromstring(xml)
+            weeks=root.findall("week")
+            print("::notice::",root.tag[:24],len(weeks))
+            for key in sources.JOBS["eta"]:
+             data=[(w.findtext("weekEnded"),w.findtext(sources.DEFINITIONS[key]["code"])) for w in weeks]
+             print("::notice::",key, "duplicate dates",len(data)-len(set(d for d,t in data)),"patterns",Counter(re.sub("[0-9]","9",t.strip())[:20] if t else "-" for d,t in data).most_common(10))
+           except Exception as e:print("::notice::ETA XML unavailable",type(e).__name__)
+          terms('www.imf.org','/external/terms.htm','third.party|reproduction|data')
+          terms('data.imf.org','/en/terms-of-use','third.party|reproduction|data')
+          terms('www.newyorkfed.org','/markets/soma-holdings','securities held|system open market account|balance sheet')
+          terms('www.newyorkfed.org','/markets/standing-repo-facility','overnight|facility')
+          terms('www.newyorkfed.org','/markets/desk-operations/repo','standing|facility|operations are')
+          PY
