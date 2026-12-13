@@ -60,6 +60,16 @@ def feed():
     data['attempts']={job:dict(ids=ids,attempt=ago(0),success=ago(0),error=None) for job,ids in sources.JOBS.items()}
     data['series'].update(us2=daily,us30=daily,real5=daily)
     data['series'].update(claims=weekly,continued=weekly,claims4=weekly,continued4=weekly,tga=daily,tga4=daily,rrp=daily,fdStress=fear[::13],**{k:weekly[::13] for k in sources.JOBS['qbp']+['fdFail','fdGrowth']})
+    from economy import lag
+    import build
+    months = [dict(date=str(lag(date.today(),i)), value=40 + sin(i/6), issue=str(lag(date.today(),i))[:7])
+              for i in reversed(range(1,74))]
+    for job, (_, ids) in sources.TABLES.items():
+        data['series'].update({k: months for k in ids})
+    data['series']['pceAll']=[dict(date=m["date"],value=100) for m in months]
+    data['series'].update({k:daily for k in sources.JOBS['sofr']})
+    for key in sources.MACRO:
+        data['series'][key]=build.calculate(key,data['series'])
     data['series']={k:v for k,v in data['series'].items() if sources.permitted(k)}
     data['origins']={k:sources.ORIGINS[k] for k in data['series']}
     return data
@@ -363,7 +373,7 @@ def check_model(page):
         ("Tag", "Index"): "DTWEXBGS",
         ("Woche", "Index"): "NFCI NFCICREDIT",
         ("Woche", "Anträge"): "InitialClaims/SA",
-        ("Woche", "Bio. USD"): "H.4.1",
+        ("Woche", "Mrd. USD"): "H.4.1",
         ("Tag", "Mrd. USD"): "DTS-I",
         ("Monat", "%"): "DPCCRG LNS14000000",
         ("Monat", "PP"): "SAHMREALTIME",
@@ -502,6 +512,31 @@ def test(browser, engine, w, h, url):
             check_composite(page,engine,w,h)
             check_proxy(page)
         if tab in ("Macro","Liquidity","Credit"):
+            section, key = {"Macro":("surveys","unemp"), "Liquidity":("money","m2RealYoY"), "Credit":("funding","funding")}[tab]
+            scope = page.locator("#"+section)
+            if LIVE:
+                scope.screenshot(path=OUTPUT/f"build-{engine}-{w}-{section}.png")
+            assert scope.locator(f"[data-id={key}] .spark").count() == 1
+            scope.locator(f"[data-id={key}]").click()
+            page.locator("dialog [data-range='5Y']").click()
+            cursor = page.locator("dialog input")
+            cursor.press("Home")
+            old = page.inner_text("dialog output")
+            cursor.press("End")
+            assert old != page.inner_text("dialog output")
+            assert "Abruf" in page.inner_text("dialog details")
+            page.click("dialog form button")
+            scope.locator("details summary").first.click()
+            fits()
+            scope.locator("details summary").first.click()
+            if tab == "Credit":
+                assert "not responsible" in scope.inner_text()
+            if tab == "Macro":
+                assert page.evaluate("""() => {
+                    const d = structuredClone(snapshot);
+                    d.sources.ceaLabor.permissions.publish = false;
+                    return !verifiedSnapshot(d) && disabled("u3gap",d) && !disabled("m2",d)
+                }""")
             view={"Macro":"labour","Liquidity":"liquidity","Credit":"fdStress"}[tab]
             root=page.locator("#"+view)
             if LIVE:
@@ -571,7 +606,8 @@ def test(browser, engine, w, h, url):
                const rows=directory()
                const labourOK=labourIds.every(id=>rows.some(r=>r.id===id&&(snapshot.attempts.eta.error ? r.state===FAIL&&!r.n : r.n>0)))
                return labourOK && ["fdCover","fdStress","tga","tga4"].every(k=>rows.some(r=>r.id===k&&r.n>0)) &&
-                     ["payrolls","unemp","m2","liq","fedassets"].every(k=>rows.some(r=>r.id===k&&r.state===OFF)) &&
+                     ["payrolls","unemp","m2","m2RealYoY","sofr","funding"].every(k=>rows.some(r=>r.id===k&&r.n>0)) &&
+                     ["u6","liq","fedassets"].every(k=>rows.some(r=>r.id===k&&r.state===OFF)) &&
                      !completePair("fdStress",series.fdStress.at(-1),{...series,fdCover:[]}) &&
                      regimeModel().coverage<=15
             }""")

@@ -35,8 +35,13 @@ const directJobs = {
   qbp: ["fdNC", "fdNCO", "fdCover", "fdShort", "fdCRE", "fdLoans", "fdBanks"],
   nominal: ["us2", "us5", "us10", "us30"],
   real: ["real", "real5"],
-  monthly: ["pce"],
+  monthly: ["pce", "pceAll"],
   quarterly: ["profits", "adjusted"],
+  cps: ["unemp", "unemployed", "participation", "employment"],
+  ces: ["payrolls"],
+  hours: ["hours", "wage"],
+  money: ["m2"],
+  sofr: ["sofr", "sofr25", "sofr75", "sofrVolume"],
   fed: ["fed"],
   rrp: ["rrp"],
   cot: [
@@ -70,6 +75,11 @@ const jobProviders = {
   real: "treasury",
   monthly: "bea",
   quarterly: "bea",
+  cps: "ceaLabor",
+  ces: "ceaLabor",
+  hours: "ceaLabor",
+  money: "ceaMoney",
+  sofr: "ny",
   fed: "ny",
   rrp: "ny",
   cot: "cot",
@@ -84,7 +94,9 @@ function disabled(id, data = snapshot) {
     job = jobFor(id);
   if (inputs && inputs.some((i) => disabled(i, data))) return true;
   const provider = jobProviders[inputs ? jobFor(inputs[0]) : job];
-  const expected = provider === "coin" ? ["coin", "cmapi"] : [provider];
+  const expected = inputs
+    ? [...new Set(inputs.flatMap((k) => data.ids[k]))]
+    : provider === "coin" ? ["coin", "cmapi"] : [provider];
   return (
     !provider ||
     JSON.stringify(data.ids?.[id]) !== JSON.stringify(expected) ||
@@ -159,6 +171,9 @@ function verifiedSnapshot(data) {
           (r) =>
             Object.keys(r).every(
               (k) =>
+                (k === "issue" && ["cps", "ces", "hours", "money"].includes(jobFor(id)) &&
+                  validDate(r.issue + "-01") && r.date.endsWith("-01") &&
+                  r.date <= r.issue + "-01" && r.issue < data.updated.slice(0, 7)) ||
                 k === "date" ||
                 (k === "published" &&
                   jobFor(id) === "eta" &&
@@ -180,6 +195,11 @@ function verifiedSnapshot(data) {
   );
 }
 const derived = {
+  ...Object.fromEntries(["u3mean", "u3gap", "u3change3", "u3change6", "u3change12"].map(k => [k, ["unemp"]])),
+  ...Object.fromEntries(["pay1", "pay3", "pay12", "payGain", "payMomentum"].map(k => [k, ["payrolls"]])),
+  ...Object.fromEntries(["m2YoY", "m2a3", "m2a6", "m2Accel"].map(k => [k, ["m2"]])),
+  m2Real: ["m2", "pceAll"], m2RealYoY: ["m2", "pceAll"],
+  wageYoY: ["wage"], funding: ["sofr", "fed"], dispersion: ["sofr75", "sofr25"],
   claims4: ["claims"],
   continued4: ["continued"],
   tga4: ["tga"],
@@ -366,7 +386,7 @@ function directory() {
         ? FAIL
         : !last
           ? PART
-          : stale(id, last)
+          : incompleteMacro(id, last) ? PART : stale(id, last)
             ? OLD
             : (id === "positioning" && !currentPositioning(last, series)) ||
                 (["creditStress", "fdStress", "fear"].includes(id) &&
@@ -395,8 +415,8 @@ function directory() {
       first: rows[0]?.date,
       n: rows.length,
       gaps: missing(rows, id),
-      vintage: "—",
-      back: !last
+      vintage: last?.issue || "—",
+      back: last?.issue ? "CEA-Ausgabe " + last.issue + " · revidierbar" : !last
         ? "—"
         : last.published
           ? "Aktuelle Ausgabe · revidierbar"

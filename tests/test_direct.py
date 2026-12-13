@@ -38,8 +38,13 @@ class Compliance(unittest.TestCase):
             client.assert_not_called()
 
     def test_disabled_dependencies(self):
-        for name in "eurusd usd liq fedassets m2 cpaa cpa2 cpRisk unemp u6 participation payrolls unemployed tight late creditStress nfcicredit".split():
+        for name in "eurusd usd liq fedassets cpaa cpa2 cpRisk u6 tight late creditStress nfcicredit".split():
             self.assertFalse(sources.permitted(name), name)
+        for provider, ids in [("ceaLabor", "unemp participation payrolls unemployed employment hours wage"),
+                              ("ceaMoney", "m2 m2Real m2YoY")]:
+            with patch.dict(sources.POLICY[provider], status="Unclear"):
+                for name in ids.split():
+                    self.assertFalse(sources.permitted(name), name)
         with patch.dict(sources.POLICY["treasury"], status="Unclear"):
             for name in "be10 real us10 rateBasket curve be5 ratevol".split():
                 self.assertFalse(sources.permitted(name))
