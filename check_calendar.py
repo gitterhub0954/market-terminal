@@ -30,26 +30,31 @@ def ss(k,url,pattern):
  t=get(k,url,'text') or ''
  emit(k,[l.strip()[:360] for l in t.splitlines() if re.search(pattern,l,re.I)][:16])
  return t
+
 if sys.argv[1]=='1':
- t=ss("ECBcal","www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html",r'14:15|monetary policy meeting|\.ics|2026|2027')
- i=t.find('monetary policy meeting')
- emit('ECBform',t[i-290:i+260])
- ss("ECBpress","www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html",r"14:15|14.15 CET|\.ics")
- ss("ECBweekly","www.ecb.europa.eu/press/calendars/weekly/html/index.en.html",r"14:15|\.ics|monetary policy decisions")
- ss("BEAics","www.bea.gov/news/schedule/ics/online-calendar-subscription.ics",r"^DTSTART|^SUMMARY|^TZID|^BEGIN:VCALENDAR")
- ss("BEAopen","www.bea.gov/open-data",r'public domain|unrestricted|data.gov|license|freely available|terms of use|no cost|copyright')
-if sys.argv[1]=='2':
- get("EUrules","ec.europa.eu/eurostat/help/copyright-notice")
- ss("EUcal","ec.europa.eu/eurostat/news/release-calendar",r"\.ics|icalendar|calendar-feed|/calendar/|releasecalendar|dissemination/calendar")
- ss('EUinfo','ec.europa.eu/eurostat/publications/link-to-release-calendar',r'ics\b|icalendar|api/dissemination|\.csv')
- t=plain(get('nyrules','www.newyorkfed.org/privacy/termsofuse','text') or '')
+ t=get('NY','www.newyorkfed.org/research/calendars/nationalecon_cal','text') or ''
+ for word in ('Employment Situation','December','FOMC','Eastern','December 2026'):
+  i=t.find(word)
+  emit('NY'+word, ' '.join(t[i-640:i+220].split()) if i>=0 else '-')
+ emit('NYtimes', [l.strip()[:190] for l in t.splitlines() if re.search(r'(?i)2027|all times|FOMC|\.ics|2026|ts-accordion-heading',l)][:30])
+ t=plain(get('NYrules','www.newyorkfed.org/privacy/termsofuse','text') or '')
  i=t.find('non-exclusive license')
- emit('nyRules',t[i:i+2640])
- i=t.rfind('Third Party Content')
- emit('nyThird',t[i:i+1000])
+ emit('NYcond',t[i+1100:i+3650])
+if sys.argv[1]=='2':
+ for k,url in [('eupage','ec.europa.eu/eurostat/news/release-calendar'),('euinfo','ec.europa.eu/eurostat/publications/link-to-release-calendar')]:
+  t=get(k,url,'text') or ''
+  emit(k,plain(t)[-2000:])
+  emit(k+'l',[l.strip()[:350] for l in t.splitlines() if re.search(r'(?i)\.ics|/ical|icalendar|/api/|\.csv|\.xlsx|\.xml|getCalendar|/calendar|<iframe|rss|\.json',l) and 'Analytics' not in l][-16:])
+ t=get('BEA','www.bea.gov/news/schedule/ics/online-calendar-subscription.ics','text') or ''
+ emit('BEAuntil',re.findall(r'DTSTART.*',t)[-7:])
+ emit('BEAevents',[e[:360] for e in t.split('BEGIN:VEVENT') if re.search(r'202612\d\dT|202701\d\dT',e) and 'SUMMARY:' in e][-6:])
 if sys.argv[1]=='3':
- t=ss("NYcal","www.newyorkfed.org/research/calendars/nationalecon_cal",r"\.ics|iCalendar|\.csv|\.xls|\.json|FOMC|\bCPI\b|Employment Situation|calendar data")
- emit('nyend',plain(t)[-2400:])
- ss("DOL","www.dol.gov/newsroom/economicdata",r"calendar|\.ics|claims|schedule")
- get("euroRules","ec.europa.eu/eurostat/en/help/copyright-notice")
+ t=get('ecb','www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html','text') or ''
+ emit('ecb',plain(t[t.find('<main'):])[:1550])
+ t=get('bea','www.bea.gov/news/schedule','text') or ''
+ emit('beaDates',plain(t)[-2600:])
+ ss("beaRights","www.bea.gov/help/faq/139",r'public domain|copyright|permission|citation|reproduce')
+ t=get('fedgov','www.whitehouse.gov/omb/information-regulatory-affairs/statistical-programs-standards/','text') or ''
+ emit('pfei',[l[:480] for l in t.splitlines() if re.search('PFEI|Principal Federal Economic Indicators',l)][:4])
+ get('apple','www.apple.com/legal/internet-services/terms/site.html')
 
