@@ -18,7 +18,7 @@ NAV = {
     'Global Macro': ['Macro', 'Liquidity', 'Credit', 'Markets'],
     'Equities': ['Internals', 'Indices', 'Volatility', 'Fundamentals', 'Rotation'],
     'Crypto': ['Crypto'],
-    'Strategy': [], 'Theses': [],
+    'Strategy': ['Strategy'], 'Theses': [],
     'Research': ['Research', 'Data Quality'],
 }
 LIVE = '--built' in sys.argv
@@ -57,17 +57,24 @@ def feed():
     data=dict(**permissions(),series=dict(fear=fear,adjusted=weekly[::13],adjustedGrowth=weekly[::13],us10=daily, real=daily,
                             curve=daily, fed=daily, btc=daily,
                             pce=daily[::30], be5=daily,
-                            profits=weekly[::13], ratevol=daily, cotGap=pairs, positioning=scores, cotManagers=weekly,
+                            ratevol=daily, cotGap=pairs, positioning=scores, cotManagers=weekly,
                             cotSmall=weekly, vixFunds=weekly, tech=weekly, btcManagers=weekly,
                             posAbove40=positions(25), posAbove10=positions(-25,100),
                             posNet=positions(2,-4), posExtremes=positions(-1,2),
                             rateBasket=daily, us5=daily),
                 errors=[],updated=ago(0))
     import sources
+    data['series']['ratio'] = [dict(date=r['date'],value=2) for r in daily]
+    data['series']['realized'] = [dict(date=r['date'],value=r['value']/2) for r in daily]
     data['attempts']={job:dict(ids=ids,attempt=ago(0),success=ago(0),error=None) for job,ids in sources.JOBS.items()}
     data['series'].update(us2=daily,us30=daily,real5=daily)
     data['series'].update(claims=weekly,continued=weekly,claims4=weekly,continued4=weekly,tga=daily,tga4=daily,rrp=daily,fdStress=fear[::13],**{k:weekly[::13] for k in sources.JOBS['qbp']+['fdFail','fdGrowth']})
     from economy import lag
+    quarter = lag(date.today(), (date.today().month - 1) % 3)
+    quarters = weekly[::13]
+    data['series']['profits'] = [
+        dict(date=str(lag(quarter, 3*(len(quarters)-i))), value=r['value'])
+        for i,r in enumerate(quarters)]
     import build
     months = [dict(date=str(lag(date.today(),i)), value=40 + sin(i/6), issue=str(lag(date.today(),i))[:7])
               for i in reversed(range(1,74))]
@@ -339,6 +346,90 @@ def check_proxy(page):
         page.evaluate('series.cotGap = window.savedPairs; delete window.savedPairs; mountProxy()')
 
 
+def check_strategy(page, shot, fits):
+    root = page.locator('#strategy')
+    assert root.locator('.active').get_attribute('data-horizon') == '6m'
+    assert root.locator('[data-horizon]').all_text_contents() == [
+        '1 Woche', '1 Monat', '6 Monate', '12 Monate']
+    shot('strategy')
+    for horizon in ('1w', '1m', '12m', '6m'):
+        control = root.locator(f'[data-horizon="{horizon}"]')
+        if page.viewport_size['width'] < 1300:
+            control.tap()
+        else:
+            control.click()
+        assert control.get_attribute('aria-pressed') == 'true'
+        fits()
+        for asset in ('equities', 'bitcoin'):
+            card = root.locator(f'[data-strategy={asset}]')
+            text = card.inner_text()
+            assert all(s in text for s in ('Evidenz', 'Keine belastbare Empfehlung',
+                                            'BEDINGUNGEN FÜR EINE NEUBEWERTUNG', control.inner_text()))
+            assert card.locator('[data-side=support],[data-side=counter]').count() == 2
+            assert card.locator('.scenarios b').all_text_contents() == ['Bull','Base','Bear']
+            assert '%' not in card.locator('.scenarios').inner_text()
+            assert card.locator('.strategy-line').count() <= (3 if horizon == '6m' else 2)
+            if not LIVE:
+                assert not card.locator('.warn').count()
+                assert card.locator('.strategy-line').count() == (3 if horizon == '6m' else 2)
+            forbidden = ('btc','btcManagers','realized') if asset=='equities' else (
+                'cotGap','posAbove10','posAbove40','profits')
+            for key in forbidden:
+                assert not card.locator(f'[data-id={key}]').count()
+    if LIVE:
+        return
+    root.locator('[data-id=realized]').click()
+    assert 'Coin Metrics' in page.inner_text('dialog details')
+    page.click('dialog form button')
+    assert page.evaluate("""() => {
+        const original = series;
+        try {
+            if (strategyDate("2024-03-31","1m") !== Date.parse("2024-02-29") ||
+                strategyDate("2024-02-29","12m") !== Date.parse("2023-02-28") ||
+                strategyDate("2025-08-31","6m") !== Date.parse("2025-02-28")) return false;
+            const cot = strategyFactor("posAbove40","6m");
+            if (cot.value !== original.posAbove40.at(-1).value - original.posAbove40.at(-27).value ||
+                cot.unit !== "PP" || strategyFactor("cotGap","1w").unit !== "Rangpkt.") return false;
+            const last = original.btc.at(-1).date;
+            const old = new Date(strategyDate(last,"6m")).toISOString().slice(0,10);
+            const pair = (a,b) => [{date:old,value:a},{date:last,value:b}];
+            const dated = offset => new Date(Date.parse(old)+offset*DAY).toISOString().slice(0,10);
+            for (const [offset,expected] of [[-3,"counter"],[-4,"missing"],[1,"missing"]]) {
+              series = {...original,real:[{date:dated(offset),value:1},{date:last,value:1.5}]};
+              if (strategyFactor("real","6m").side !== expected) return false;
+            }
+            series = {...original,btc:pair(100,110),real:pair(1,1.5)};
+            const price = strategyFactor("btc","6m"), rate = strategyFactor("real","6m");
+            if (price.value !== 10 || price.unit !== "%" || price.side !== "support" ||
+                rate.value !== .5 || rate.unit !== "PP" || rate.side !== "counter" ||
+                !strategyCard("bitcoin","6m").includes("widersprechen")) return false;
+            const equity = strategyCard("equities","6m");
+            series = {...series,btc:pair(110,100),btcManagers:[]};
+            if (equity !== strategyCard("equities","6m") ||
+                strategyFactor("btc","6m").side !== "counter") return false;
+            series = {...series,real:pair(2,1),btc:pair(100,100)};
+            if (strategyFactor("real","6m").side !== "support" ||
+                strategyFactor("btc","6m").side !== "flat") return false;
+            series = {...original,btc:original.btc.filter(r=>r.date!==old)};
+            if (strategyFactor("btc","6m").side !== "missing" ||
+                strategyFactor("realized","6m").side !== "missing" ||
+                !strategyCard("bitcoin","6m").includes("Abwarten")) return false;
+            series = {...original,ratio:original.ratio.slice(0,-1),profits:[],btcManagers:[]};
+            if (strategyFactor("realized","6m").side !== "missing" ||
+                strategyFactor("btcManagers","1w").side !== "missing" ||
+                !strategyCard("equities","6m").includes("Lückenhaft")) return false;
+            series = {...original,btc:original.btc.slice(0,-9),cotGap:original.cotGap.slice(0,-1)};
+            if (strategyFactor("cotGap","1w").side !== "missing" ||
+                strategyFactor("btc","1w").side !== "missing") return false;
+            series = {};
+            return Object.keys(strategyHorizons).every(h =>
+              ["equities","bitcoin"].every(k => strategyCard(k,h).includes("Unzureichend") &&
+              !strategyCard(k,h).includes("strategy-line")));
+        } finally {series = original;}
+    }""")
+
+
+
 def check_briefs(page):
     equity = page.locator('[data-asset=Equities]')
     crypto = page.locator('[data-asset=Crypto]')
@@ -525,7 +616,7 @@ def test(browser, engine, w, h, url):
     def fits():
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (w, tab)
     assert page.locator('#nav button').all_text_contents() == list(NAV)
-    assert page.locator('#nav :disabled').all_text_contents() == ['Strategy','Theses']
+    assert page.locator('#nav :disabled').all_text_contents() == ['Theses']
     for section, tab in [(s,t) for s,views in NAV.items() for t in views]:
         if tab == NAV[section][0]:
             page.click(f'nav [data-section="{section}"]')
@@ -732,6 +823,8 @@ def test(browser, engine, w, h, url):
             if LIVE:
                 page.evaluate('window.scrollTo(0,0)')
                 shot('bitcoin')
+        if tab == 'Strategy':
+            check_strategy(page, shot, fits)
         if tab == 'Research':
             assert 'Gesamtscore: —' in page.inner_text('#content')
             assert 'Forecast Tracker' in page.inner_text('#content')

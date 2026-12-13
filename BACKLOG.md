@@ -1,15 +1,15 @@
 # Priorisierte Aufgaben
 
-## Nach V0.8.5 · Entscheidungsablauf
+## Nach V0.8.6 · Entscheidungsablauf
 
 | Rang | Nächster Schritt | Mehrwert | Aufwand | Voraussetzung |
 | --- | --- | --- | --- | --- |
-| 1 | Tagesüberblick auf verständliche Einordnung und fehlende Vergleichswerte prüfen | Hoch | Klein | Rückmeldung aus der täglichen Nutzung |
-| 2 | Strategy für den Wochenvergleich je Anlageklasse entwickeln | Hoch | Mittel | Vergleichbare Stichtage, belegte Änderungen und explizite Unsicherheit |
-| 3 | Theses für überprüfbare Annahmen mit Horizont und Gegenbelegen entwickeln | Hoch | Mittel | Getrennte Erfassung von Fakten und Hypothesen, geklärte private Speicherung |
+| 1 | V0.8.7 · Economic Calendar für 30 Tage und drei priorisierte Termine auf Overview | Hoch | Mittel | Belegte Termine, Zeitzonen, nachvollziehbare Priorisierung und zulässige Nutzung |
+| 2 | V0.8.8 · Analyst Thesis Tracker | Hoch | Mittel | Herkunft, Prüfdatum, Gegenbelege und geklärte private Speicherung |
+| 3 | V0.9 · Weekly Investment Review | Hoch | Mittel | Vergleichbare Datenstände und belegte Änderungen je Anlageklasse |
 | 4 | Evidenz je Zielmarkt verbessern, bevor Signale oder Gewichte geändert werden | Hoch | Groß | Zulässige Renditehistorien und nachvollziehbare Erststände |
 
-Strategy und Theses bleiben in V0.8.5 deaktiviert. Neue Datenwege werden erst bei belegtem Nutzen für die Entscheidungen geprüft.
+Theses bleibt bis V0.8.8 deaktiviert. Neue Datenwege werden erst bei belegtem Nutzen für die Entscheidungen geprüft.
 
 ## V0.8.4 · Validierung
 

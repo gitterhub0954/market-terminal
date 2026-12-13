@@ -1,13 +1,19 @@
 # Bestehende Entscheidungen
 
-Stand der Anwendung V0.8.5. Historische Berichte erklären frühere Entscheidungen. Maßgeblich für den zulässigen Betrieb ist die aktuelle [Quellenregistrierung](sources.py).
+Stand der Anwendung V0.8.6. Historische Berichte erklären frühere Entscheidungen. Maßgeblich für den zulässigen Betrieb ist die aktuelle [Quellenregistrierung](sources.py).
 
 ## Decision Dashboard
 
-- **Täglich und wöchentlich.** Overview stellt die jüngsten überprüften Werte und ihre Veränderung dar. Die vertiefte Wochenanalyse erfolgt je Anlageklasse. Strategy und Theses bleiben bis zum fachlichen Ausbau deaktiviert.
+- **Täglich und wöchentlich.** Overview stellt die jüngsten überprüften Werte und ihre Veränderung dar. Die vertiefte Wochenanalyse erfolgt je Anlageklasse. Strategy öffnet mit sechs Monaten als primärem Planungshorizont. Theses bleibt deaktiviert.
 - **Getrennter Informationsfluss.** Global Macro liefert gemeinsame Zins-, Konjunktur-, Liquiditäts- und Kreditdaten. Equities nutzt Aktienindex- und Volatilitätsfutures. Crypto nutzt Bitcoin, CME-Bitcoin-Futures und die separate Krypto-Stimmungsanzeige. Ein neuer Bitcoin-Bericht bestimmt nicht die Aktualität eines Aktienmodells.
 - **Vergleiche.** Tagesreihen werden mit dem exakten Kalendertag der Vorwoche verglichen. CFTC-Vergleiche nutzen die vorherige Berichtswoche mit der bestehenden Feiertagstoleranz. Kursänderungen sind relativ, Zinsänderungen in Prozentpunkten und Spreadänderungen in Rangpunkten. Bei Datenlücken entfällt der jeweilige Vergleich.
 - **Evidenz.** Messwerte und regelbasierte Einordnungen sind getrennt. Das experimentelle Regime-Modell, statische Arbeitshypothesen und das Datenverzeichnis liegen unter Research. Fehlende Evidenz begründet keine Handlungsaufforderung.
+
+## Investment Strategy
+
+- **Zeithorizont und Beobachtungsfenster.** Die [Übersicht je Anlageklasse](strategy.js) stellt der These steigender Kurse die beobachteten Faktoren gegenüber. Für CFTC-Positionen dienen eine, vier oder 26 Wochen als Rückblick. Die BEA-Reihe zeigt das Wachstum zum Vorjahresquartal. Bitcoin und Realzins verwenden sieben Tage oder Kalendermonate mit Monatsendkorrektur. Für Treasury gilt bei fehlendem Vergleichstag der letzte Wert bis zu drei Tage davor. Start- und Enddaten bleiben sichtbar.
+- **Grenzen.** Der Realzins ist gemeinsamer Kontext. BEA-Gewinne sind keine Indexgewinne. Der Realized Price hängt vom BTC-Kurs ab. Gleichgerichtete Faktoren erhöhen die Evidenz nicht. Ohne Validierung bleibt sie höchstens gering. Fehlende Ergänzungen werden als lückenhaft ausgewiesen, fehlende Kernwerte als unzureichend. Die Kernwerte sind CFTC-Spread, Positionsbreite bzw. BEA-Gewinnwachstum für Aktien und der Kursvergleich für Bitcoin.
+- **Szenarien.** Bull, Base und Bear sind bedingte Annahmen ohne Eintrittswahrscheinlichkeit. Die Handlungsoptionen beschreiben Prüfschritte. Es gibt keine automatische Positionsänderung und keine Rückkopplung in das Regime-Modell.
 
 ## Architektur und Compliance
 

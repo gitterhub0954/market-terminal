@@ -1748,3 +1748,37 @@ footer {
   .week-change { display: inline-block; margin: 0 0 0 4px; }
   #subnav button { min-height: 40px; }
 }
+
+/* Strategy uses the same responsive pair of panels as Overview. */
+#strategy .ranges button { min-height: 40px; }
+#strategy article { font-size: 13px; }
+#strategy article .brief-head { margin: 0 0 12px; }
+#strategy article p { margin: 5px 0 9px; }
+.strategy-evidence { color: var(--muted); }
+.strategy-evidence strong { color: var(--ink); }
+.strategy-block {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  margin-top: 9px;
+}
+.strategy-block .tag { margin-bottom: 4px; }
+.strategy-line {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 0;
+  padding: 5px 0;
+  text-align: left;
+}
+.strategy-line small { display: block; margin-top: 2px; }
+.strategy-line strong { color: var(--ink); white-space: nowrap; }
+[data-side="support"] .tag { color: var(--green); }
+[data-side="counter"] .tag { color: var(--red); }
+.scenarios p { display: grid; grid-template-columns: 42px 1fr; }
+.scenarios b { color: var(--ink); }
+@media (max-width: 720px) {
+  #strategy .ranges { display: grid; grid-template-columns: repeat(4, 1fr); }
+  #strategy .ranges button { font-size: 12px; padding-inline: 2px; }
+}

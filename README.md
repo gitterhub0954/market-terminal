@@ -1,8 +1,8 @@
-# Market Intelligence · V0.8.5
+# Market Intelligence · V0.8.6
 
 Persönliches, nichtkommerzielles Decision Dashboard für Tagesanalysen und wöchentliche Strategieentscheidungen. Zeitverzögerte Daten, keine persönlichen Finanzdaten, Orders oder Handelssignale.
 
-**Overview** trennt Aktien und Krypto. **Global Macro** liefert den gemeinsamen Kontext. Unter **Equities** beginnt die Analyse mit dem CFTC-Rangspread, unter **Crypto** mit Bitcoin und den On-Chain-Daten. **Research** enthält den Market Regime Score und Data Quality. **Strategy** und **Theses** sind für spätere Versionen reserviert. [Methodik](DECISIONS.md) · [Roadmap](ROADMAP.md)
+**Overview** trennt Aktien und Krypto. **Global Macro** liefert den gemeinsamen Kontext. Unter **Equities** beginnt die Analyse mit dem CFTC-Rangspread, unter **Crypto** mit Bitcoin und den On-Chain-Daten. **Research** enthält den Market Regime Score und Data Quality. **Strategy** vergleicht Aktien und Bitcoin für eine Woche sowie einen, sechs und zwölf Monate. Der Schwerpunkt liegt auf sechs Monaten. Fakten lassen sich im Chart nachprüfen. Die Szenarien bleiben unvalidierte Hypothesen. **Theses** ist für V0.8.8 vorgesehen. [Methodik](DECISIONS.md) · [Roadmap](ROADMAP.md)
 
 **Vor dem Merge beachten** · Die produktive V0.8 kann bis zur Bereinigung weiterhin betroffen sein. Die Entwicklungsversion sperrt alle FRED- und ALFRED-Datenwege. [Bereinigungsplan, betroffene Dateien und Lauf-IDs](docs/cleanup-v081.md).
 
