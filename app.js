@@ -42,7 +42,11 @@ function percentileView(a, full = false, id) {
   return `<div class="pct"><div class="pcthead"><span>Rang · bis 5J</span><strong>P${v}</strong></div><div class="pctbar" role="img" aria-label="Perzentil ${v} von 100"><i style="left:${q.p}%"></i></div>${full ? `<div class="row"><small>Historisch niedrig</small><small>Historisch hoch</small></div><p>${label} · ${q.n} Vergleichswerte (${q.start} bis ${q.end}).</p><p class="muted">Anteil niedrigerer Werte plus halber Anteil gleicher Werte in den vorangegangenen fünf Jahren. Ein hohes Perzentil ist kein automatisches Kaufsignal oder Verkaufssignal.</p>` : ""}</div>`;
 }
 function freshness(id, row) {
-  return incompleteMacro(id, row) ? '<span class="warn"> · unvollständig</span>' : stale(id, row) ? '<span class="warn"> · veraltet</span>' : "";
+  return incompleteMacro(id, row)
+    ? '<span class="warn"> · unvollständig</span>'
+    : stale(id, row)
+      ? '<span class="warn"> · veraltet</span>'
+      : "";
 }
 const find = (id) => spec.find((s) => s[0] === id);
 const deltaText = (v, u) =>
@@ -98,11 +102,11 @@ function card(s) {
  <div class="metric-head">${name}<svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" stroke="var(--muted)" stroke-width="1.5" fill="none"><path d="M3 13 13 3M4 3h9v9"/></svg></div>
  ${
    last
-     ? `<div class="value">${fmt(last.value, u)}</div>
- <small class="${delta > 0 ? "good" : delta < 0 ? "bad" : ""}">Δ ${deltaText(delta, u)}</small>
+     ? `<div class="value">${incompleteMacro(id, last) ? "—" : fmt(id === "m2Real" ? Math.round(last.value * 10) / 10 : last.value, u)}</div>
+ ${incompleteMacro(id, last) ? `<small>Historisch · ${fmt(last.value, u)}</small>` : `<small class="${delta > 0 ? "good" : delta < 0 ? "bad" : ""}">Δ ${deltaText(delta, u)}</small>`}
  ${plot(segment(rows, r), false, id)}
  <small>${last.date} · ${frequency(id)}${freshness(id, last)}</small>
- ${percentileView(rows, false, id)}`
+ ${incompleteMacro(id, last) ? "" : percentileView(rows, false, id)}`
      : '<div class="value">—</div><small>Keine Daten verfügbar</small>'
  }</button>`;
 }
@@ -163,7 +167,10 @@ function inspectPoint(input) {
     s = find(root.dataset.series),
     r = segment(values(s), range)[+input.value];
   root.querySelector("output").textContent =
-    r.date + " · " + fmt(r.value, s[3]) + (r.issue ? " · Ausgabe " + r.issue : "");
+    r.date +
+    " · " +
+    fmt(r.value, s[3]) +
+    (r.issue ? " · Ausgabe " + r.issue : "");
   const svg = root.querySelector("svg"),
     point = svg.querySelector("polyline").points.getItem(+input.value);
   for (const attr of ["x1", "x2"])
@@ -270,9 +277,14 @@ function render() {
       break;
     case "Macro":
       c.innerHTML =
-        labourView() + surveyView() +
+        labourView() +
+        surveyView() +
         "<h2>Makroökonomie</h2>" +
-        grid(group.filter(([id]) => !labourIds.includes(id) && !surveyIds.includes(id)));
+        grid(
+          group.filter(
+            ([id]) => !labourIds.includes(id) && !surveyIds.includes(id),
+          ),
+        );
       break;
     case "Liquidity":
       c.innerHTML = liquidityView(group);
@@ -303,7 +315,11 @@ function render() {
 const dialog = document.querySelector("#detail");
 function detail(id) {
   selected = id;
-  if (["Quartal", "Monat"].includes(frequency(id)) && ["1M", "3M"].includes(range)) range = "5Y";
+  if (
+    ["Quartal", "Monat"].includes(frequency(id)) &&
+    ["1M", "3M"].includes(range)
+  )
+    range = "5Y";
   document.querySelector("#detailContent").innerHTML = chart(find(id), true);
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
@@ -431,32 +447,35 @@ function labourView() {
   return `<section id="labour"><h2>Labour Market Monitor</h2>
  <div class="panel"><div class="tag">US Department of Labor · national · saisonbereinigt</div>
  <p>${trend("claims4", "Erstanträge")} ${trend("continued4", "Fortlaufende Anträge")}</p>
+ ${series.claims?.length === 3 ? '<p class="warn">Nur drei Wochen aus der <a href="https://www.dol.gov/ui/data.pdf">DOL-Wochenmeldung</a>. Die XML-Historie fehlt.</p>' : ""}
  <small>Woche bis Samstag · Fortlaufende Anträge erscheinen eine Woche später. Vorläufige Angaben können sich ändern. Die Zahlen erfassen nur die Arbeitslosenversicherung.</small></div>
  ${grid(labourIds.filter((id) => !disabled(id)).map(find))}
  </section>`;
 }
 function incompleteMacro(id, row) {
-  if (!(monthlyMacro.includes(id) || fundingIds.includes(id)) || !derived[id]) return false;
-  return derived[id].some(k => row?.date !== series[k]?.at(-1)?.date);
+  if (!(monthlyMacro.includes(id) || fundingIds.includes(id)) || !derived[id])
+    return false;
+  return derived[id].some((k) => row?.date !== series[k]?.at(-1)?.date);
 }
 function currentReading(id) {
   const row = series[id]?.at(-1);
   return row && !stale(id, row) && !incompleteMacro(id, row) ? row : null;
 }
 function tiles(ids) {
-  return grid(ids.filter(id => !disabled(id)).map(find));
+  return grid(ids.filter((id) => !disabled(id)).map(find));
 }
 function surveyView() {
-  const pay = currentReading("payGain"), momentum = currentReading("payMomentum");
+  const pay = currentReading("payGain"),
+    momentum = currentReading("payMomentum");
   const gap = currentReading("u3gap");
   const delta = currentReading("u3change3");
   return `<section id="surveys"><h2>Beschäftigung und Löhne</h2>
-  <div class="panel"><div class="tag">BLS · über CEA / GPO · saisonbereinigt</div>
-  <p>${pay ? `Payrolls ${pay.date.slice(0,7)} · ${deltaText(pay.value,"Tsd.")} gegenüber dem Vormonat.` : "Keine aktuelle Monatsänderung der Payrolls."}
-  ${momentum && momentum.value !== 0 && pay && momentum.date === pay.date ? `Der monatliche Zuwachs liegt im Dreimonatsmittel ${fmt(Math.abs(momentum.value),"Tsd.")} ${momentum.value < 0 ? "unter" : "über"} dem vorherigen Dreimonatsmittel.` : ""}
-  ${delta ? `U3 ${delta.date.slice(0,7)} · ${deltaText(delta.value,"PP")} in drei Monaten.` : ""}</p>
-  <small>${gap ? `Sahm-Näherung · ${fmt(gap.value,"PP")}.` : "Sahm-Näherung offen · 15 lückenlose aktuelle U3-Monate erforderlich."} Revidierbar, kein Echtzeitindikator. U6 und U6 − U3 bleiben offen.</small></div>
-  ${tiles(surveyIds.slice(0,4))}
+  <div class="panel"><div class="tag">BLS · CEA / GPO · saisonbereinigt</div>
+  <p>${pay ? `Payrolls ${pay.date.slice(0, 7)} · ${deltaText(pay.value, "Tsd.")} zum Vormonat.` : "Keine aktuelle Monatsänderung der Payrolls."}
+  ${momentum && momentum.value !== 0 && pay && momentum.date === pay.date ? `Der monatliche Zuwachs liegt im Dreimonatsmittel ${fmt(Math.abs(momentum.value), "Tsd.")} ${momentum.value < 0 ? "unter" : "über"} dem vorherigen Dreimonatsmittel.` : ""}
+  ${delta ? `U3 ${delta.date.slice(0, 7)} · ${deltaText(delta.value, "PP")} in drei Monaten.` : ""}</p>
+  <small>* Stundenlohn für Produktion und Beschäftigte ohne Aufsicht in der Privatwirtschaft. ${gap ? `Sahm-Näherung · ${fmt(gap.value, "PP")}.` : "Sahm-Näherung offen · 15 lückenlose aktuelle U3-Monate erforderlich."} Revidierbar, kein Echtzeitindikator. U6 und U6 − U3 bleiben offen.</small></div>
+  ${tiles(surveyIds.slice(0, 4))}
   <details class="panel"><summary>Quoten, Arbeitszeit und Veränderungsraten</summary>
   <p>Haushaltsbefragung und Stellenstatistik haben verschiedene Grundgesamtheiten. Lohn und Arbeitszeit beziehen sich nur auf Produktion bzw. Personal ohne Aufsicht in der Privatwirtschaft.</p>
   ${tiles(surveyIds.slice(4))}</details></section>`;
@@ -465,9 +484,9 @@ function liquidityView(group) {
   const acc = currentReading("m2Accel");
   return `<section id="liquidity"><section id="money"><h2>Monetary Liquidity · M2</h2>
   <div class="panel"><div class="tag">Board of Governors via CEA / GPO · BEA</div>
-  <p>${acc ? `${acc.date.slice(0,7)} · Die nominale Vorjahresrate ${acc.value === 0 ? "ist gegenüber drei Monaten zuvor unverändert" : (acc.value > 0 ? "stieg" : "sank")+" in drei Monaten um "+fmt(Math.abs(acc.value),"PP")}.` : "Keine aktuelle Aussage zur Beschleunigung."}</p>
-  <small>Reale M2 in Kaufkraft des PCE-Basisjahrs. Revidierbare Monatsdurchschnitte. Seit Mai 2020 gehören Spareinlagen zu M1 und bleiben Teil von M2.</small></div>
-  ${tiles(moneyIds.slice(0,4))}
+  <p>${acc ? `${acc.date.slice(0, 7)} · Die nominale Vorjahresrate ${acc.value === 0 ? "ist gegenüber drei Monaten zuvor unverändert" : (acc.value > 0 ? "stieg" : "sank") + " in drei Monaten um " + fmt(Math.abs(acc.value), "PP")}.` : "Keine aktuelle Aussage zur Beschleunigung."}</p>
+  <small>Reale M2 in Kaufkraft des PCE-Basisjahrs (BEA). Revidierbare Monatsdurchschnitte. Seit Mai 2020 gehören Spareinlagen zu M1 und bleiben Teil von M2.</small></div>
+  ${tiles(moneyIds.slice(0, 4))}
   <details class="panel"><summary>Annualisierte Raten und Dynamik</summary>${tiles(moneyIds.slice(4))}</details></section>
   <h2>Zentralbankliquidität · Einzelkomponenten</h2>
   <p class="muted">TGA am Geschäftsschluss und ON RRP am Operationstag. Ohne die Fed-Bilanz desselben Mittwochs entfällt Net Liquidity. M2 misst die breite Geldmenge.</p>
@@ -476,13 +495,16 @@ function liquidityView(group) {
 function fundingView() {
   const point = currentReading("funding");
   const position = point && percentile(series.funding);
-  const text = point ? point.value === 0 ? "Besichertes und unbesichertes Tagesgeld kosten gleich viel."
-    : `Der besicherte Satz liegt ${fmt(Math.abs(point.value),"BP")} ${point.value > 0 ? "über" : "unter"} dem effektiven Fed-Funds-Satz.` : "Kein aktueller gemeinsamer Handelstag.";
+  const text = point
+    ? point.value === 0
+      ? "Besichertes und unbesichertes Tagesgeld kosten gleich viel."
+      : `Der besicherte Satz liegt ${fmt(Math.abs(point.value), "BP")} ${point.value > 0 ? "über" : "unter"} dem effektiven Fed-Funds-Satz.`
+    : "Kein aktueller gemeinsamer Handelstag.";
   return `<section id="funding"><h2>Kurzfristige Refinanzierung</h2>
   <div class="panel"><div class="tag">New York Fed · Overnight · eigene Auswertung</div>
   <p>${point ? point.date + " · " : ""}${text} ${position ? `Der Abstand liegt bei P${Math.round(position.p)} der letzten fünf Jahre.` : ""}</p>
   <small>Quartalsenden, Sicherheitenangebot und geldpolitische Regimewechsel können die Differenz verschieben. Kein Maß für Hochzinsanleihen.</small></div>
-  ${tiles(["funding","sofr","fed","dispersion"])}
+  ${tiles(["funding", "sofr", "fed", "dispersion"])}
   <details class="panel"><summary>Repo-Volumen und tägliche Verteilung</summary>${tiles(fundingIds.slice(3))}</details>
   <small>${esc(snapshot.sources.ny.credit)}</small></section>`;
 }

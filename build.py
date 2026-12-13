@@ -30,7 +30,11 @@ TODAY = datetime.now(UTC).date()
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
-        if args and getattr(args[0], "full_url", "").startswith(registry.GPO) and args[2] == 302:
+        if (
+            args
+            and getattr(args[0], "full_url", "").startswith(registry.GPO)
+            and args[2] == 302
+        ):
             raise economic_tables.NotReleased()
         raise PermissionError("Unreviewed redirect")
 
@@ -44,7 +48,11 @@ def fetch(url):
     for attempt in range(2):
         if host in blocked:
             raise OSError("Throttled")
-        time.sleep(1.05 if host in ("markets.newyorkfed.org", "www.fdic.gov", "www.govinfo.gov") else 0.75)
+        time.sleep(
+            1.05
+            if host in ("markets.newyorkfed.org", "www.fdic.gov", "www.govinfo.gov")
+            else 0.75
+        )
         try:
             with urllib.request.build_opener(NoRedirect).open(
                 url,
@@ -264,8 +272,12 @@ def secured():
 
 
 def secured_batch(batch, start, end):
-    fields = dict(sofr="percentRate", sofr25="percentPercentile25",
-                  sofr75="percentPercentile75", sofrVolume="volumeInBillions")
+    fields = dict(
+        sofr="percentRate",
+        sofr25="percentPercentile25",
+        sofr75="percentPercentile75",
+        sofrVolume="volumeInBillions",
+    )
     out = {k: [] for k in fields}
     for r in batch:
         d = day(r["effectiveDate"])
@@ -277,15 +289,20 @@ def secured_batch(batch, start, end):
                 continue
             if type(v) not in (int, float):
                 raise ValueError("Invalid SOFR field")
-            if ((k == "sofr25" and v > r["percentRate"]) or
-                (k == "sofr75" and v < r["percentRate"])):
+            if (k == "sofr25" and v > r["percentRate"]) or (
+                k == "sofr75" and v < r["percentRate"]
+            ):
                 raise ValueError("Inconsistent SOFR distribution")
             out[k].append(point(d, v))
     for k, rows in out.items():
         rows.sort(key=lambda r: r["date"])
         if rows or k == "sofr":
-            analytics.validate(rows, TODAY, 200 if k == "sofr" else 1,
-                               (1, 20000) if k == "sofrVolume" else (-10, 100))
+            analytics.validate(
+                rows,
+                TODAY,
+                200 if k == "sofr" else 1,
+                (1, 20000) if k == "sofrVolume" else (-10, 100),
+            )
     return out
 
 
@@ -574,11 +591,19 @@ def collect():
 
 def report(data):
     print("::notice::" + registry.NY_NOTICE)
-    print("::notice::CEA / JEC Economic Indicators via GPO · BLS, Board of Governors. BEA NIPA. Eigene Berechnungen.")
-    print("::notice::Macro " + " | ".join(
-        f"{k} {len(v)} {v[0]['date']} {v[-1]['date']} {v[-1]['value']:.5f}"
-        for k, v in data["series"].items()
-        if k in registry.MACRO or k == "pceAll" or registry.ORIGINS[k] in (*registry.TABLES, "sofr")))
+    print(
+        "::notice::CEA / JEC Economic Indicators via GPO · BLS, Board of Governors. BEA NIPA. Eigene Berechnungen."
+    )
+    print(
+        "::notice::Macro "
+        + " | ".join(
+            f"{k} {len(v)} {v[0]['date']} {v[-1]['date']} {v[-1]['value']:.5f}"
+            for k, v in data["series"].items()
+            if k in registry.MACRO
+            or k == "pceAll"
+            or registry.ORIGINS[k] in (*registry.TABLES, "sofr")
+        )
+    )
     print(
         "::notice::Official observations "
         + " | ".join(
@@ -680,7 +705,9 @@ def write_site(data, site=Path("_site_direct")):
             keys.add("issue")
             for row in rows:
                 issue = date.fromisoformat(row["issue"] + "-01")
-                if not day(row["date"]) <= issue < TODAY.replace(day=1) or not row["date"].endswith("-01"):
+                if not day(row["date"]) <= issue < TODAY.replace(day=1) or not row[
+                    "date"
+                ].endswith("-01"):
                     raise PermissionError("Invalid edition")
         if origin == "eta" and "published" in rows[-1]:
             end = rows[-1]

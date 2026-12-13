@@ -96,7 +96,9 @@ function disabled(id, data = snapshot) {
   const provider = jobProviders[inputs ? jobFor(inputs[0]) : job];
   const expected = inputs
     ? [...new Set(inputs.flatMap((k) => data.ids[k]))]
-    : provider === "coin" ? ["coin", "cmapi"] : [provider];
+    : provider === "coin"
+      ? ["coin", "cmapi"]
+      : [provider];
   return (
     !provider ||
     JSON.stringify(data.ids?.[id]) !== JSON.stringify(expected) ||
@@ -169,11 +171,16 @@ function verifiedSnapshot(data) {
         receipt(id, data) &&
         data.series[id].every(
           (r) =>
+            (!["cps", "ces", "hours", "money"].includes(jobFor(id)) ||
+              (typeof r.issue === "string" && /^\d{4}-\d{2}$/.test(r.issue))) &&
             Object.keys(r).every(
               (k) =>
-                (k === "issue" && ["cps", "ces", "hours", "money"].includes(jobFor(id)) &&
-                  validDate(r.issue + "-01") && r.date.endsWith("-01") &&
-                  r.date <= r.issue + "-01" && r.issue < data.updated.slice(0, 7)) ||
+                (k === "issue" &&
+                  ["cps", "ces", "hours", "money"].includes(jobFor(id)) &&
+                  validDate(r.issue + "-01") &&
+                  r.date.endsWith("-01") &&
+                  r.date <= r.issue + "-01" &&
+                  r.issue < data.updated.slice(0, 7)) ||
                 k === "date" ||
                 (k === "published" &&
                   jobFor(id) === "eta" &&
@@ -189,17 +196,33 @@ function verifiedSnapshot(data) {
                       ? ["managers", "small", "funds"]
                       : []
                 ).includes(k),
-            ) && r.available == null,
+            ) &&
+            r.available == null,
         ),
     )
   );
 }
 const derived = {
-  ...Object.fromEntries(["u3mean", "u3gap", "u3change3", "u3change6", "u3change12"].map(k => [k, ["unemp"]])),
-  ...Object.fromEntries(["pay1", "pay3", "pay12", "payGain", "payMomentum"].map(k => [k, ["payrolls"]])),
-  ...Object.fromEntries(["m2YoY", "m2a3", "m2a6", "m2Accel"].map(k => [k, ["m2"]])),
-  m2Real: ["m2", "pceAll"], m2RealYoY: ["m2", "pceAll"],
-  wageYoY: ["wage"], funding: ["sofr", "fed"], dispersion: ["sofr75", "sofr25"],
+  ...Object.fromEntries(
+    ["u3mean", "u3gap", "u3change3", "u3change6", "u3change12"].map((k) => [
+      k,
+      ["unemp"],
+    ]),
+  ),
+  ...Object.fromEntries(
+    ["pay1", "pay3", "pay12", "payGain", "payMomentum"].map((k) => [
+      k,
+      ["payrolls"],
+    ]),
+  ),
+  ...Object.fromEntries(
+    ["m2YoY", "m2a3", "m2a6", "m2Accel"].map((k) => [k, ["m2"]]),
+  ),
+  m2Real: ["m2", "pceAll"],
+  m2RealYoY: ["m2", "pceAll"],
+  wageYoY: ["wage"],
+  funding: ["sofr", "fed"],
+  dispersion: ["sofr75", "sofr25"],
   claims4: ["claims"],
   continued4: ["continued"],
   tga4: ["tga"],
@@ -380,19 +403,23 @@ function directory() {
             ["drawdown", "ma200", "pce", "profits", "fdFail"].includes(id)
           ? "Berechnung"
           : "Original";
+    const shortRelease =
+      ["claims", "continued"].includes(id) && rows.length === 3;
     const state = disabled(id)
       ? OFF
       : jobs.some((a) => a.error)
         ? FAIL
         : !last
           ? PART
-          : incompleteMacro(id, last) ? PART : stale(id, last)
-            ? OLD
-            : (id === "positioning" && !currentPositioning(last, series)) ||
-                (["creditStress", "fdStress", "fear"].includes(id) &&
-                  !completePair(id, last))
-              ? PART
-              : OK;
+          : shortRelease || incompleteMacro(id, last)
+            ? PART
+            : stale(id, last)
+              ? OLD
+              : (id === "positioning" && !currentPositioning(last, series)) ||
+                  (["creditStress", "fdStress", "fear"].includes(id) &&
+                    !completePair(id, last))
+                ? PART
+                : OK;
     const code = snapshot.definitions?.[id]?.code;
     row(id, name, area, keys, type, state, {
       provider: code
@@ -416,13 +443,17 @@ function directory() {
       n: rows.length,
       gaps: missing(rows, id),
       vintage: last?.issue || "—",
-      back: last?.issue ? "CEA-Ausgabe " + last.issue + " · revidierbar" : !last
-        ? "—"
-        : last.published
-          ? "Aktuelle Ausgabe · revidierbar"
-          : cotCodes[id] || id === "fear"
-            ? "Berichtslag · revidierbar"
-            : "Revidierbar · Zeitpunkt offen",
+      back: shortRelease
+        ? "Nur DOL-Wochenmeldung · XML fehlt"
+        : last?.issue
+          ? "CEA-Ausgabe " + last.issue + " · revidierbar"
+          : !last
+            ? "—"
+            : last.published
+              ? "Aktuelle Ausgabe · revidierbar"
+              : cotCodes[id] || id === "fear"
+                ? "Berichtslag · revidierbar"
+                : "Revidierbar · Zeitpunkt offen",
     });
   }
   const fg = fngRows || [];
@@ -596,7 +627,7 @@ const columns = {
   attempt: "Letzter Versuch",
   success: "Letzter Erfolg",
   published: "Veröffentlicht",
-  vintage: "Vintage ab",
+  vintage: "Ausgabemonat",
   freq: "Takt",
   unit: "Einheit",
   first: "Beginn",

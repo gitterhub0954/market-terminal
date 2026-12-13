@@ -534,8 +534,16 @@ def test(browser, engine, w, h, url):
             if tab == "Macro":
                 assert page.evaluate("""() => {
                     const d = structuredClone(snapshot);
+                    delete d.series.unemp[0].issue;
+                    if (verifiedSnapshot(d)) return false;
                     d.sources.ceaLabor.permissions.publish = false;
-                    return !verifiedSnapshot(d) && disabled("u3gap",d) && !disabled("m2",d)
+                    const save=series;
+                    series={...save,u3gap:save.u3gap.slice(0,-1)};
+                    const hidden=!currentReading("u3gap") &&
+                        card(find("u3gap")).includes("Historisch") &&
+                        directory().find(r=>r.id==="u3gap").state===PART;
+                    series=save;
+                    return hidden && disabled("u3gap",d) && !disabled("m2",d)
                 }""")
             view={"Macro":"labour","Liquidity":"liquidity","Credit":"fdStress"}[tab]
             root=page.locator("#"+view)
@@ -604,7 +612,9 @@ def test(browser, engine, w, h, url):
                 shot("quality")
             assert page.evaluate("""() => {
                const rows=directory()
-               const labourOK=labourIds.every(id=>rows.some(r=>r.id===id&&(snapshot.attempts.eta.error ? r.state===FAIL&&!r.n : r.n>0)))
+               const labourOK=labourIds.every(id=>rows.some(r=>r.id===id&&(
+                 snapshot.attempts.eta.error ? r.state===FAIL&&!r.n :
+                 series.claims?.length===3 ? r.state===PART && r.n===(derived[id]?0:3) : r.n>0)))
                return labourOK && ["fdCover","fdStress","tga","tga4"].every(k=>rows.some(r=>r.id===k&&r.n>0)) &&
                      ["payrolls","unemp","m2","m2RealYoY","sofr","funding"].every(k=>rows.some(r=>r.id===k&&r.n>0)) &&
                      ["u6","liq","fedassets"].every(k=>rows.some(r=>r.id===k&&r.state===OFF)) &&

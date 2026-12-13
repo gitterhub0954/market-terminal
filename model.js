@@ -525,8 +525,10 @@ function changeAt(rows, id, days) {
   if (!last) return null;
   if (frequency(id) === "Monat") {
     const target = new Date(last.date);
-    target.setUTCMonth(target.getUTCMonth() - ({0:1,90:3,181:6,365:12}[days] || 1));
-    const prev = rows.find(r => r.date === target.toISOString().slice(0, 10));
+    target.setUTCMonth(
+      target.getUTCMonth() - ({ 0: 1, 90: 3, 181: 6, 365: 12 }[days] || 1),
+    );
+    const prev = rows.find((r) => r.date === target.toISOString().slice(0, 10));
     return prev ? last.value - prev.value : null;
   }
   const target = Date.parse(last.date) - days * DAY;
