@@ -6,6 +6,10 @@ Persönliches, nichtkommerzielles Decision Dashboard für Tagesanalysen und wöc
 
 **Vor dem Merge beachten** · Die produktive V0.8 kann bis zur Bereinigung weiterhin betroffen sein. Die Entwicklungsversion sperrt alle FRED- und ALFRED-Datenwege. [Bereinigungsplan, betroffene Dateien und Lauf-IDs](docs/cleanup-v081.md).
 
+## V0.8.4 · Empirische Validierung
+
+[Ergebnisse und Offline-Reproduktion](research/v084/README.md) · [Prüfplan](research/v084/PLAN.md) · [99 Modellvergleiche](research/v084/results.csv). Die Studie ist vom Dashboard V0.8.3 getrennt.
+
 ## V0.8.3 · Data Recovery & Macro Expansion
 
 [Ergebnisse, Methoden, Quellennachweise, Datenstände und Screenshots](docs/v083/README.md) · [Positivliste](sources.py)
