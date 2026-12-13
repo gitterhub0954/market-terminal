@@ -398,6 +398,11 @@ def check_theses(page, shot, fits):
         assert root.locator(f'[name={field}]').input_value()==''
     fits()
     shot('thesis-form')
+    root.locator('[name=horizon]').select_option('other')
+    assert root.locator('[name=period]').is_visible()
+    assert root.locator('[name=period]').evaluate('el=>el.required')
+    root.locator('[name=period]').fill('Freier Zeitraum')
+    assert page.evaluate('''() => !thesisEvidence({asset:"equities",direction:"up",horizon:"other"}).includes("data-id=")''')
     # Never attribute fixture text to a real analyst.
     author.fill('Testperson')
     for key,value in dict(source='javascript:alert(1)',date=ago(2),
@@ -405,6 +410,7 @@ def check_theses(page, shot, fits):
         root.locator(f'[name={key}]').fill(value)
     for key,value in dict(asset='bitcoin',direction='up',horizon='6m').items():
         root.locator(f'[name={key}]').select_option(value)
+    assert root.locator('[name=period]').input_value()==''
     save=root.locator('[type=submit]')
     save.click()
     card=root.locator('.thesis-card')
@@ -432,6 +438,15 @@ def check_theses(page, shot, fits):
     card.wait_for()
     assert 'Test B' in card.inner_text() and 'In Prüfung' in card.inner_text()
     assert card.locator('a').get_attribute('rel')=='noopener noreferrer'
+    assert page.evaluate('''async () => {
+        const [item]=await thesisStore();
+        if(item.versions.length!==2 || item.versions.some(v=>Object.keys(v).some(k=>
+          !thesisFields.includes(k) && k!=="saved")))return false;
+        try {
+            await thesisStore({id:item.id,count:1,revision:item.versions[0]});
+            return false;
+        } catch {return (await thesisStore())[0].versions.length===2}
+    }''')
     card.locator('.thesis-history summary').click()
     assert 'Test A' in card.inner_text() and 'Offen' in card.inner_text()
     assert page.evaluate("""() => {
@@ -485,7 +500,7 @@ def check_tv(page, shot, fits):
         assert page.locator('#nav').evaluate('el=>el.inert')
         def check_size(width,height):
             chart=frame.bounding_box()
-            assert chart['width']>=width-2 and chart['height']>=height-85,chart
+            assert chart['width']>=width-2 and chart['height']>=height-91,chart
             assert chart['y']+chart['height']<=height-30,chart
             assert frame.get_attribute('data-keep')=='yes'
             fits()
@@ -497,6 +512,8 @@ def check_tv(page, shot, fits):
             if selector=='#provider': shot('tv-landscape')
             toggle.tap()
             assert 300<=frame.bounding_box()['height']<=390
+            page.set_viewport_size(dict(width=375,height=667))
+            assert frame.bounding_box()['height']>=480
             page.set_viewport_size(dict(width=390,height=844))
         else:
             page.keyboard.press('Escape')

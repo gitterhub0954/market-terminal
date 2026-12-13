@@ -24,12 +24,17 @@ with b['sync_playwright']() as pw:
                 box=frame.bounding_box()
                 return [round(box['width']),round(box['height'])]
             page.wait_for_timeout(800)
-            portrait=size()
+            measurements=[]
+            for w,h in [(390,844),(375,667),(820,1180),(1180,820),(1440,900)]:
+                page.set_viewport_size(dict(width=w,height=h))
+                page.wait_for_timeout(300)
+                measurements.append(size())
+            page.set_viewport_size(dict(width=390,height=844))
             toggle=root.locator('.tv-bar button')
             toggle.tap()
             page.set_viewport_size(dict(width=844,height=390))
             page.wait_for_timeout(350)
-            print("::notice::",key,"portrait",portrait,"expanded landscape",size(),flush=True)
+            print("::notice::",key,"normal",measurements,"expanded landscape",size(),flush=True)
             toggle.tap()
             page.set_viewport_size(dict(width=390,height=844))
     browser.close()

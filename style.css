@@ -1855,7 +1855,7 @@ footer {
 .tv-bar button { min-height: 44px; padding: 6px 12px; }
 .tv-frame .tradingview-widget-container {
   width: 100% !important;
-  height: calc(var(--plot-height) + 32px) !important;
+  height: calc(var(--plot-height) + 40px) !important;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -1873,7 +1873,7 @@ footer {
   border: none;
 }
 .tv-frame .tradingview-widget-copyright {
-  flex: 0 0 32px;
+  flex: 0 0 40px;
   line-height: 24px;
   padding: 4px 0;
 }
@@ -1886,7 +1886,7 @@ footer {
   .tv-frame { --plot-height: clamp(480px, 64dvh, 610px); }
 }
 @media (orientation: landscape) and (max-height: 599px) {
-  .tv-frame { --plot-height: calc(100dvh - 82px); }
+  .tv-frame { --plot-height: calc(100dvh - 90px); }
 }
 @media (max-width: 950px) {
   .tvwrap { margin-inline: -9px; }
