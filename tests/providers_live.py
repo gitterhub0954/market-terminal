@@ -11,22 +11,26 @@ with sync_playwright() as pw:
     page = browser.new_page()
     page.goto(f'http://127.0.0.1:{server.server_port}/', wait_until='domcontentloaded')
     page.wait_for_function("!document.querySelector('#refresh').disabled")
+    page.click('nav [data-tab="Crypto"]')
     page.wait_for_function("!fngPromise", timeout=35000)
     for name, expression in [('CFTC paired ranks', 'series.cotGap'), ('Alternative.me', 'fngRows')]:
         count = page.evaluate(f'{expression}?.length || 0')
         level = 'notice' if count else 'warning'
         print(f'::{level}::{name} - {count} observations in Chromium')
-    page.click('nav [data-tab="Markets"]')
+    page.click('nav [data-section="Global Macro"]')
+    page.click('#subnav [data-tab="Markets"]')
     try:
         page.wait_for_selector('#provider iframe', timeout=15000)
         print('::notice::TradingView iframe mounted. No quote validation.')
     except Exception:
         print('::warning::TradingView iframe unavailable')
     # Only check widget mounting. Do not copy or parse provider quotes.
-    for tab, selector in [('Internals', '[data-widget=risk] iframe'),
+    for tab, selector in [('Volatility', '[data-widget=risk] iframe'),
                           ('Rotation', '#rotation-chart iframe'),
                           ('Credit', '#provider iframe')]:
-        page.click(f'nav [data-tab="{tab}"]')
+        section = 'Global Macro' if tab=='Credit' else 'Equities'
+        page.click(f'nav [data-section="{section}"]')
+        page.click(f'#subnav [data-tab="{tab}"]')
         try:
             page.wait_for_selector(selector, timeout=15000)
             print(f'::notice::{tab} iframe mounted, quotes unverified')

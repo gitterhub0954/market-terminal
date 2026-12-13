@@ -1,15 +1,11 @@
 const watchlists = {
-  overview: [
-    ["FOREXCOM:SPXUSD", "S&P 500 CFD"],
-    ["FOREXCOM:NSXUSD", "Nasdaq 100 CFD"],
-    ["BITSTAMP:BTCUSD", "Bitcoin"],
-    ["TVC:GOLD", "Gold"],
-  ],
-  markets: [
+  indices: [
     ["FOREXCOM:SPXUSD", "S&P 500 CFD"],
     ["FOREXCOM:NSXUSD", "Nasdaq 100 CFD"],
     ["NASDAQ:SOX", "Halbleiterindex"],
     ["INDEX:DEU40", "DAX"],
+  ],
+  markets: [
     ["TVC:GOLD", "Gold"],
     ["TVC:UKOIL", "Brent"],
     ["FX:EURUSD", "EUR/USD"],
@@ -24,7 +20,7 @@ const watchlists = {
   crypto: [["BITSTAMP:BTCUSD", "Bitcoin"]],
 };
 function widgetShell(k) {
-  return `<div class="tvwrap"><div data-widget="${k}"></div><details><summary>Einzelne Symbole</summary><div class="tvlinks">${watchlists[k].map(([symbol, label]) => `<a href="https://www.tradingview.com/symbols/${symbol.replace(":", "-")}/" target="_blank" rel="noopener">${label} ↗</a>`).join("")}</div></details><div class="tvnote">Marktdaten via TradingView; ggf. verzögert. ${k === "risk" ? "Implizite S&P-500-Volatilität für vier Horizonte. Kurze Laufzeiten über langen deuten auf kurzfristigen Absicherungsdruck hin. Keine VIX-Futures-Kurve." : "S&P 500 und Nasdaq 100: CFD-Kursindikationen, keine offiziellen Indexstände."} Verfügbarkeit je nach Region und Lizenz.</div></div>`;
+  return `<div class="tvwrap"><div data-widget="${k}"></div><details><summary>Einzelne Symbole</summary><div class="tvlinks">${watchlists[k].map(([symbol, label]) => `<a href="https://www.tradingview.com/symbols/${symbol.replace(":", "-")}/" target="_blank" rel="noopener">${label} ↗</a>`).join("")}</div></details><div class="tvnote">Marktdaten via TradingView; ggf. verzögert. ${k === "risk" ? "Implizite S&P-500-Volatilität für vier Horizonte. Kurze Laufzeiten über langen deuten auf kurzfristigen Absicherungsdruck hin. Keine VIX-Futures-Kurve." : k === "indices" ? "S&P 500 und Nasdaq 100 sind CFD-Kursindikationen." : ""} Verfügbarkeit je nach Region und Lizenz.</div></div>`;
 }
 function mountWidgets() {
   if (!browserAllowed("tv")) return;
@@ -272,15 +268,19 @@ for (const [ticker, label] of Object.entries({
     "US-Sektor-ETF relativ zum breiten US-Markt. Liegt die Hauptlinie höher, hat der Sektor im gewählten Zeitraum stärker abgeschnitten.",
   ]);
 }
+const creditPair = rotationPairs.findIndex(
+  ([, symbol]) => symbol === "AMEX:HYG",
+);
 let rotationIndex = 0;
 function rotationShell() {
-  return `<div class="panel"><div class="tag">INTERMARKET · ETF-KURSVERGLEICH</div><div class="ranges">${rotationPairs.map((p, i) => `<button data-rotation="${i}" class="${i === rotationIndex ? "active" : ""}">${esc(p[0])}</button>`).join("")}</div><div id="rotation-chart"></div><p class="muted" style="font-size:12px">Prozentuale Kursentwicklung ab Beginn des gewählten Zeitraums in USD. Kein Total Return, keine berechnete Ratio. Externe TradingView-Daten können verzögert oder nicht verfügbar sein; kein Einfluss auf den Regime Score.</p></div>`;
+  return `<div class="panel"><div class="tag">INTERMARKET · ETF-KURSVERGLEICH</div><div class="ranges">${rotationPairs.map((p, i) => (i === creditPair ? "" : `<button data-rotation="${i}" class="${i === rotationIndex ? "active" : ""}">${esc(p[0])}</button>`)).join("")}</div><div id="rotation-chart"></div><p class="muted" style="font-size:12px">Prozentuale Kursentwicklung ab Beginn des gewählten Zeitraums in USD. Kein Total Return, keine berechnete Ratio. Externe TradingView-Daten können verzögert oder nicht verfügbar sein; kein Einfluss auf den Regime Score.</p></div>`;
 }
 function mountRotation() {
   if (!browserAllowed("tv")) return;
   const root = document.querySelector("#rotation-chart");
   if (!root) return;
-  const [label, a, b, desc] = rotationPairs[rotationIndex];
+  const [label, a, b, desc] =
+    rotationPairs[tab === "Credit" ? creditPair : rotationIndex];
   const ticker = (x) => x.split(":")[1];
   const url = (x) =>
     "https://www.tradingview.com/symbols/" + x.replace(":", "-") + "/";
@@ -338,20 +338,22 @@ document.addEventListener("click", (e) => {
 
 // Display licensed series at the provider. Never read or cache iframe quotes.
 const panels = {
-  Markets: [
+  Indices: [
     ["S&P 500", "SP:SPX"],
     ["Nasdaq 100", "NASDAQ:NDX"],
     ["Halbleiter", "NASDAQ:SOX"],
+  ],
+  Markets: [
     ["Gold", "TVC:GOLD"],
     ["Brent", "TVC:UKOIL"],
   ],
-  Credit: [
+  Volatility: [
     ["VIX", "CBOE:VIX"],
     ["VIX 9T", "CBOE:VIX9D"],
     ["VIX 3M", "CBOE:VIX3M"],
     ["VIX 6M", "CBOE:VIX6M"],
-    ["MOVE", "TVC:MOVE"],
   ],
+  Credit: [["MOVE", "TVC:MOVE"]],
   Internals: [
     ["S&P 500 über 50-Tage-Linie", "INDEX:S5FI"],
     ["S&P 500 über 200-Tage-Linie", "INDEX:S5TH"],

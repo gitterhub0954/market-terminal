@@ -1686,3 +1686,65 @@ footer {
   margin-top: 12px;
   line-height: 1.5;
 }
+
+/* Decision Dashboard */
+#subnav:empty { display: none; }
+#nav button:disabled { cursor: default; color: var(--muted); }
+.briefs, .context-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.context-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.brief-head, .brief-extra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.brief-head { margin: 14px 0 8px; }
+.brief .brief-head { margin-top: 0; }
+.brief-head h2 { margin: 0; font-size: 18px; }
+.brief-head button { font-size: 13px; padding: 8px 10px; }
+.brief-main, .brief-extra {
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  padding: 6px 0;
+  text-align: left;
+}
+.brief-main strong, .context-item strong {
+  display: block;
+  color: var(--ink);
+  margin: 4px 0;
+}
+.brief-main .spark { height: 36px; margin: 6px 0 0; }
+.brief-extra {
+  margin-bottom: 12px;
+  padding: 9px 0;
+  border-block: 1px solid var(--line);
+  font-size: 13px;
+}
+.brief-extra strong { color: var(--ink); }
+.brief-extra small { width: 100%; }
+.brief p, .context-note { margin: 5px 0 0; line-height: 1.5; }
+.context-item { text-align: left; font-size: 13px; }
+.context-item strong { font-size: 20px; }
+.context-note { margin-top: 12px; }
+.context-note .tag { margin-right: 6px; }
+.context-history { margin: 12px 0; }
+.context-history .focus { margin-top: 8px; }
+.week-change { margin-left: 12px; font-size: 13px; color: var(--blue); }
+#cot-proxy + #positioning, #quality-summary { margin-top: 16px; }
+@media (max-width: 720px) {
+  #nav button { flex-basis: 23%; min-height: 42px; }
+  .briefs { grid-template-columns: 1fr; }
+  .context-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .briefs, .context-grid { gap: 9px; }
+  .brief .value { font-size: 22px; }
+  .brief p { font-size: 13px; }
+  .brief-main .spark { height: 26px; }
+  .week-change { display: inline-block; margin: 0 0 0 4px; }
+  #subnav button { min-height: 40px; }
+}

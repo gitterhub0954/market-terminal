@@ -1,6 +1,15 @@
 # Priorisierte Aufgaben
 
-Zuerst bestehende Indikatoren validieren. Die Reihenfolge berücksichtigt analytischen Mehrwert, Aufwand und Machbarkeit. Aufwandsschätzungen sind relativ.
+## Nach V0.8.5 · Entscheidungsablauf
+
+| Rang | Nächster Schritt | Mehrwert | Aufwand | Voraussetzung |
+| --- | --- | --- | --- | --- |
+| 1 | Tagesüberblick auf verständliche Einordnung und fehlende Vergleichswerte prüfen | Hoch | Klein | Rückmeldung aus der täglichen Nutzung |
+| 2 | Strategy für den Wochenvergleich je Anlageklasse entwickeln | Hoch | Mittel | Vergleichbare Stichtage, belegte Änderungen und explizite Unsicherheit |
+| 3 | Theses für überprüfbare Annahmen mit Horizont und Gegenbelegen entwickeln | Hoch | Mittel | Getrennte Erfassung von Fakten und Hypothesen, geklärte private Speicherung |
+| 4 | Evidenz je Zielmarkt verbessern, bevor Signale oder Gewichte geändert werden | Hoch | Groß | Zulässige Renditehistorien und nachvollziehbare Erststände |
+
+Strategy und Theses bleiben in V0.8.5 deaktiviert. Neue Datenwege werden erst bei belegtem Nutzen für die Entscheidungen geprüft.
 
 ## V0.8.4 · Validierung
 
@@ -11,7 +20,7 @@ Zuerst bestehende Indikatoren validieren. Die Reihenfolge berücksichtigt analyt
 | 3 | Historische Berechnungen schrittweise nur mit damals bekannten Werten wiederholen. Prüfen, ob spätere Daten frühere Ränge, Beiträge oder Abdeckung verändern. | Hoch | Mittel | Abhängig von Rang 1 |
 | 4 | Realzins-Teilscore, CFTC-Positionierung und FDIC-Kreditstress getrennt gegen die Referenz prüfen. Überschneidungen, Regimewechsel und Stichprobengröße ausweisen. | Hoch | Groß | Nur bei ausreichender Zeit- und Zielhistorie |
 
-## V0.8.5 · Kandidaten nach der Validierung
+## Zurückgestellte Datenlücken
 
 | Rang | Lücke | Mehrwert | Aufwand | Voraussetzung |
 | --- | --- | --- | --- | --- |

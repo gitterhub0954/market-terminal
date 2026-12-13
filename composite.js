@@ -47,6 +47,11 @@ function validComposite(r) {
   );
 }
 
+// Only equity reports can flag a partial equity reporting week.
+const equityReports = Object.keys(cotCodes).filter(
+  (key) => key !== "btcManagers",
+);
+
 function currentPositioning(last, data) {
   if (!last || stale("positioning", last)) return false;
   // Do not fall back to last week's complete triple after a partial report.
@@ -54,7 +59,7 @@ function currentPositioning(last, data) {
     ["cotManagers", "cotSmall", "vixFunds"].every(
       (id) => data[id]?.at(-1)?.date === last.date,
     ) &&
-    Object.keys(cotCodes).every(
+    equityReports.every(
       (id) => !data[id]?.length || data[id].at(-1).date <= last.date,
     )
   );
@@ -323,7 +328,7 @@ function completePair(id, row, data = series) {
     return (
       ["cotManagers", "vixFunds"].every(
         (k) => data[k]?.at(-1)?.date === row.date,
-      ) && !Object.keys(cotCodes).some((k) => data[k]?.at(-1)?.date > row.date)
+      ) && !equityReports.some((k) => data[k]?.at(-1)?.date > row.date)
     );
   return (
     id === "fdStress" &&

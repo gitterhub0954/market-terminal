@@ -216,19 +216,29 @@ let tab = "Overview",
   series = {},
   selected = "us10",
   range = "3M";
-const tabs = [
-  "Overview",
-  "Markets",
-  "Macro",
-  "Credit",
-  "Liquidity",
-  "Internals",
-  "Fundamentals",
-  "Rotation",
-  "Crypto",
-  "Research",
-  "Data Quality",
-];
+// Keep the existing view keys for charts and source metadata.
+const sections = {
+  Overview: ["Overview"],
+  "Global Macro": ["Macro", "Liquidity", "Credit", "Markets"],
+  Equities: ["Internals", "Indices", "Volatility", "Fundamentals", "Rotation"],
+  Crypto: ["Crypto"],
+  Strategy: [],
+  Theses: [],
+  Research: ["Research", "Data Quality"],
+};
+const viewNames = {
+  Macro: "Konjunktur & Zinsen",
+  Liquidity: "Liquidität",
+  Credit: "Kredit & Refinanzierung",
+  Markets: "Rohstoffe & Devisen",
+  Internals: "Positionierung",
+  Indices: "Indizes",
+  Volatility: "Volatilität",
+  Research: "Market Regime",
+};
+function sectionOf(view) {
+  return Object.keys(sections).find((key) => sections[key].includes(view));
+}
 const fmt = (n, u) =>
   Number(n).toLocaleString("de-AT", {
     maximumFractionDigits:
@@ -380,7 +390,7 @@ spec.push(
   [
     "profits",
     "US-Nachsteuergewinne YoY",
-    "Internals",
+    "Fundamentals",
     "%",
     null,
     "Unternehmen",
