@@ -33,24 +33,22 @@ def ss(k,url,pattern):
 
 
 
+
 if sys.argv[1]=='1':
- for tag in ['dec26','jan27','sep26']:
-  t=get('NY'+tag,'www.newyorkfed.org/research/calendars/i-'+tag+'.html','text') or ''
-  if t:
-   i=t.find('ts-article-title')
-   emit('NY'+tag,plain(t[i:])[:2200])
-   emit(tag+'FOMC',re.findall(r'.{0,80}(?:FOMC|Policy Statement|Initial Claims|Consumer Price Index|Employment Situation|NEXT MONTH).{0,120}',t)[:9])
+ for tag in ['news/euro-indicators','help/faq','about-us/policies/dissemination','news/release-calendar']:
+  t=get(tag,'ec.europa.eu/eurostat/'+tag,'text') or ''
+  emit(tag,re.findall(r'.{0,110}(?:11:00|11\.00|11 am|11 a\.m\.|Euro indicators release calendar|publication time|11h00).{0,130}',plain(t),re.I)[:5])
+  if 'calendar' in tag:emit('calJS',[l.strip()[:170] for l in t.splitlines() if re.search('startStr|event.start|allDay|timeText|[Hh]ours|[Mm]inutes|\.ics',l)][-15:])
 if sys.argv[1]=='2':
  import json
- url='ec.europa.eu/eurostat/o/calendars/eventsJson?start=2026-12-13T00%3A00%3A00%2B01%3A00&end=2027-01-16T00%3A00%3A00%2B01%3A00&timeZone=Europe%2FLuxembourg'
+ url='ec.europa.eu/eurostat/o/calendars/eventsJson?start=2027-01-01T00%3A00%3A00%2B01%3A00&end=2027-04-01T00%3A00%3A00%2B02%3A00&timeZone=Europe%2FLuxembourg'
  t=get('EC',url,'text') or ''
- emit('ECres',t[:1300])
  if t:
-  a=json.loads(t)
-  emit('eurhits',[str(s)[:620] for s in a if re.search('inflation|unemploy|job vacancy|GDP|consumer price',str(s),re.I)][:6])
+  emit('europ',[(s['title'],s['start'],s['allDay'],s.get('preliminary')) for s in json.loads(t) if s.get('euroind') and s.get('euroindAuthor')=='estat'][:35])
 if sys.argv[1]=='3':
- t=get('ny','www.newyorkfed.org/research/calendars','text') or ''
- emit('ny',re.findall(r'href="([^"]*(?:calendar|fomc)[^"]*)"',t,flags=re.I)[-20:])
- t=get('ec','ec.europa.eu/eurostat/news/release-calendar','text') or ''
- emit('euopts',[l.strip()[:200] for l in t.splitlines() if re.search(r'(?:timeZone:|isEuroindicator =|authorInclude =|authorExclude =|type = |theme = )',l)][-14:])
+ t=get('NY','www.newyorkfed.org/research/calendars/i-dec26.html','text') or ''
+ emit('NYdec',plain(t)[-1820:])
+ emit('NYcopy',re.findall(r'.{0,45}(?:Copyright|©).{0,130}',plain(t))[:5])
+ t=get('BEA','www.bea.gov/news/schedule/ics/online-calendar-subscription.ics','text') or ''
+ emit('BEAcheck',[l[:170] for l in t.splitlines() if re.search(r'^DTSTART.*2026(07|08)|^DTSTART.*2027(03|06)',l)][:12])
 
