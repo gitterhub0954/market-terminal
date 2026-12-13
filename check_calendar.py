@@ -34,21 +34,19 @@ def ss(k,url,pattern):
 
 
 
+
 if sys.argv[1]=='1':
- for tag in ['news/euro-indicators','help/faq','about-us/policies/dissemination','news/release-calendar']:
-  t=get(tag,'ec.europa.eu/eurostat/'+tag,'text') or ''
-  emit(tag,re.findall(r'.{0,110}(?:11:00|11\.00|11 am|11 a\.m\.|Euro indicators release calendar|publication time|11h00).{0,130}',plain(t),re.I)[:5])
-  if 'calendar' in tag:emit('calJS',[l.strip()[:170] for l in t.splitlines() if re.search('startStr|event.start|allDay|timeText|[Hh]ours|[Mm]inutes|\.ics',l)][-15:])
+ t=get('eu','ec.europa.eu/eurostat/news/euro-indicators','text') or ''
+ i=t.find('Euro indicators release calendar')
+ emit('link',t[i-550:i+640])
+ emit('euClock',[s.strip()[:360] for s in t.splitlines() if re.search('11:00|11h00|11.00 CET|11 am|11 a\\.m\\.|release calendar',s,re.I)][-10:])
+ t=get('euclock','ec.europa.eu/eurostat/web/main/news/euro-indicators/release-calendar','text') or ''
+ emit('time',re.findall(r'.{0,110}(?:11:00|11\.00|11 am|11 a\.m\.|Euro indicators release calendar|publication time|11h00).{0,130}',plain(t),re.I)[:5])
 if sys.argv[1]=='2':
- import json
- url='ec.europa.eu/eurostat/o/calendars/eventsJson?start=2027-01-01T00%3A00%3A00%2B01%3A00&end=2027-04-01T00%3A00%3A00%2B02%3A00&timeZone=Europe%2FLuxembourg'
- t=get('EC',url,'text') or ''
- if t:
-  emit('europ',[(s['title'],s['start'],s['allDay'],s.get('preliminary')) for s in json.loads(t) if s.get('euroind') and s.get('euroindAuthor')=='estat'][:35])
+ t=get("ECBweekly","www.ecb.europa.eu/press/calendars/weekly/html/index.en.html","text") or ''
+ i=t.find("Publication of monetary policy decisions")
+ emit('ECBweek',plain(t[i-490:i+400]))
 if sys.argv[1]=='3':
- t=get('NY','www.newyorkfed.org/research/calendars/i-dec26.html','text') or ''
- emit('NYdec',plain(t)[-1820:])
- emit('NYcopy',re.findall(r'.{0,45}(?:Copyright|©).{0,130}',plain(t))[:5])
- t=get('BEA','www.bea.gov/news/schedule/ics/online-calendar-subscription.ics','text') or ''
- emit('BEAcheck',[l[:170] for l in t.splitlines() if re.search(r'^DTSTART.*2026(07|08)|^DTSTART.*2027(03|06)',l)][:12])
+ t=get('ny','www.newyorkfed.org/research/calendars/i-dec26.html','text') or ''
+ emit('NYcheck',re.findall(r'<td[^>]*>\s*<div>(\d\d).*?<\/div>\s*</td>',t,re.S)[:40])
 
