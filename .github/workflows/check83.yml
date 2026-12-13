@@ -1,0 +1,41 @@
+name: V083 independent checks
+on:
+  push:
+    branches: [feature/macro-v0.8.3]
+permissions:
+  contents: read
+jobs:
+  rights:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          python3 - <<'PY'
+          import urllib.request as u, re, html, time, urllib.error, json
+          class Strict(u.HTTPRedirectHandler):
+           def redirect_request(self,*a):return None
+          def get(host,path,head=False):
+           time.sleep(1.05)
+           try:
+            with u.build_opener(Strict).open(u.Request('https://'+host+path,method='HEAD' if head else 'GET'),timeout=15) as f:
+             print('::notice::',host,path,f.status,f.headers.get('Content-Type'))
+             return f.read().decode(errors='replace')
+           except Exception as e:
+            print('::notice::',host,path,getattr(e,'code',type(e).__name__))
+            return ''
+          def terms(host,path,regex):
+           s=get(host,path)
+           t=' '.join(html.unescape(re.sub('<[^>]*>',' ',re.sub('(?is)<(script|style).*?</\\1>','',s))).split())
+           print('::notice::',path,' / '.join(m.group() for m in re.finditer('(?i).{0,55}(?:'+regex+').{0,165}',t))[:2400])
+          for path in ['/developers/termsOfService.htm','/bls/linksite.htm']:
+           terms('www.bls.gov',path,'Secondary Use|copyright|cite|attribut|redistribut|access|liability|public domain')
+          get('download.bls.gov','/pub/time.series/',True)
+          fed='www.federalreserve.gov'
+          terms(fed,'/disclaimer.htm','copyright|commercial|reproduc|public domain|redistribut')
+          for path in ['/datadownload/','/releases/h6/current/','/releases/h41/','/releases/cp/','/datadownload/Output.aspx?rel=H6&filetype=zip','/datadownload/Output.aspx?rel=H41&filetype=zip','/releases/h41/current/h41.pdf']:
+           get(fed,path,True)
+          terms('www.newyorkfed.org','/privacy/termsofuse','reproduc|permissible|reference rate|redistribut|SOFR|license|prohibit')
+          get('markets.newyorkfed.org','/api/rates/secured/sofr/search.json?startDate=2026-11-01&endDate=2026-12-01',True)
+          terms('www.oecd.org','/en/about/terms-conditions.html','third.party|data|license')
+          terms('www.imf.org','/en/About/copyright-and-usage','third.party|data|license')
+          PY
