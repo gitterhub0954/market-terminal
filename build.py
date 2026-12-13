@@ -642,6 +642,7 @@ ASSETS = (
     "indicators.js",
     "providers.js",
     "quality.js",
+    "strategy.js",
     "app.js",
     "style.css",
     "proxy.js",

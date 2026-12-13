@@ -222,7 +222,7 @@ const sections = {
   "Global Macro": ["Macro", "Liquidity", "Credit", "Markets"],
   Equities: ["Internals", "Indices", "Volatility", "Fundamentals", "Rotation"],
   Crypto: ["Crypto"],
-  Strategy: [],
+  Strategy: ["Strategy"],
   Theses: [],
   Research: ["Research", "Data Quality"],
 };

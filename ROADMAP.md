@@ -6,10 +6,11 @@ Das Terminal unterstützt tägliche Kurzanalysen und wöchentliche Strategieents
 | --- | --- | --- |
 | V0.8.4 | Empirische Validierung | Prüfpläne, Stichproben, Datenstände und Grenzen sind je Zielmarkt reproduzierbar. |
 | V0.8.5 | Decision Dashboard | Overview erklärt beobachtete Veränderungen getrennt nach Anlageklasse. Details und Quellen sind erreichbar. Research bündelt Modell, Hypothesen und Datenqualität. |
-| Danach · Strategy | Wöchentliche Lagebeurteilung | Veränderungen, Widersprüche und offene Fragen je Anlageklasse lassen sich für die Woche überprüfen. Abwarten bleibt möglich. |
-| Danach · Theses | Überprüfbare Investmentthesen | Herkunft, Datum, Horizont, Gegenargumente und Kriterien für eine Neubewertung sind nachvollziehbar. |
-| V0.9 | Modellkalibrierung | Nur bei geeigneter Evidenz je Zielmarkt und unabhängigen Testzeiträumen. |
+| V0.8.6 | Investment Strategy | Aktien und Bitcoin werden getrennt für eine Woche und einen, sechs oder zwölf Monate eingeordnet. Sechs Monate sind der strategische Schwerpunkt. |
+| V0.8.7 | Economic Calendar | Der Kalender zeigt die kommenden 30 Tage als rollierendes Fenster. Die drei wichtigsten Termine erscheinen zusätzlich auf Overview. |
+| V0.8.8 | Analyst Thesis Tracker | Quelle, Datum, Anlageklasse, Horizont und überprüfbare Gegenargumente jeder These sind nachvollziehbar. |
+| V0.9 | Weekly Investment Review | Der Wochenrückblick zeigt je Anlageklasse, welche Annahmen sich geändert haben und welche Fragen offen bleiben. |
 | V0.9.1 | Automatisierte Interpretation | Jede Aussage verweist auf Beobachtungen, Stichtag und Unsicherheit. |
 | V1.0 | Konsolidiertes Entscheidungssystem | Tages- und Wochenablauf sind validiert, Datenrechte und Regression geprüft. |
 
-Strategy und Theses haben noch keinen festen Liefertermin. [Backlog](BACKLOG.md) · [Entscheidungen](DECISIONS.md)
+Modellkalibrierung bleibt von ausreichender Evidenz je Zielmarkt und unabhängigen Tests abhängig. [Backlog](BACKLOG.md) · [Entscheidungen](DECISIONS.md)

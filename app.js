@@ -411,6 +411,9 @@ function render() {
       c.innerHTML =
         "<h2>Sektor- und Faktorrotation</h2>" + rotationShell() + sectorGrid();
       break;
+    case "Strategy":
+      c.innerHTML = strategyView();
+      break;
     case "Research":
       c.innerHTML = `<h2>Market Regime Score</h2>${regimeView(true)}
  <details class="panel"><summary>Forecast Tracker · Historische Arbeitshypothesen · empirisch nicht validiert</summary>
@@ -483,6 +486,12 @@ dialog.addEventListener("close", () => {
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b) return;
+  if (b.dataset.horizon) {
+    strategyHorizon = b.dataset.horizon;
+    document.querySelector("#strategy").outerHTML = strategyView();
+    document.querySelector("#strategy .active").focus({ preventScroll: true });
+    return;
+  }
   if (b.dataset.tab) {
     tab = b.dataset.tab;
     render();
@@ -526,7 +535,7 @@ async function load() {
     const ts = Number.isFinite(+stamp)
       ? stamp.toISOString().slice(0, 16).replace("T", " ") + " UTC"
       : "unbekannt";
-    if (data.version !== "0.8.5" || !data.ids || !data.sources)
+    if (data.version !== "0.8.6" || !data.ids || !data.sources)
       throw Error("Falscher Snapshot");
     const accepted = Object.fromEntries(
       Object.entries(clean).filter(

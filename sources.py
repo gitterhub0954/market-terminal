@@ -3,7 +3,7 @@
 import re
 from urllib.parse import parse_qs, urlsplit, urlencode
 
-VERSION = "0.8.5"
+VERSION = "0.8.6"
 CHECKED = "2026-12-12"
 CFTC = "https://publicreporting.cftc.gov/resource/gpe5-46if.json"
 ARCHIVE = "https://raw.githubusercontent.com/coinmetrics/data/master/csv/btc.csv"
