@@ -19,6 +19,7 @@ from statistics import stdev
 from urllib.error import HTTPError
 
 import economy
+import economic_tables
 import feeds
 import analytics
 import positioning
@@ -29,6 +30,12 @@ TODAY = datetime.now(UTC).date()
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
+        if (
+            args
+            and getattr(args[0], "full_url", "").startswith(registry.GPO)
+            and args[2] == 302
+        ):
+            raise economic_tables.NotReleased()
         raise PermissionError("Unreviewed redirect")
 
 
@@ -41,7 +48,11 @@ def fetch(url):
     for attempt in range(2):
         if host in blocked:
             raise OSError("Throttled")
-        time.sleep(1.05 if host in ("markets.newyorkfed.org", "www.fdic.gov") else 0.75)
+        time.sleep(
+            1.05
+            if host in ("markets.newyorkfed.org", "www.fdic.gov", "www.govinfo.gov")
+            else 0.75
+        )
         try:
             with urllib.request.build_opener(NoRedirect).open(
                 url,
@@ -59,7 +70,7 @@ def fetch(url):
                 else None,
                 timeout=40,
             ) as response:
-                if url.endswith((".xlsx", ".pdf")):
+                if url.endswith((".xlsx", ".pdf", ".xls")):
                     return response.read()
                 return response.read().decode("utf-8")
         except HTTPError as e:
@@ -67,7 +78,7 @@ def fetch(url):
                 blocked.add(host)
             if e.code < 500 or attempt:
                 raise
-        except (PermissionError, ValueError):
+        except (PermissionError, ValueError, economic_tables.NotReleased):
             raise
         except OSError:
             if attempt:
@@ -246,6 +257,55 @@ def coin_data():
     return bitcoin(rows + extension)
 
 
+def secured():
+    out = {k: [] for k in registry.JOBS["sofr"]}
+    end = TODAY
+    for _ in range(6):
+        start = end - timedelta(days=364)
+        query = urllib.parse.urlencode(dict(startDate=start, endDate=end))
+        raw = json.loads(fetch(registry.NY + registry.NY_PATHS[2] + "?" + query))
+        part = secured_batch(raw["refRates"], start, end)
+        for k, rows in part.items():
+            out[k][0:0] = rows
+        end = start - timedelta(days=1)
+    return {k: rows for k, rows in out.items() if rows}
+
+
+def secured_batch(batch, start, end):
+    fields = dict(
+        sofr="percentRate",
+        sofr25="percentPercentile25",
+        sofr75="percentPercentile75",
+        sofrVolume="volumeInBillions",
+    )
+    out = {k: [] for k in fields}
+    for r in batch:
+        d = day(r["effectiveDate"])
+        if r["type"] != "SOFR" or not d or not start <= d <= end or d >= TODAY:
+            raise ValueError("Invalid secured rate date or type")
+        for k, field in fields.items():
+            v = r.get(field)
+            if k != "sofr" and v in (None, "NA"):
+                continue
+            if type(v) not in (int, float):
+                raise ValueError("Invalid SOFR field")
+            if (k == "sofr25" and v > r["percentRate"]) or (
+                k == "sofr75" and v < r["percentRate"]
+            ):
+                raise ValueError("Inconsistent SOFR distribution")
+            out[k].append(point(d, v))
+    for k, rows in out.items():
+        rows.sort(key=lambda r: r["date"])
+        if rows or k == "sofr":
+            analytics.validate(
+                rows,
+                TODAY,
+                200 if k == "sofr" else 1,
+                (1, 20000) if k == "sofrVolume" else (-10, 100),
+            )
+    return out
+
+
 def ny_series(name):
     repo = name == "rrp"
     result = []
@@ -281,7 +341,7 @@ def ny_series(name):
                     raise ValueError("Not EFFR")
                 d = day(row["effectiveDate"])
                 value = row["percentRate"]
-            if not d or not start <= d <= end:
+            if not d or not start <= d <= end or (not repo and d >= TODAY):
                 raise ValueError("Invalid NY date")
             batch.append(point(d, value))
         if repo:
@@ -389,9 +449,11 @@ def nipa(job):
         out[i].append(
             point(d, float(raw.replace(",", "")) * registry.DEFINITIONS[i]["factor"])
         )
+    if monthly and not out["pceAll"]:
+        del out["pceAll"]
     for i, values in out.items():
         analytics.validate(values, TODAY, 40, (10, 500) if monthly else (-20000, 20000))
-        if i != "adjusted":
+        if i not in ("adjusted", "pceAll"):
             out[i] = analytics.annual_change(values)
     return out
 
@@ -414,6 +476,8 @@ def permissions():
 
 def calculate(name, series):
     inputs = [series[k] for k in registry.DERIVED[name]]
+    if name in registry.MACRO:
+        return economy.macro(name, inputs, TODAY)
     if name == "fdStress":
         return economy.structural(*inputs, TODAY)
     if name in ("claims4", "continued4"):
@@ -439,6 +503,10 @@ def collect():
     series, attempts = {}, {}
 
     def load(job):
+        if job in registry.TABLES:
+            return economic_tables.series(fetch, job, TODAY)
+        if job == "sofr":
+            return secured()
         if job == "dts":
             return {
                 "tga": [
@@ -522,6 +590,20 @@ def collect():
 
 
 def report(data):
+    print("::notice::" + registry.NY_NOTICE)
+    print(
+        "::notice::CEA / JEC Economic Indicators via GPO · BLS, Board of Governors. BEA NIPA. Eigene Berechnungen."
+    )
+    print(
+        "::notice::Macro "
+        + " | ".join(
+            f"{k} {len(v)} {v[0]['date']} {v[-1]['date']} {v[-1]['value']:.5f}"
+            for k, v in data["series"].items()
+            if k in registry.MACRO
+            or k == "pceAll"
+            or registry.ORIGINS[k] in (*registry.TABLES, "sofr")
+        )
+    )
     print(
         "::notice::Official observations "
         + " | ".join(
@@ -619,6 +701,14 @@ def write_site(data, site=Path("_site_direct")):
             "fear": {"ranks", "parts", "readings", "available"},
         }
         keys = {"date", "value"} | extra.get(k, set())
+        if origin in registry.TABLES:
+            keys.add("issue")
+            for row in rows:
+                issue = date.fromisoformat(row["issue"] + "-01")
+                if not day(row["date"]) <= issue < TODAY.replace(day=1) or not row[
+                    "date"
+                ].endswith("-01"):
+                    raise PermissionError("Invalid edition")
         if origin == "eta" and "published" in rows[-1]:
             end = rows[-1]
             pub = day(end["published"])

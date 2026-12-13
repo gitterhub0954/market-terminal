@@ -146,7 +146,7 @@ const spec = [
   ],
   [
     "unemp",
-    "Arbeitslosenquote",
+    "Arbeitslosenquote U3",
     "Macro",
     "%",
     null,
@@ -158,7 +158,7 @@ const spec = [
     "liq",
     "Net Liquidity Proxy",
     "Liquidity",
-    "Bio. USD",
+    "Mrd. USD",
     null,
     "Liquidität",
     "Fed-Bilanz am Mittwoch abzüglich TGA-Schlussbestand und ON RRP. Die Stichtage müssen exakt übereinstimmen.",
@@ -167,10 +167,10 @@ const spec = [
     "fedassets",
     "Fed-Bilanz",
     "Liquidity",
-    "Bio. USD",
+    "Mrd. USD",
     null,
     "Zentralbankbilanz",
-    "Konsolidierte Bilanzsumme der Federal Reserve am Mittwoch in Billionen US-Dollar.",
+    "Konsolidierte Bilanzsumme der Federal Reserve am Mittwoch in Milliarden US-Dollar.",
     "H.4.1",
   ],
   [
@@ -460,6 +460,8 @@ const frequency = (id) =>
       : [
             "sahm",
             "pce",
+            "pceAll",
+            ...monthlyMacro,
             "unemp",
             "payrolls",
             "unemployed",
@@ -521,6 +523,14 @@ function normalize(payload) {
 function changeAt(rows, id, days) {
   const last = rows.at(-1);
   if (!last) return null;
+  if (frequency(id) === "Monat") {
+    const target = new Date(last.date);
+    target.setUTCMonth(
+      target.getUTCMonth() - ({ 0: 1, 90: 3, 181: 6, 365: 12 }[days] || 1),
+    );
+    const prev = rows.find((r) => r.date === target.toISOString().slice(0, 10));
+    return prev ? last.value - prev.value : null;
+  }
   const target = Date.parse(last.date) - days * DAY;
   if (id.startsWith("fd") && days) {
     const year = Number(last.date.slice(0, 4)) - Math.round(days / 365);

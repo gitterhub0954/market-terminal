@@ -3,7 +3,7 @@
 import re
 from urllib.parse import parse_qs, urlsplit, urlencode
 
-VERSION = "0.8.2"
+VERSION = "0.8.3"
 CHECKED = "2026-12-12"
 CFTC = "https://publicreporting.cftc.gov/resource/gpe5-46if.json"
 ARCHIVE = "https://raw.githubusercontent.com/coinmetrics/data/master/csv/btc.csv"
@@ -97,7 +97,7 @@ register(
         "https://www.bea.gov/about/policies-and-information/data-dissemination",
     ],
     "17 USC §105 · amtliche NIPA-Aggregate",
-    "Revidierbar, keine historischen Erststände. Nur amtliche NIPA-Statistik aus dem öffentlichen Textdownload. Eigene Wachstumsraten, keine Billigung durch BEA.",
+    "PCE-Gesamtpreisindex und Kernrate monatlich mit etwa einem Monat Nachlauf. Revidierbar, keine historischen Erststände. Nur amtliche NIPA-Statistik aus dem öffentlichen Textdownload. Eigene Wachstumsraten, keine Billigung durch BEA.",
     "Approved",
     ALL,
     "Je eine Monats- und Quartalsdatei pro Lauf, ein technischer Retry",
@@ -120,7 +120,7 @@ register(
     "Archiv ungeklärt",
     "SLOOS und Zahlungsverzug. Keine verifizierten ursprünglichen Veröffentlichungsstände.",
 )
-# Direct government publications, V0.8.2
+# Direct government publications, V0.8.3
 
 
 DTS = "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/dts/operating_cash_balance"
@@ -192,7 +192,7 @@ register(
     "https://oui.doleta.gov/unemploy/claims.asp",
     ["https://www.dol.gov/general/aboutdol/copyright", GOV],
     "Public Domain · amtliche Bundesstatistik",
-    "Nationale saisonbereinigte Wochenzahlen über XML und amtlichen Wochenbericht (dol.gov/ui/data.pdf). Erstanträge meist am folgenden Donnerstag, fortlaufende Anträge eine Woche später. Saisonfaktoren und Werte revidierbar. Keine Billigung durch DOL.",
+    "Nationale saisonbereinigte Wochenzahlen über XML und amtlichen Wochenbericht (dol.gov/ui/data.pdf). Bei XML-Ausfall nur drei Wochen aus dem Bericht. Erstanträge meist am folgenden Donnerstag, fortlaufende Anträge eine Woche später. Saisonfaktoren und Werte revidierbar. Keine Billigung durch DOL.",
     "Approved",
     ALL,
     "Ein nationaler XML-Bericht und eine Pressemitteilung pro Lauf plus höchstens ein Retry",
@@ -518,7 +518,85 @@ def allowed(key, action):
     )
 
 
-NY_PATHS = ("rates/unsecured/effr/search.json", "rp/results/search.json")
+# GPO distributes individual tables from the CEA's Economic Indicators.
+# The publication is a distinct source. No permissions for BLS or Board URLs.
+GPO = "https://www.govinfo.gov/content/pkg/"
+TABLES = {
+    "cps": (11, ["unemp", "unemployed", "participation", "employment"]),
+    "ces": (14, ["payrolls"]),
+    "hours": (15, ["hours", "wage"]),
+    "money": (26, ["m2"]),
+}
+for key, owner, pages, note in [
+    (
+        "ceaLabor",
+        "U.S. Bureau of Labor Statistics",
+        "11, 14, 15",
+        "CPS und CES, saisonbereinigt. Stunden und Lohn nur Produktion bzw. ohne Aufsicht. Bevölkerungs- und Benchmarkrevisionen.",
+    ),
+    (
+        "ceaMoney",
+        "Board of Governors of the Federal Reserve System",
+        "26",
+        "M2, saisonbereinigter Monatsdurchschnitt. H.6-Umgruppierung ab Mai 2020. Saisonrevisionen.",
+    ),
+]:
+    register(
+        key,
+        "GPO · Economic Indicators · S. " + pages,
+        owner,
+        "https://www.govinfo.gov/help/econi",
+        [
+            "https://www.govinfo.gov/about/policies",
+            "https://www.govinfo.gov/developers",
+            "https://www.govinfo.gov/help/econi",
+            GOV,
+        ],
+        "Amtliche US-Statistik · GPO Public Domain & Copyright Notice",
+        note
+        + " Nur bundeseigene Werte aus CEA-Tabellen. Monatswerte mit Nachlauf, Ausgabe meist im Folgemonat verfügbar. Gemischte Ausgaben, keine Erststände.",
+        "Restricted",
+        ALL,
+        "Kostenfrei. Je Tabelle bis acht Einzel-XLS je Lauf, sequenziell ≥1 s, ein technischer Retry. Keine zugesicherte Quote.",
+        owner
+        + " via Council of Economic Advisers, Economic Indicators, Joint Economic Committee / U.S. Government Publishing Office. Eigene Verarbeitung.",
+    )
+
+
+def table_url(issue, page):
+    package = "ECONI-" + issue
+    return f"{GPO}{package}/xls/{package}-Pg{page}.xls"
+
+
+NY_NOTICE = (
+    "The Effective Federal Funds Rate and Secured Overnight Financing Rate data are subject to the Terms of Use posted at newyorkfed.org. "
+    "The New York Fed is not responsible for publication of the EFFR and SOFR data by Market Intelligence Terminal, does not sanction or endorse any particular republication, and has no liability for your use. "
+    "Market Intelligence Terminal is not affiliated with the New York Fed. The New York Fed does not sanction, endorse, or recommend any products or services offered by Market Intelligence Terminal."
+)
+POLICY["ny"]["credit"] += " " + NY_NOTICE
+POLICY["ny"]["terms"].extend(
+    [
+        "https://www.newyorkfed.org/markets/reference-rates/sofr",
+        "https://www.newyorkfed.org/markets/reference-rates/additional-information-about-reference-rates",
+    ]
+)
+POLICY["ny"]["note"] += (
+    " EFFR und SOFR mit Verteilung nur als veröffentlichte Referenzdaten. Folgender Geschäftstag, Korrekturen am Veröffentlichungstag möglich. Keine Transaktionseinzelwerte."
+)
+for key in ("ceaLabor", "ceaMoney", "ny", "bls", "h41", "h6", "board"):
+    POLICY[key]["checked"] = "2026-12-13"
+for key in ("bls", "board", "h41", "h6"):
+    POLICY[key]["note"] += (
+        " HTTP 403 im Prüfzugang. Vertragsprüfung des Direktwegs offen. Eigene GPO-Veröffentlichungen separat bewertet."
+    )
+POLICY["bls"]["terms"].append("https://www.bls.gov/bls/linksite.htm")
+
+
+NY_PATHS = (
+    "rates/unsecured/effr/search.json",
+    "rp/results/search.json",
+    "rates/secured/sofr/search.json",
+)
 
 # id, series, rights group, provider frequency, original unit, scale
 DEFINITIONS = {}
@@ -533,13 +611,23 @@ for group, frequency, unit, factor, mapping in [
     ("board", "D", "U.S. Dollars to One Euro", 1, "eurusd:DEXUSEU"),
     ("board", "D", "Index Jan 2006=100", 1, "usd:DTWEXBGS"),
     ("board", "D", "Percent", 1, "cpaa:DCPN30 cpa2:RIFSPPNA2P2D30NB"),
-    ("h41", "W", "Millions of U.S. Dollars", 1e-6, "fedassets:H.4.1"),
+    ("h41", "W", "Millions of U.S. Dollars", 0.001, "fedassets:H.4.1"),
     ("dts", "D", "Millions of U.S. Dollars", 0.001, "tga:DTS-I"),
     ("labor", "W", "Number", 1, "claims:InitialClaims/SA continued:ContinuedClaims/SA"),
-    ("bls", "M", "Percent", 1, "unemp:LNS14000000"),
-    ("bls", "M", "Percent", 1, "u6:LNS13327709 participation:LNS11300000"),
-    ("bls", "M", "Thousands", 1, "payrolls:CES0000000001 unemployed:LNS13000000"),
-    ("h6", "M", "Billions USD", 1, "m2:H.6"),
+    ("bls", "M", "Percent", 1, "u6:LNS13327709"),
+    (
+        "ceaLabor",
+        "M",
+        "Percent",
+        1,
+        "unemp:LNS14000000 participation:LNS11300000 employment:LNS12300000",
+    ),
+    ("ceaLabor", "M", "Thousands", 1, "payrolls:CES0000000001 unemployed:LNS13000000"),
+    ("ceaLabor", "M", "Hours", 1, "hours:CES0500000007"),
+    ("ceaLabor", "M", "USD/hour", 1, "wage:CES0500000008"),
+    ("ceaMoney", "M", "Billions USD", 1, "m2:ECONI-Pg26-M2"),
+    ("ny", "D", "Percent", 1, "sofr:SOFR sofr25:SOFR-P25 sofr75:SOFR-P75"),
+    ("ny", "D", "Billions USD", 1, "sofrVolume:SOFR-Volume"),
     (
         "qbp",
         "Q",
@@ -551,7 +639,7 @@ for group, frequency, unit, factor, mapping in [
     ("qbp", "Q", "Millions USD", 0.001, "fdLoans:Total-Loans"),
     ("qbp", "Q", "Institutions", 1, "fdBanks:All-Insured"),
     ("failures", "Q", "Events", 1, "fdFail:FAILURE"),
-    ("bea", "M", "Index", 1, "pce:DPCCRG"),
+    ("bea", "M", "Index", 1, "pce:DPCCRG pceAll:DPCERG"),
     ("bea", "Q", "Millions of Dollars SAAR", 0.001, "profits:A055RC adjusted:A551RC"),
     ("vintage", "Q", "Percent", 1, "tight:DRTSCILM late:DRBLACBS"),
 ]:
@@ -603,9 +691,11 @@ SOURCES.update(
 )
 JOBS = {
     **{k: list(v) for k, v in CURVES.items()},
-    "monthly": ["pce"],
+    "monthly": ["pce", "pceAll"],
     "quarterly": ["profits", "adjusted"],
     "fed": ["fed"],
+    "sofr": ["sofr", "sofr25", "sofr75", "sofrVolume"],
+    **{job: ids for job, (_, ids) in TABLES.items()},
     "rrp": ["rrp"],
     "cot": [i for i in COT_IDS if i != "fear"],
     "coin": COIN_IDS,
@@ -630,6 +720,22 @@ DERIVED = dict(
 )
 for k in ("claims4", "continued4", "fdGrowth", "fdStress", "tga4"):
     SOURCES[k] = SOURCES[DERIVED[k][0]]
+MACRO = {
+    **{
+        k: ["unemp"]
+        for k in ("u3mean", "u3gap", "u3change3", "u3change6", "u3change12")
+    },
+    **{k: ["payrolls"] for k in ("pay1", "pay3", "pay12", "payGain", "payMomentum")},
+    "wageYoY": ["wage"],
+    "funding": ["sofr", "fed"],
+    "dispersion": ["sofr75", "sofr25"],
+    "m2Real": ["m2", "pceAll"],
+    "m2RealYoY": ["m2", "pceAll"],
+    **{k: ["m2"] for k in ("m2YoY", "m2a3", "m2a6", "m2Accel")},
+}
+DERIVED.update(MACRO)
+for key, deps in MACRO.items():
+    SOURCES[key] = list(dict.fromkeys(p for d in deps for p in SOURCES[d]))
 ORIGINS = {i: j for j, ids in JOBS.items() for i in ids}
 ORIGINS.update({i: "derived" for i in DERIVED})
 
@@ -672,8 +778,23 @@ def authorize(url):
             )
         ):
             return
-    for i, job in enumerate(("fed", "rrp")):
-        if base == NY + NY_PATHS[i] and permitted(job):
+    if url.startswith(GPO):
+        issue = url.removeprefix(GPO + "ECONI-")[:7]
+        for page, ids in TABLES.values():
+            if (
+                re.fullmatch(r"20[2-9]\d-(0[1-9]|1[0-2])", issue)
+                and url == table_url(issue, page)
+                and all(permitted(i) for i in ids)
+            ):
+                return
+        raise PermissionError("Unreviewed table")
+    for i, job in enumerate(("fed", "rrp", "sofr")):
+        if base == NY + NY_PATHS[i] and all(permitted(k) for k in JOBS[job]):
+            if job == "sofr" and not re.fullmatch(
+                r"startDate=20[0-9]{2}-[0-9]{2}-[0-9]{2}&endDate=20[0-9]{2}-[0-9]{2}-[0-9]{2}",
+                u.query,
+            ):
+                raise PermissionError("Unexpected SOFR request")
             return
     if (
         base == COMMUNITY

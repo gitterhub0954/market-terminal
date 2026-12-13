@@ -1,10 +1,21 @@
-# Market Intelligence · V0.8.2
+# Market Intelligence · V0.8.3
 
 Persönliches, nichtkommerzielles Research-Dashboard auf GitHub Pages. Zeitverzögerte Daten, keine persönlichen Finanzdaten, Orders oder Handelssignale.
 
 **Vor dem Merge beachten** · Die produktive V0.8 kann bis zur Bereinigung weiterhin betroffen sein. Die Entwicklungsversion sperrt alle FRED- und ALFRED-Datenwege. [Bereinigungsplan, betroffene Dateien und Lauf-IDs](docs/cleanup-v081.md).
 
-## V0.8.2 · Arbeitsmarkt, Liquidität und Kreditstress
+## V0.8.3 · Data Recovery & Macro Expansion
+
+[Ergebnisse, Methoden, Quellennachweise, Datenstände und Screenshots](docs/v083/README.md) · [Positivliste](sources.py)
+
+- **Macro** ergänzt die Wochenmeldungen um sieben monatliche Reihen der US-Arbeitsmarktstatistik aus den amtlichen Economic Indicators. U6 bleibt offen. Eine Lücke im Oktober 2025 unterbricht die Sahm-Näherung.
+- **Liquidity** trennt die nominale US-Geldmenge M2, ihre Kaufkraft auf Basis des PCE-Gesamtpreisindex und die Wachstumsraten von den Zentralbankkomponenten. Ohne die Fed-Bilanz bleibt Net Liquidity aus.
+- **Credit** vergleicht besicherte und unbesicherte Tagesgeldsätze sowie die Streuung der Repo-Konditionen. Kein neuer Composite. Die Modellabdeckung steht an erster Stelle und beträgt höchstens 15 %.
+- **Data Quality** weist den Ausgabemonat der CEA-Tabellen, Abhängigkeiten und lückenhafte Berechnungen aus. Der Direktzugang zu BLS und Board bleibt getrennt gesperrt. Kein Import alter Datenstände.
+
+Geprüft wird in einem isolierten Branch ohne Veröffentlichung. Die Produktionsautomatik bleibt deaktiviert. Die Löschung von Altartefakten belegt keine Stilllegung eines früheren Pages-Deployments.
+
+## Rückblick auf V0.8.2 · Arbeitsmarkt, Liquidität und Kreditstress
 
 [Änderungen, Datenstände, Formeln, Rechte, Tests und neun Kontrollbilder](docs/v082/README.md) · [Quellenregistrierung](sources.py)
 
@@ -53,7 +64,7 @@ BROWSERS=chromium,webkit python3 tests/browser.py --built
 python3 -m http.server 8000 --bind 127.0.0.1 --directory _site_direct
 ```
 
-Pull Requests durchlaufen die Offline-Tests ohne Secrets. Manuelle Branch-Läufe prüfen zusätzlich Originaldaten, Metadaten und optional die externen Anzeigen. Nur `main` kann nach bestandenem Test und Build deployen. Der Zeitplan bleibt bei 06:30 und 22:30 UTC. „Aktualisieren“ liest den veröffentlichten Snapshot. Die Seite kennzeichnet dessen Erstellungszeit. Nur ein erfolgreicher, passender Pages-Schritt bestätigt die Veröffentlichung. Neuere Workflows können scheitern, ohne die Seite zu verändern.
+Bei aktiviertem regulärem Workflow durchlaufen Pull Requests die Offline-Tests ohne Secrets. Manuelle Branch-Läufe prüfen zusätzlich Originaldaten, Metadaten und optional die externen Anzeigen. Nur `main` kann nach bestandenem Test und Build deployen. Der Zeitplan bleibt bei 06:30 und 22:30 UTC. „Aktualisieren“ liest den veröffentlichten Snapshot. Die Seite kennzeichnet dessen Erstellungszeit. Nur ein erfolgreicher, passender Pages-Schritt bestätigt die Veröffentlichung. Neuere Workflows können scheitern, ohne die Seite zu verändern.
 
 Das Projekt nutzt das bestehende öffentliche Repository mit Standard-Linux-Runnern und GitHub Pages. Keine zusätzlichen Abos, Dienste, Probezeiträume oder kostenpflichtigen Überläufe eingerichtet. [GitHub Actions](https://docs.github.com/en/billing/concepts/product-billing/github-actions) und [Pages-Grenzen](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) bei Wechsel der Sichtbarkeit oder Infrastruktur neu prüfen.
 
@@ -62,5 +73,7 @@ Das Projekt nutzt das bestehende öffentliche Repository mit Standard-Linux-Runn
 US Department of the Treasury · tägliche nominale und reale Par-Renditen. U.S. Bureau of Economic Analysis · NIPA. Eigene Berechnungen. Keine Billigung durch die Behörden. Die [Nutzungsbedingungen von FRED](https://fred.stlouisfed.org/legal/) sind Grundlage der Sperre.
 
 © 2026 Federal Reserve Bank of New York. Content from the New York Fed subject to the [Terms of Use at newyorkfed.org](https://www.newyorkfed.org/privacy/termsofuse). [Effective Federal Funds Rate und Reverse Repo Operations](https://markets.newyorkfed.org/static/docs/markets-api.html). Umrechnungen und Filter stammen aus diesem Projekt.
+
+The Effective Federal Funds Rate and Secured Overnight Financing Rate data are subject to the Terms of Use posted at newyorkfed.org. The New York Fed is not responsible for publication of the EFFR and SOFR data by Market Intelligence Terminal, does not sanction or endorse any particular republication, and has no liability for your use. Market Intelligence Terminal is not affiliated with the New York Fed. The New York Fed does not sanction, endorse, or recommend any products or services offered by Market Intelligence Terminal.
 
 [CFTC TFF Futures Only](https://publicreporting.cftc.gov/d/gpe5-46if) · eigene Berechnungen. [Coin Metrics Community](https://github.com/coinmetrics/data) unter [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/), gefiltert und um eigene Kennzahlen ergänzt. Das gilt auch für die früheren [Bitcoin-](docs/bitcoin-390.png) und [Detailaufnahmen](docs/bitcoin-detail-390.png). Ältere Dateien mit `simulation` im Namen zeigen ausschließlich Testdaten.

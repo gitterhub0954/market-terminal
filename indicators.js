@@ -184,7 +184,26 @@ spec.push(
   ]),
 );
 function newSource(id) {
+  if (monthlyMacro.includes(id) || fundingIds.includes(id)) {
+    const row = series[id]?.at(-1);
+    const citations = snapshot.ids[id].map((k) => {
+      const provider = snapshot.sources[k];
+      return `<a href="${esc(provider.url)}">${esc(provider.provider)}</a>`;
+    });
+    const dates = (derived[id] || [id]).map(
+      (k) => snapshot.attempts[jobFor(k)]?.success,
+    );
+    return (
+      citations.join(" · ") +
+      " · " +
+      esc(snapshot.definitions[id]?.code || "Eigene Berechnung") +
+      (row?.issue ? " · Ausgabe " + esc(row.issue) : "") +
+      " · Abruf " +
+      stamp(dates.sort().at(-1))
+    );
+  }
   if (
+    id === "pceAll" ||
     labourIds.includes(id) ||
     id.startsWith("fd") ||
     ["tga", "tga4"].includes(id)
@@ -332,6 +351,15 @@ spec.push(
 const labourIds = ["claims", "claims4", "continued", "continued4"];
 spec.push(
   [
+    "pceAll",
+    "PCE · Gesamtpreisindex",
+    "Macro",
+    "Index",
+    null,
+    "Inflation",
+    "BEA DPCERG. Preisindex aller persönlichen Konsumausgaben einschließlich Nahrung und Energie. Saisonbereinigt, Monatsbeginn als Periodenschlüssel. Revidierbar.",
+  ],
+  [
     "continued",
     "Fortlaufende Anträge",
     "Macro",
@@ -432,19 +460,231 @@ spec.push(
     note +
       " Das Datum bezeichnet den Periodenbeginn. Veröffentlichung später, Werte revidierbar.",
   ]),
-  ...[
-    ["payrolls", "Nonfarm Payrolls", "Tsd."],
-    ["unemployed", "Arbeitslose", "Tsd."],
-    ["participation", "Erwerbsquote", "%"],
-    ["u6", "Unterbeschäftigung U6", "%"],
-    ["m2", "M2 · saisonbereinigt", "Mrd. USD"],
-  ].map(([id, name, u]) => [
-    id,
-    name,
-    id === "m2" ? "Liquidity" : "Macro",
-    u,
+);
+const surveyIds = [
+  "unemp",
+  "payrolls",
+  "payGain",
+  "wageYoY",
+  "unemployed",
+  "employment",
+  "participation",
+  "hours",
+  "wage",
+  "u3mean",
+  "u3gap",
+  "u3change3",
+  "u3change6",
+  "u3change12",
+  "pay1",
+  "pay3",
+  "pay12",
+  "payMomentum",
+];
+const moneyIds = [
+  "m2",
+  "m2YoY",
+  "m2Real",
+  "m2RealYoY",
+  "m2a3",
+  "m2a6",
+  "m2Accel",
+];
+const monthlyMacro = [...surveyIds, ...moneyIds];
+const fundingIds = [
+  "funding",
+  "sofr",
+  "dispersion",
+  "sofrVolume",
+  "sofr25",
+  "sofr75",
+];
+spec.push(
+  [
+    "u6",
+    "Unterbeschäftigung U6",
+    "Macro",
+    "%",
     null,
     "Gesperrt",
-    "Keine direkte Freigabe.",
+    "Keine freigegebene U6-Zeitreihe.",
+  ],
+  ...[
+    [
+      "payrolls",
+      "Nonfarm Payrolls",
+      "Tsd.",
+      "Lohn- und Gehaltsstellen außerhalb der Landwirtschaft, einschließlich Staat. Mehrfachbeschäftigung möglich.",
+    ],
+    [
+      "unemployed",
+      "Arbeitslose",
+      "Tsd.",
+      "Arbeitslose ab 16 Jahren in der zivilen Haushaltsbefragung.",
+    ],
+    [
+      "employment",
+      "Beschäftigungsquote",
+      "%",
+      "Erwerbstätige im Verhältnis zur zivilen Bevölkerung außerhalb von Einrichtungen, ab 16 Jahren.",
+    ],
+    [
+      "participation",
+      "Erwerbsquote",
+      "%",
+      "Erwerbstätige und Arbeitslose im Verhältnis zur zivilen Bevölkerung außerhalb von Einrichtungen, ab 16 Jahren.",
+    ],
+    [
+      "hours",
+      "Wochenstunden · Produktion & ohne Aufsicht",
+      "Std.",
+      "Durchschnitt je Woche im privaten nichtlandwirtschaftlichen Sektor. Produktion bzw. Personal ohne Aufsichtsfunktion.",
+    ],
+    [
+      "wage",
+      "Stundenlohn · Produktion & ohne Aufsicht",
+      "USD",
+      "Durchschnittlicher Bruttostundenlohn in laufenden USD. Private Produktion bzw. Beschäftigte ohne Aufsichtsfunktion.",
+    ],
+    [
+      "wageYoY",
+      "Stundenlohn* · Vorjahr",
+      "%",
+      "Nominales Wachstum gegenüber demselben Monat im Vorjahr. Private Produktion bzw. Beschäftigte ohne Aufsichtsfunktion.",
+    ],
+    [
+      "u3mean",
+      "U3 · Ø 3 Monate",
+      "%",
+      "Einfacher Mittelwert aus drei lückenlosen Monaten.",
+    ],
+    [
+      "u3gap",
+      "Sahm-Näherung · revidierbar",
+      "PP",
+      "Dreimonatsmittel der U3 abzüglich des tiefsten der zwölf vorherigen Dreimonatsmittel. Alle 15 Monate müssen vorliegen. Kein offizieller Echtzeitindikator.",
+    ],
+    ...[3, 6, 12].map((n) => [
+      "u3change" + n,
+      "U3 · Δ " + n + " Monate",
+      "PP",
+      "Differenz zum exakten Vergleichsmonat in Prozentpunkten.",
+    ]),
+    ...[1, 3, 12].map((n) => [
+      "pay" + n,
+      "Payrolls · Wachstum " + n + "M",
+      "%",
+      "Prozentuale Veränderung der Stellenzahl über " +
+        n +
+        " Monate, ohne Annualisierung.",
+    ]),
+    [
+      "payGain",
+      "Payrolls · Monatsänderung",
+      "Tsd.",
+      "Stellenzahl abzüglich Vormonat.",
+    ],
+    [
+      "payMomentum",
+      "Payrolls · Dynamik",
+      "Tsd.",
+      "Änderung des mittleren monatlichen Stellenzuwachses der letzten drei gegenüber den drei vorherigen Monaten.",
+    ],
+    [
+      "m2",
+      "M2 · saisonbereinigt",
+      "Mrd. USD",
+      "Breite US-Geldmenge im Monatsmittel. Die Neuzuordnung der Spareinlagen zu M1 ab Mai 2020 verändert die Teilaggregate.",
+    ],
+    [
+      "m2YoY",
+      "M2 · Vorjahr",
+      "%",
+      "Nominale Veränderung gegenüber demselben Monat im Vorjahr.",
+    ],
+    [
+      "m2Real",
+      "M2 · real",
+      "Mrd. USD",
+      "100 × M2 / PCE-Gesamtpreisindex desselben Monats. Kaufkraft zum Basisjahr des BEA-Index.",
+    ],
+    [
+      "m2RealYoY",
+      "M2 real · Vorjahr",
+      "%",
+      "Wachstum des Quotienten aus M2 und PCE-Gesamtpreisindex gegenüber dem Vorjahresmonat.",
+    ],
+    ...[3, 6].map((n) => [
+      "m2a" + n,
+      "M2 · " + n + "M annualisiert",
+      "%",
+      "100 × ((Niveau / Niveau vor " +
+        n +
+        " Monaten) hoch (12 / " +
+        n +
+        ") − 1).",
+    ]),
+    [
+      "m2Accel",
+      "M2 · Δ Vorjahresrate",
+      "PP",
+      "Differenz der nominalen Vorjahresrate gegenüber drei Monaten zuvor.",
+    ],
+  ].map(([id, name, u, note]) => [
+    id,
+    name,
+    moneyIds.includes(id) ? "Liquidity" : "Macro",
+    u,
+    null,
+    "Saisonbereinigt",
+    note +
+      " Monatsbeginn als Periodenschlüssel. Verschiedene revidierbare Ausgaben.",
+  ]),
+  ...[
+    [
+      "sofr",
+      "SOFR",
+      "%",
+      "Volumengewichteter Median besicherter Tagesgeldgeschäfte gegen US-Treasuries.",
+    ],
+    [
+      "funding",
+      "SOFR − EFFR",
+      "BP",
+      "Eigene Differenz der besicherten und unbesicherten Sätze desselben Geschäftstags. Prozentpunkte × 100.",
+    ],
+    [
+      "sofr25",
+      "SOFR · 25. Perzentil",
+      "%",
+      "Unteres Quartil der täglichen volumengewichteten Transaktionsverteilung.",
+    ],
+    [
+      "sofr75",
+      "SOFR · 75. Perzentil",
+      "%",
+      "Oberes Quartil der täglichen volumengewichteten Transaktionsverteilung.",
+    ],
+    [
+      "dispersion",
+      "SOFR · Quartilsabstand",
+      "BP",
+      "Eigene Berechnung. 100 × (oberes − unteres Quartil) desselben Tages. Größere Streuung zeigt heterogenere Konditionen.",
+    ],
+    [
+      "sofrVolume",
+      "SOFR · Volumen",
+      "Mrd. USD",
+      "Gesamtvolumen der für SOFR erfassten Transaktionen.",
+    ],
+  ].map(([id, name, u, note]) => [
+    id,
+    name,
+    "Credit",
+    u,
+    null,
+    "Tagesgeld",
+    note +
+      " Handelstag, Veröffentlichung am nächsten Geschäftstag. Revisionen möglich.",
   ]),
 );

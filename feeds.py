@@ -72,7 +72,7 @@ def release(rows, text, today, clock=None):
         saturday = pub - timedelta(
             days=(pub.weekday() - 5) % 7 + (7 if key == "continued" else 0)
         )
-        if max(latest) > str(saturday):
+        if latest and max(latest) > str(saturday):
             raise ValueError("Older release")
         for i in range(3):
             day = saturday - timedelta(weeks=i)
@@ -90,7 +90,12 @@ def release(rows, text, today, clock=None):
 
 
 def claims(fetch, today):
-    rows = national(fetch(sources.ETA), today)
+    try:
+        rows = national(fetch(sources.ETA), today)
+    except (ValueError, OSError, AttributeError, TypeError) as error:
+        # The independent national weekly release is already explicitly approved.
+        print("::warning::ETA history unavailable " + type(error).__name__)
+        rows = {"claims": [], "continued": []}
     from pypdf import PdfReader
 
     try:
@@ -98,6 +103,8 @@ def claims(fetch, today):
         text = " ".join(page.extract_text() for page in pages[:5])
         return release(rows, text, today)
     except Exception as e:
+        if not rows["claims"]:
+            raise ValueError("Both national sources unavailable") from e
         print("::warning::DOL weekly release unavailable, XML only " + type(e).__name__)
         return rows
 

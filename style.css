@@ -1676,3 +1676,13 @@ footer {
     gap: 4px;
   }
 }
+
+:is(#funding, #money, #surveys, #labour) .panel + .grid,
+:is(#funding, #money, #surveys) details[open] .grid {
+  margin-top: 10px;
+}
+#funding > small {
+  display: block;
+  margin-top: 12px;
+  line-height: 1.5;
+}
