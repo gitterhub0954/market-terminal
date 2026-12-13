@@ -13,6 +13,11 @@
 - Stoppe bei ungeklärten Rechten oder gesperrtem Zugang frühzeitig. Keine Umgehung, keine wiederholten Versuche ohne neue Evidenz. Halte den Hinderungsgrund im [Backlog](BACKLOG.md) fest und arbeite an der nächsten machbaren Aufgabe weiter.
 - Prüfe bei zulässigem Zugang mit einer kleinen Stichprobe Format, Einheit, Historie, Aktualität und Veröffentlichungslage vor dem Ausbau. Keine Dummy-Werte, Fortschreibung oder neutralen Ersatzwerte. Testdaten bleiben isoliert.
 
+## Mobile First
+
+- Entwickle Oberflächen zuerst für das iPhone im Hochformat. Nutze im Querformat die verfügbare Breite und passe das Layout anschließend für iPad und Desktop an.
+- Prüfe bei relevanten Oberflächenänderungen die betroffenen Ansichten bei 390 × 844 und 844 × 390 CSS-Pixeln. Achte auf Touch-Bedienung, lesbare Beschriftungen, erreichbare Bedienelemente und den Erhalt der Auswahl beim Drehen. Vermeide horizontales Scrollen der gesamten Seite.
+
 ## Umsetzung und Abschluss
 
 - Begrenze Änderungen auf den Auftrag. Nutze vorhandene Komponenten. Vermeide Nebenrefactorings und verlinke bestehende Nachweise.

@@ -1,14 +1,13 @@
 # Priorisierte Aufgaben
 
-## Nach V0.8.7 · Entscheidungsablauf
+## Nach V0.8.8 · Entscheidungsablauf
 
 | Rang | Nächster Schritt | Mehrwert | Aufwand | Voraussetzung |
 | --- | --- | --- | --- | --- |
-| 1 | V0.8.8 · Analyst Thesis Tracker | Hoch | Mittel | Herkunft, Prüfdatum, Gegenbelege und geklärte private Speicherung |
-| 2 | V0.9 · Weekly Investment Review | Hoch | Mittel | Vergleichbare Datenstände und belegte Änderungen je Anlageklasse |
-| 3 | Evidenz je Zielmarkt verbessern, bevor Signale oder Gewichte geändert werden | Hoch | Groß | Zulässige Renditehistorien und nachvollziehbare Erststände |
+| 1 | V0.9 · Weekly Investment Review | Hoch | Mittel | Vergleichbare Datenstände und belegte Änderungen je Anlageklasse |
+| 2 | Evidenz je Zielmarkt verbessern, bevor Signale oder Gewichte geändert werden | Hoch | Groß | Zulässige Renditehistorien und nachvollziehbare Erststände |
 
-Theses bleibt bis V0.8.8 deaktiviert. Neue Datenwege werden erst bei belegtem Nutzen für die Entscheidungen geprüft.
+Neue Datenwege werden erst bei belegtem Nutzen für die Entscheidungen geprüft.
 
 ## Kalender · offene Abdeckung am 13.12.2026
 

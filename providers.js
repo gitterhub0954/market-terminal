@@ -50,7 +50,7 @@ function mountWidgets() {
       showSymbolLogo: true,
       showChart: true,
       width: "100%",
-      height: Math.max(250, items.length * 57 + 230),
+      height: "100%",
       tabs: [
         {
           title:
@@ -59,7 +59,16 @@ function mountWidgets() {
         },
       ],
     });
-    watchEmbed(js, el);
+    watchEmbed(
+      js,
+      el,
+      {
+        indices: "Indizes",
+        risk: "Volatilität",
+        crypto: "Bitcoin",
+        markets: "Märkte",
+      }[k],
+    );
     el.append(js);
   });
 }
@@ -284,7 +293,7 @@ function mountRotation() {
   const ticker = (x) => x.split(":")[1];
   const url = (x) =>
     "https://www.tradingview.com/symbols/" + x.replace(":", "-") + "/";
-  root.innerHTML = `<h2>${esc(label)}</h2><p class="muted">${esc(desc)}</p><div class="row" style="justify-content:flex-start;gap:12px"><span >${ticker(a)} · Hauptlinie</span><span >${ticker(b)} · Vergleich</span></div><div class="tradingview-widget-container"><div class="tradingview-widget-container__widget" style="height:300px;width:100%"></div><div class="tradingview-widget-copyright"><a href="${url(a)}" target="_blank" rel="noopener nofollow">${ticker(a)} Chart</a> by TradingView</div></div><div class="tvlinks"><a href="${url(a)}" target="_blank" rel="noopener">${ticker(a)} ↗</a><a href="${url(b)}" target="_blank" rel="noopener">${ticker(b)} ↗</a></div>`;
+  root.innerHTML = `<h2>${esc(label)}</h2><p class="muted">${esc(desc)}</p><div class="row" style="justify-content:flex-start;gap:12px"><span >${ticker(a)} · Hauptlinie</span><span >${ticker(b)} · Vergleich</span></div><div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div><div class="tradingview-widget-copyright"><a href="${url(a)}" target="_blank" rel="noopener nofollow">${ticker(a)} Chart</a> by TradingView</div></div><div class="tvlinks"><a href="${url(a)}" target="_blank" rel="noopener">${ticker(a)} ↗</a><a href="${url(b)}" target="_blank" rel="noopener">${ticker(b)} ↗</a></div>`;
   const host = root.querySelector(".tradingview-widget-container");
   const script = document.createElement("script");
   script.type = "text/javascript";
@@ -295,10 +304,10 @@ function mountRotation() {
     symbols: [[ticker(a), a + "|1D"]],
     chartOnly: true,
     width: "100%",
-    height: 300,
+    height: "100%",
     locale: "en",
     colorTheme: "dark",
-    autosize: false,
+    autosize: true,
     showVolume: false,
     showMA: false,
     hideDateRanges: false,
@@ -306,7 +315,7 @@ function mountRotation() {
     hideSymbolLogo: true,
     scalePosition: "right",
     scaleMode: "Percentage",
-    fontSize: "10",
+    fontSize: "12",
     noTimeScale: false,
     valuesTracking: "1",
     changeMode: "price-only",
@@ -318,7 +327,7 @@ function mountRotation() {
     dateRanges: ["1w|15", "1m|60", "3m|60", "12m|1D"],
     bottomColor: "rgba(0,0,0,0)",
   });
-  watchEmbed(script, host);
+  watchEmbed(script, host, ticker(a) + " · " + ticker(b));
   host.append(script);
 }
 document.addEventListener("click", (e) => {
@@ -369,9 +378,62 @@ function providerPanel(name) {
  <small>Anzeige durch TradingView, ggf. verzögert. Symbol, Region und Datenlizenz bestimmen die Verfügbarkeit. Keine Übernahme ins Modell.
  ${name === "Internals" ? "S5FI und S5TH zeigen die Anteile über dem 50- bzw. 200-Tage-Mittel. Ein hohes Put/Call-Verhältnis deutet auf mehr Absicherung hin." : ""}</small></section>`;
 }
-function watchEmbed(script, host) {
+// Enlarge in place so the vendor iframe keeps its symbol, zoom and interval.
+function chartFrame(host, title) {
+  const frame = document.createElement("div");
+  frame.className = "tv-frame";
+  const bar = document.createElement("div");
+  bar.className = "tv-bar";
+  const label = document.createElement("strong");
+  label.textContent = title;
+  const toggle = document.createElement("button");
+  toggle.textContent = "Vergrößern";
+  toggle.setAttribute("aria-expanded", "false");
+  bar.append(label, toggle);
+  host.before(frame);
+  frame.append(bar, host);
+
+  const background = [];
+  function expand(open) {
+    if (open) {
+      for (
+        let node = frame;
+        node !== document.body;
+        node = node.parentElement
+      ) {
+        for (const other of node.parentElement.children) {
+          if (other !== node && !other.inert) {
+            other.inert = true;
+            background.push(other);
+          }
+        }
+      }
+      frame.setAttribute("role", "dialog");
+      frame.setAttribute("aria-modal", "true");
+      frame.setAttribute("aria-label", title);
+    } else {
+      for (const el of background.splice(0)) el.inert = false;
+      frame.removeAttribute("role");
+      frame.removeAttribute("aria-modal");
+      frame.removeAttribute("aria-label");
+    }
+    frame.classList.toggle("tv-expanded", open);
+    toggle.textContent = open ? "Schließen" : "Vergrößern";
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.focus({ preventScroll: true });
+  }
+  toggle.onclick = () => expand(!frame.classList.contains("tv-expanded"));
+  frame.onkeydown = (e) => {
+    if (e.key === "Escape" && frame.classList.contains("tv-expanded"))
+      expand(false);
+  };
+}
+
+function watchEmbed(script, host, title) {
+  chartFrame(host, title);
   script.onerror = () => {
-    host.innerHTML =
+    host.classList.add("tv-failed");
+    host.querySelector(".tradingview-widget-container__widget").innerHTML =
       '<p class="warn">TradingView konnte nicht geladen werden.</p>';
   };
 }
@@ -382,7 +444,7 @@ function mountPanel() {
   const [name, symbol] = panels[tab][panelIndex[tab] || 0];
   const url =
     "https://www.tradingview.com/symbols/" + symbol.replace(":", "-") + "/";
-  root.innerHTML = `<div class="tradingview-widget-container" style="height:340px;width:100%"><div class="tradingview-widget-container__widget" style="height:calc(100% - 32px);width:100%"></div><div class="tradingview-widget-copyright"><a href="${url}" rel="noopener nofollow" target="_blank">${name} · ${symbol}</a> by TradingView</div></div>`;
+  root.innerHTML = `<div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div><div class="tradingview-widget-copyright"><a href="${url}" rel="noopener nofollow" target="_blank">${name} · ${symbol}</a> by TradingView</div></div>`;
   const script = document.createElement("script");
   script.src =
     "https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";
@@ -400,7 +462,7 @@ function mountPanel() {
     style: "3",
   });
   const host = root.firstElementChild;
-  watchEmbed(script, host);
+  watchEmbed(script, host, name);
   host.append(script);
 }
 

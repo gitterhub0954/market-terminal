@@ -352,6 +352,7 @@ const gaps = `<details class="panel"><summary>Datenlücken und Abgrenzung</summa
 <p>Für SentimenTrader Confidence, AAII Bull/Bear, CNN Fear &amp; Greed, Forward-EPS und Forward-KGV ist keine zur Weitergabe freigegebene Historie hinterlegt. Die <a href="https://sentimentrader.com/dumb-money">Confidence-Methodik</a>, die <a href="https://www.aaii.com/sentiment-survey">AAII-Umfrage</a> und der <a href="https://www.cnn.com/markets/fear-and-greed">CNN-Index</a> bleiben beim Anbieter. Die CFTC misst Positionierung. Alternative.me misst die Stimmung am Kryptomarkt.</p>
 <p>NAAIM erhebt Aktienquoten. Die Positionsquoten der CFTC haben eine andere Bezugsgröße. Die ETF-Vergleiche unter Rotation zeigen Kursentwicklungen. Equal Weight vs. S&amp;P 500 ist ein Hinweis auf Marktbreite, kein Anteil der Aktien über dem 200-Tage-Mittel.</p></details>`;
 function render() {
+  document.querySelector(".tv-expanded .tv-bar button")?.click();
   const nav = document.querySelector("#nav"),
     c = document.querySelector("#content");
   const activeSection = sectionOf(tab);
@@ -539,7 +540,7 @@ async function load() {
     const ts = Number.isFinite(+stamp)
       ? stamp.toISOString().slice(0, 16).replace("T", " ") + " UTC"
       : "unbekannt";
-    if (data.version !== "0.8.7" || !data.ids || !data.sources)
+    if (data.version !== "0.8.8" || !data.ids || !data.sources)
       throw Error("Falscher Snapshot");
     const accepted = Object.fromEntries(
       Object.entries(clean).filter(

@@ -1833,3 +1833,74 @@ footer {
   .release-controls > div { width: 100%; }
   .release-controls label { flex: 1; }
 }
+
+/* Keep the provider attribution outside the chart's measured height. */
+.panel:has(#rotation-chart), .panel.embed { padding-inline: 8px; }
+.panel .tv-frame { margin-inline: -8px; }
+.tv-frame {
+  --plot-height: clamp(500px, 69dvh, 650px);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--panel);
+}
+.tv-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 3px 4px;
+  font-size: 14px;
+}
+.tv-bar button { min-height: 44px; padding: 6px 12px; }
+.tv-frame .tradingview-widget-container {
+  width: 100% !important;
+  height: calc(var(--plot-height) + 40px) !important;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.tv-frame .tradingview-widget-container__widget,
+.tv-frame .tradingview-widget-container > iframe {
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+}
+.tv-frame iframe {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  border: none;
+}
+.tv-frame .tradingview-widget-copyright {
+  flex: 0 0 40px;
+  line-height: 24px;
+  padding: 4px 0;
+}
+.tv-frame .tv-failed { height: auto !important; }
+.tv-failed .tradingview-widget-container__widget { flex: auto; }
+@media (min-width: 700px) and (max-width: 1370px) and (min-height: 600px) {
+  .tv-frame { --plot-height: clamp(550px, 69dvh, 650px); }
+}
+@media (max-width: 699px) and (orientation: portrait) {
+  .tv-frame { --plot-height: clamp(480px, 64dvh, 610px); }
+}
+@media (orientation: landscape) and (max-height: 599px) {
+  .tv-frame { --plot-height: calc(100dvh - 90px); }
+}
+@media (max-width: 950px) {
+  .tvwrap { margin-inline: -9px; }
+  .panel:has(#rotation-chart), .panel.embed { margin-inline: -9px; padding-inline: 6px; }
+  .panel .tv-frame { margin-inline: -6px; }
+}
+html:has(.tv-expanded) { overflow: hidden; }
+.tv-frame.tv-expanded {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  margin: 0;
+  z-index: 100;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.tv-expanded .tradingview-widget-container { flex: 1 1 0; }
+.tv-expanded .tv-bar { background: var(--bg); }

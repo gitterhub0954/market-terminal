@@ -19,7 +19,7 @@ NAV = {
     'Global Macro': ['Macro', 'Liquidity', 'Credit', 'Markets'],
     'Equities': ['Internals', 'Indices', 'Volatility', 'Fundamentals', 'Rotation'],
     'Crypto': ['Crypto'],
-    'Strategy': ['Strategy'], 'Theses': [],
+    'Strategy': ['Strategy'],
     'Research': ['Research', 'Data Quality'],
 }
 LIVE = '--built' in sys.argv
@@ -387,6 +387,65 @@ def check_calendar(page, shot, fits):
 
 
 
+def check_tv(page, shot, fits):
+    # Simulate both iframe mount patterns, without any vendor code or quotes.
+    pattern='https://s3.tradingview.com/external-embedding/*.js'
+    def embed(route):
+        route.fulfill(content_type='application/javascript',body="""{
+          const js=document.currentScript, host=js.parentNode;
+          const holder=host.querySelector('.tradingview-widget-container__widget');
+          const frame=document.createElement('iframe');
+          frame.srcdoc='<body style="color:white;background:#10151d">TEST · Widget</body>';
+          frame.style.height='300px';
+          if(js.src.includes('market-overview')) holder.replaceWith(frame);
+          else holder.append(frame);
+        }""")
+    page.route(pattern,embed)
+    w=page.viewport_size['width']
+    for section,tab,selector in [('Equities','Indices','#provider'),('Equities','Indices','.tvwrap'),
+                                 ('Global Macro','Credit','#rotation-chart')]:
+        page.click(f'[data-section="{section}"]')
+        page.click(f'#subnav [data-tab="{tab}"]')
+        root=page.locator(selector)
+        frame=root.locator('iframe')
+        frame.wait_for()
+        box=frame.bounding_box()
+        assert box['width']>=min(w-38,1190),box
+        assert (480 if w==390 else 550 if w<=1180 else 500)<=box['height']<=650,box
+        toggle=root.locator('.tv-bar button')
+        frame.evaluate("el=>el.dataset.keep='yes'")
+        toggle.tap() if w<1300 else toggle.click()
+        assert toggle.inner_text()=='Schließen'
+        assert root.locator('.tradingview-widget-copyright').is_visible()
+        assert page.locator('#nav').evaluate('el=>el.inert')
+        def check_size(width,height):
+            chart=frame.bounding_box()
+            assert chart['width']>=width-2 and chart['height']>=height-91,chart
+            assert chart['y']+chart['height']<=height-30,chart
+            assert frame.get_attribute('data-keep')=='yes'
+            fits()
+        check_size(w,page.viewport_size['height'])
+        if w==390:
+            if selector=='#provider': shot('tv-portrait')
+            page.set_viewport_size(dict(width=844,height=390))
+            check_size(844,390)
+            if selector=='#provider': shot('tv-landscape')
+            toggle.tap()
+            assert 300<=frame.bounding_box()['height']<=390
+            page.set_viewport_size(dict(width=375,height=667))
+            assert frame.bounding_box()['height']>=480
+            page.set_viewport_size(dict(width=390,height=844))
+        else:
+            page.keyboard.press('Escape')
+        assert toggle.get_attribute('aria-expanded')=='false'
+        assert not page.locator('#nav').evaluate('el=>el.inert')
+        assert frame.get_attribute('data-keep')=='yes'
+        assert frame.bounding_box()['height']==box['height']
+        fits()
+    page.unroute(pattern,embed)
+
+
+
 def check_strategy(page, shot, fits):
     root = page.locator('#strategy')
     assert root.locator('.active').get_attribute('data-horizon') == '6m'
@@ -657,7 +716,7 @@ def test(browser, engine, w, h, url):
     def fits():
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (w, tab)
     assert page.locator('#nav button').all_text_contents() == list(NAV)
-    assert page.locator('#nav :disabled').all_text_contents() == ['Theses']
+    assert not page.locator('#nav :disabled').count()
     for section, tab in [(s,t) for s,views in NAV.items() for t in views]:
         if tab == NAV[section][0]:
             page.click(f'nav [data-section="{section}"]')
@@ -873,6 +932,8 @@ def test(browser, engine, w, h, url):
         if tab == 'Research':
             assert 'Gesamtscore: —' in page.inner_text('#content')
             assert 'Forecast Tracker' in page.inner_text('#content')
+    if not LIVE:
+        check_tv(page, shot, fits)
     mode[0]='broken'
     page.click('#refresh')
     page.wait_for_selector('#status:text("zuvor")')
