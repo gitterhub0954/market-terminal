@@ -219,6 +219,7 @@ let tab = "Overview",
 // Keep the existing view keys for charts and source metadata.
 const sections = {
   Overview: ["Overview"],
+  Calendar: ["Calendar"],
   "Global Macro": ["Macro", "Liquidity", "Credit", "Markets"],
   Equities: ["Internals", "Indices", "Volatility", "Fundamentals", "Rotation"],
   Crypto: ["Crypto"],

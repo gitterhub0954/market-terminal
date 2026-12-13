@@ -4,6 +4,7 @@ import json
 import re
 from datetime import UTC, datetime, timedelta
 from html import unescape
+from http.client import HTTPException
 from zoneinfo import ZoneInfo
 
 import sources
@@ -38,7 +39,7 @@ def bea(ics):
     if "BEGIN:VCALENDAR" not in lines or "END:VCALENDAR" not in lines:
         raise ValueError("Invalid calendar")
     for item in re.findall(r"BEGIN:VEVENT\n(.*?)\nEND:VEVENT", lines, re.S):
-        if re.search(r"^STATUS:CANCELLED$", item, re.M | re.I):
+        if re.search(r"^STATUS:(?:CANCELLED|TENTATIVE)$", item, re.M | re.I):
             continue
         name = re.search(r"^SUMMARY:(.+)$", item, re.M)
         if not name:
@@ -165,7 +166,14 @@ def collect(fetch, now):
                     )
                     if in_window(stamp, now):
                         events.add((stamp, code))
-            except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+            except (
+                OSError,
+                HTTPException,
+                ValueError,
+                TypeError,
+                KeyError,
+                AttributeError,
+            ) as exc:
                 print(f"Calendar {key}: {type(exc).__name__}")
                 failures += 1
         state = "error" if failures == len(groups) else "partial" if failures else "ok"
@@ -184,6 +192,7 @@ def validate(result, now):
         state = feed.get("state")
         if (
             set(feed) != {"state", "events"}
+            or not isinstance(feed["events"], list)
             or state not in ("ok", "partial", "error")
             or (state == "partial" and key != "nyDates")
             or (state == "error" and feed["events"])

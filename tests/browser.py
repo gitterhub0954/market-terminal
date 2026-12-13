@@ -15,6 +15,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 SIZES = [(390, 844), (820, 1180), (1180, 820), (1440, 900)]
 NAV = {
     'Overview': ['Overview'],
+    'Calendar': ['Calendar'],
     'Global Macro': ['Macro', 'Liquidity', 'Credit', 'Markets'],
     'Equities': ['Internals', 'Indices', 'Volatility', 'Fundamentals', 'Rotation'],
     'Crypto': ['Crypto'],
@@ -86,6 +87,13 @@ def feed():
         data['series'][key]=build.calculate(key,data['series'])
     data['series']={k:v for k,v in data['series'].items() if sources.permitted(k)}
     data['origins']={k:sources.ORIGINS[k] for k in data['series']}
+    # Synthetic fixtures only. The production build never imports browser tests.
+    data['calendar']={
+        'ecbDates':dict(state='ok',events=[['ecb',ago(-7)+'T12:15Z']]),
+        'beaDates':dict(state='ok',events=[['gdp',ago(-3)+'T12:30Z']]),
+        'nyDates':dict(state='partial',events=[['claims',ago(-1)+'T12:30Z'],['jobs',ago(-5)+'T12:30Z']]),
+        'euDates':dict(state='ok',events=[['hicp',ago(-2)]])
+    }
     return data
 
 
@@ -344,6 +352,39 @@ def check_proxy(page):
         for key in ['managers','small','value']:
             assert root.locator(f'[data-trace={key}]').get_attribute('d').count('M') == 2
         page.evaluate('series.cotGap = window.savedPairs; delete window.savedPairs; mountProxy()')
+
+
+def check_calendar(page, shot, fits):
+    grid=page.locator('#releases')
+    shot('calendar')
+    fits()
+    if LIVE:
+        return
+    assert grid.locator('article').count()==5
+    assert 'Uhrzeit offen' in grid.inner_text() and 'teilweise' in grid.inner_text()
+    page.select_option('#release-category','Arbeitsmarkt')
+    assert grid.locator('article').count()==2
+    page.select_option('#release-asset','Krypto')
+    assert grid.locator('article').count()==1 and 'Employment Situation' in grid.inner_text()
+    page.select_option('#release-category','Inflation')
+    assert 'Keine Termine für diese Filter' in grid.inner_text()
+    page.select_option('#release-category','')
+    assert grid.locator('article').count()==3
+    fits()
+    assert page.evaluate("""() => {
+        const d=structuredClone(snapshot), now=Date.parse('2026-03-10T12:30Z');
+        d.updated=new Date(now).toISOString();
+        for(const feed of Object.values(d.calendar)) feed.events=[];
+        d.calendar.nyDates.events=['2026-03-10T12:30Z','2026-03-11T12:30Z','2026-03-31T12:30Z',
+          '2026-04-09T12:30Z','2026-02-31T12:30Z','bad'].map(t=>['jobs',t]);
+        d.calendar.euDates.events=[['flash','2026-03-10']];
+        const events=calendarData(d,now).events;
+        if(events.map(e=>e.time).join()!=='13:30,14:30')return false;
+        if(calendarData(d,now+49*3600000).events.length)return false;
+        d.sources.nyDates.permissions.publish=false;
+        return calendarData(d,now).events.length===0;
+    }""")
+
 
 
 def check_strategy(page, shot, fits):
@@ -643,7 +684,11 @@ def test(browser, engine, w, h, url):
             assert ('Treasury' if tab=='Credit' else 'CFTC') in page.inner_text('dialog details')
             assert page.evaluate('document.querySelector("dialog").scrollWidth<=document.querySelector("dialog").clientWidth+1')
             page.click('dialog form button')
+        if tab == 'Calendar':
+            check_calendar(page, shot, fits)
         if tab == 'Overview':
+            if not LIVE:
+                assert page.locator('#releases article').evaluate_all('els=>els.map(e=>e.dataset.release)')==['jobs','ecb','gdp']
             shot('overview')
             check_briefs(page)
             page.click('[data-id=us10]')

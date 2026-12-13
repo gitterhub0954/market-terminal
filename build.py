@@ -685,10 +685,9 @@ def write_site(data, site=Path("_site_direct")):
         raise PermissionError("Origin mismatch")
     if data["errors"] != [k for k, a in data["attempts"].items() if a["error"]]:
         raise PermissionError("Invalid diagnostics")
+    updated = datetime.fromisoformat(data["updated"])
     if "calendar" in data:
-        economic_calendar.validate(data["calendar"], datetime.fromisoformat(data["updated"]))
-    else:
-        datetime.fromisoformat(data["updated"])
+        economic_calendar.validate(data["calendar"], updated)
     for job, info in data["attempts"].items():
         if (
             job not in registry.JOBS
@@ -794,7 +793,9 @@ def build():
     data = collect()
     if not data["series"]:
         raise SystemExit("No usable direct data")
-    data["calendar"] = economic_calendar.collect(fetch, datetime.fromisoformat(data["updated"]))
+    data["calendar"] = economic_calendar.collect(
+        fetch, datetime.fromisoformat(data["updated"])
+    )
     write_site(data)
     report(data)
     print(f"::notice::Build seconds {time.monotonic() - start:.1f}")

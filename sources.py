@@ -760,37 +760,63 @@ ECB_DATES = "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html"
 ECB_TIME = "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html"
 BEA_DATES = "https://www.bea.gov/news/schedule/ics/online-calendar-subscription.ics"
 register(
-    "ecbDates", "EZB · Sitzungskalender", "European Central Bank", ECB_DATES,
+    "ecbDates",
+    "EZB · Sitzungskalender",
+    "European Central Bank",
+    ECB_DATES,
     ["https://www.ecb.europa.eu/services/disclaimer/html/index.en.html", ECB_TIME],
     "ECB Copyright · freie Nutzung mit Quelle und Änderungsvermerk",
     "Nur amtlicher zweiter Sitzungstag und dokumentierte Veröffentlichungszeit. Eigene Auswahl und Umrechnung auf Wiener Zeit. Keine Autorenbeiträge oder Logos.",
-    "Restricted", ALL, "Zwei offizielle Seiten pro Lauf, je höchstens ein technischer Retry",
+    "Restricted",
+    ALL,
+    "Zwei offizielle Seiten pro Lauf, je höchstens ein technischer Retry",
 )
 register(
-    "beaDates", "BEA · Release Schedule", "U.S. Bureau of Economic Analysis", BEA_DATES,
-    [GOV, "https://www.bea.gov/news/schedule", "https://www.bea.gov/help/guidelines-for-citing-bea"],
+    "beaDates",
+    "BEA · Release Schedule",
+    "U.S. Bureau of Economic Analysis",
+    BEA_DATES,
+    [
+        GOV,
+        "https://www.bea.gov/news/schedule",
+        "https://www.bea.gov/help/guidelines-for-citing-bea",
+    ],
     "17 USC §105 · ausdrücklich angebotenes Kalenderabonnement",
     "Nur Terminangaben eigener nationaler BEA-Veröffentlichungen zu BIP und Personal Income and Outlays. Eigene Auswahl und Zeitzonenumrechnung.",
-    "Restricted", ALL, "Ein ICS-Abruf pro Lauf, höchstens ein technischer Retry",
+    "Restricted",
+    ALL,
+    "Ein ICS-Abruf pro Lauf, höchstens ein technischer Retry",
 )
 
 NY_DATES = "https://www.newyorkfed.org/research/calendars/"
 EU_DATES = "https://ec.europa.eu/eurostat/o/calendars/eventsJson"
 register(
-    "nyDates", "New York Fed · Economic Indicators Calendar", "Federal Reserve Bank of New York", NY_DATES+"nationalecon_cal",
+    "nyDates",
+    "New York Fed · Economic Indicators Calendar",
+    "Federal Reserve Bank of New York",
+    NY_DATES + "nationalecon_cal",
     ["https://www.newyorkfed.org/privacy/termsofuse"],
     "New York Fed Terms of Use · automatischer Abruf und Weitergabe unter gleichen Bedingungen",
     "Nur amtliche US-Termine aus dem Kalender, keine verlinkten Drittinhalte. Titel unverändert. Auswahl, Zeitzonenumrechnung und Einordnung durch das Terminal. Vorläufig und jederzeit änderbar.",
-    "Restricted", ALL, "Ein Kalender je benötigtem Monat, maximal drei pro Lauf und je ein technischer Retry",
+    "Restricted",
+    ALL,
+    "Ein Kalender je benötigtem Monat, maximal drei pro Lauf und je ein technischer Retry",
     "© 2026 Federal Reserve Bank of New York. Content from the New York Fed subject to the Terms of Use at newyorkfed.org.",
 )
 register(
-    "euDates", "Eurostat · Release calendar", "Europäische Union / Eurostat",
+    "euDates",
+    "Eurostat · Release calendar",
+    "Europäische Union / Eurostat",
     "https://ec.europa.eu/eurostat/news/release-calendar",
-    ["https://ec.europa.eu/eurostat/help/copyright-notice", "https://creativecommons.org/licenses/by/4.0/"],
+    [
+        "https://ec.europa.eu/eurostat/help/copyright-notice",
+        "https://creativecommons.org/licenses/by/4.0/",
+    ],
     "EU-Wiederverwendung · Eurostat Copyright notice, redaktionelle Inhalte CC BY 4.0",
     "Nur eigene Euroindikatoren (estat). Eigene Auswahl und deutsche Bezeichnungen. Eurostat trägt keine Verantwortung für diese Bearbeitung.",
-    "Restricted", ALL, "Ein JSON-Abruf pro Lauf, höchstens ein technischer Retry",
+    "Restricted",
+    ALL,
+    "Ein JSON-Abruf pro Lauf, höchstens ein technischer Retry",
 )
 CALENDAR_TYPES = {
     "ecbDates": {"ecb"},
@@ -804,21 +830,32 @@ for key in CALENDAR_TYPES:
 
 def calendar_urls(day):
     def midnight(d):
-        return datetime.combine(d, time.min, tzinfo=ZoneInfo("Europe/Luxembourg")).isoformat()
+        return datetime.combine(
+            d, time.min, tzinfo=ZoneInfo("Europe/Luxembourg")
+        ).isoformat()
 
     end = day + timedelta(days=34)
     months = sorted({(d.year, d.month) for d in (day, day + timedelta(days=15), end)})
     return {
         "ecbDates": [ECB_DATES, ECB_TIME],
         "beaDates": [BEA_DATES],
-        "nyDates": [NY_DATES + f"i-{month_abbr[m].lower()}{y%100:02}.html" for y,m in months],
-        "euDates": [EU_DATES + "?" + urlencode(dict(start=midnight(day),end=midnight(end),timeZone="Europe/Luxembourg"))],
+        "nyDates": [
+            NY_DATES + f"i-{month_abbr[m].lower()}{y % 100:02}.html" for y, m in months
+        ],
+        "euDates": [
+            EU_DATES
+            + "?"
+            + urlencode(
+                dict(
+                    start=midnight(day), end=midnight(end), timeZone="Europe/Luxembourg"
+                )
+            )
+        ],
     }
 
 
 def calendar_allowed(key):
     return key in CALENDAR_TYPES and all(allowed(key, action) for action in ALL)
-
 
 
 def authorize(url):
@@ -831,7 +868,12 @@ def authorize(url):
         or u.username
     ):
         raise PermissionError("Blocked route")
-    if u.netloc in ("www.ecb.europa.eu", "www.bea.gov", "www.newyorkfed.org", "ec.europa.eu"):
+    if u.netloc in (
+        "www.ecb.europa.eu",
+        "www.bea.gov",
+        "www.newyorkfed.org",
+        "ec.europa.eu",
+    ):
         for key, urls in calendar_urls(datetime.now(UTC).date()).items():
             if url in urls and calendar_allowed(key):
                 return

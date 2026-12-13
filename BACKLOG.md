@@ -1,15 +1,20 @@
 # Priorisierte Aufgaben
 
-## Nach V0.8.6 · Entscheidungsablauf
+## Nach V0.8.7 · Entscheidungsablauf
 
 | Rang | Nächster Schritt | Mehrwert | Aufwand | Voraussetzung |
 | --- | --- | --- | --- | --- |
-| 1 | V0.8.7 · Economic Calendar für 30 Tage und drei priorisierte Termine auf Overview | Hoch | Mittel | Belegte Termine, Zeitzonen, nachvollziehbare Priorisierung und zulässige Nutzung |
-| 2 | V0.8.8 · Analyst Thesis Tracker | Hoch | Mittel | Herkunft, Prüfdatum, Gegenbelege und geklärte private Speicherung |
-| 3 | V0.9 · Weekly Investment Review | Hoch | Mittel | Vergleichbare Datenstände und belegte Änderungen je Anlageklasse |
-| 4 | Evidenz je Zielmarkt verbessern, bevor Signale oder Gewichte geändert werden | Hoch | Groß | Zulässige Renditehistorien und nachvollziehbare Erststände |
+| 1 | V0.8.8 · Analyst Thesis Tracker | Hoch | Mittel | Herkunft, Prüfdatum, Gegenbelege und geklärte private Speicherung |
+| 2 | V0.9 · Weekly Investment Review | Hoch | Mittel | Vergleichbare Datenstände und belegte Änderungen je Anlageklasse |
+| 3 | Evidenz je Zielmarkt verbessern, bevor Signale oder Gewichte geändert werden | Hoch | Groß | Zulässige Renditehistorien und nachvollziehbare Erststände |
 
 Theses bleibt bis V0.8.8 deaktiviert. Neue Datenwege werden erst bei belegtem Nutzen für die Entscheidungen geprüft.
+
+## Kalender · offene Abdeckung am 13.12.2026
+
+- [Fed Board und BLS](https://github.com/gitterhub0954/market-terminal/actions/runs/49133162095) blockierten die direkte Prüfung mit HTTP 403. Keine FOMC-Termine ableiten. Ausgewählte US-Veröffentlichungen kommen aus dem eigenen Kalender der New York Fed.
+- [Kalenderabruf](https://github.com/gitterhub0954/market-terminal/actions/runs/49134091459) mit noch fehlendem NY-Fed-Folgemonat. Eurostat liefert ganztägige Einträge. Bis zur Bestätigung der Uhrzeiten nur zukünftige volle Kalendertage anzeigen.
+- Für Unternehmensberichte fehlt ein verifizierter, frei weiterverwendbarer Vorabkalender. SEC-Meldungen belegen keine künftigen Berichtstermine. Keine Schätzung aus Vorjahren.
 
 ## V0.8.4 · Validierung
 
