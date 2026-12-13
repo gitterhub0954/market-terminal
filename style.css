@@ -1833,3 +1833,118 @@ footer {
   .release-controls > div { width: 100%; }
   .release-controls label { flex: 1; }
 }
+
+/* Keep the provider attribution outside the chart's measured height. */
+.panel:has(#rotation-chart), .panel.embed { padding-inline: 8px; }
+.panel .tv-frame { margin-inline: -8px; }
+.tv-frame {
+  --plot-height: clamp(500px, 69dvh, 650px);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--panel);
+}
+.tv-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 3px 4px;
+  font-size: 14px;
+}
+.tv-bar button { min-height: 44px; padding: 6px 12px; }
+.tv-frame .tradingview-widget-container {
+  width: 100% !important;
+  height: calc(var(--plot-height) + 32px) !important;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.tv-frame .tradingview-widget-container__widget,
+.tv-frame .tradingview-widget-container > iframe {
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+}
+.tv-frame iframe {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  border: none;
+}
+.tv-frame .tradingview-widget-copyright {
+  flex: 0 0 32px;
+  line-height: 24px;
+  padding: 4px 0;
+}
+.tv-frame .tv-failed { height: auto !important; }
+.tv-failed .tradingview-widget-container__widget { flex: auto; }
+@media (min-width: 700px) and (max-width: 1370px) and (min-height: 600px) {
+  .tv-frame { --plot-height: clamp(550px, 69dvh, 650px); }
+}
+@media (max-width: 699px) and (orientation: portrait) {
+  .tv-frame { --plot-height: clamp(480px, 64dvh, 610px); }
+}
+@media (orientation: landscape) and (max-height: 599px) {
+  .tv-frame { --plot-height: calc(100dvh - 82px); }
+}
+@media (max-width: 950px) {
+  .tvwrap { margin-inline: -9px; }
+  .panel:has(#rotation-chart), .panel.embed { margin-inline: -9px; padding-inline: 6px; }
+  .panel .tv-frame { margin-inline: -6px; }
+}
+html:has(.tv-expanded) { overflow: hidden; }
+.tv-frame.tv-expanded {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  margin: 0;
+  z-index: 100;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.tv-expanded .tradingview-widget-container { flex: 1 1 0; }
+.tv-expanded .tv-bar { background: var(--bg); }
+
+
+/* Private analyst journal */
+#theses { font-size: 14px; overflow-wrap: anywhere; }
+#theses .brief-head { flex-wrap: wrap; }
+#theses .panel + .panel { margin-top: 10px; }
+#theses button { min-height: 44px; }
+#theses p { margin: 6px 0 12px; }
+.thesis-card > summary { color: var(--blue); }
+.thesis-card > summary span { display: block; margin-top: 6px; color: var(--ink); }
+.thesis-card[open] > summary span { display: none; }
+.thesis-version { border-top: 1px solid var(--line); padding: 12px 0; margin-top: 10px; }
+.thesis-version p { white-space: pre-wrap; }
+.thesis-version small { display: block; margin-top: 4px; }
+.thesis-actions, .thesis-author { display: flex; gap: 8px; align-items: center; }
+.thesis-actions { margin: 14px 0 6px; }
+.thesis-author { margin-top: 5px; }
+.thesis-author button { white-space: nowrap; flex: none; }
+.thesis-history { margin-top: 14px; }
+.thesis-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+#thesis-form .brief-head { margin: 0; }
+#thesis-form label:not([hidden]) {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  margin-top: 12px;
+  color: var(--muted);
+}
+#thesis-form :is(input, textarea, select) {
+  font: inherit;
+  font-size: 16px;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+}
+#thesis-form textarea { resize: vertical; }
+@media (max-width: 720px) {
+  .thesis-pair { grid-template-columns: minmax(0, 1fr); }
+}

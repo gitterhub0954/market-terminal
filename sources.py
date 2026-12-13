@@ -6,7 +6,7 @@ from datetime import UTC, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 from urllib.parse import parse_qs, urlsplit, urlencode
 
-VERSION = "0.8.7"
+VERSION = "0.8.8"
 CHECKED = "2026-12-12"
 CFTC = "https://publicreporting.cftc.gov/resource/gpe5-46if.json"
 ARCHIVE = "https://raw.githubusercontent.com/coinmetrics/data/master/csv/btc.csv"
