@@ -1,5 +1,7 @@
 # Fundamentals · V0.8
 
+> Historischer Entwicklungsstand. Für V0.8.1 gelten die [aktuelle Quellenprüfung](compliance-v081.md) und die [aktuelle Methodik](methods-v081.md).
+
 Die Übersichtszeile trennt historische Bewertung, Gewinnentwicklung und den Vergleich zu zehnjährigen US-Anleihen. Die Datenstände können voneinander abweichen. Die Auswahl im jeweiligen Monitor wechselt zwischen Index, breitem US-Aktienmarkt und Gesamtwirtschaft. Es gibt keinen Gesamtpunktwert und keine kurzfristigen Handelssignale.
 
 ## Quellen, Nutzungsrahmen und Übertragung
@@ -9,7 +11,7 @@ Die Übersichtszeile trennt historische Bewertung, Gewinnentwicklung und den Ver
 | [Robert Shiller](https://www.econ.yale.edu/~shiller/data.htm) · [Datenpaket und Quellenbeschreibung](https://github.com/datasets/s-and-p-500#license) | Monatlich. Der Browser ruft beim Öffnen die CSV von datasets/DataHub ab und berechnet die Kennzahlen vor Ort. Verwendet werden abgeschlossene Monate ab April 1957. | Der Paketbetreuer erklärt ODC-PDDL 1.0 für die Zusammenstellung und weist auf die fehlende explizite Originallizenz hin. Das Repository und der veröffentlichte Build enthalten weder Tabelle noch Kopie des Indexverlaufs. Die Kennzahlen dienen der persönlichen Recherche. Bei Ausfall ist ein erneuter Abruf möglich. |
 | [Aswath Damodaran, NYU Stern](https://pages.stern.nyu.edu/adamodar/New_Home_Page/datahistory.html#rules) · [aktuell](https://pages.stern.nyu.edu/adamodar/New_Home_Page/datacurrent.html) und [Archiv](https://pages.stern.nyu.edu/adamodar/New_Home_Page/dataarchived.html) | Monatliche [implizite Risikoprämie](https://pages.stern.nyu.edu/~adamodar/pc/implprem/ERPbymonth.xlsx), jährliche [KGVs](https://pages.stern.nyu.edu/adamodar/New_Home_Page/datafile/pedata.html), [Margen](https://pages.stern.nyu.edu/adamodar/New_Home_Page/datafile/margin.html) und [Wachstum](https://pages.stern.nyu.edu/adamodar/New_Home_Page/datafile/histgr.html). | Damodaran erlaubt in seinen Usage Rules die Nutzung für Analyse und Bewertung. Angezeigt werden ausgewählte aggregierte Kennzahlen und eigene Ableitungen mit Quellenangabe. Keine vollständigen Dateien, Einzelwerte aus kommerziellen Firmenfeeds oder pauschale Lizenz für deren Weitervertrieb. Methodische Änderungen historischer Dateien sind möglich. |
 | [Philadelphia Fed · SPF](https://www.philadelphiafed.org/surveys-and-data/cprof) · [Dokumentation](https://www.philadelphiafed.org/surveys-and-data/real-time-data-research/survey-of-professional-forecasters) | Quartalsweise eigene Mediane und Änderungen aus Individual CPROF. Der offizielle Kalender liefert die tatsächlichen Veröffentlichungstage. | [Appropriate Use](https://www.philadelphiafed.org/about-us/privacy-notice) umfasst Information, Bildung und Forschung. Nur eigene Auswertungen, keine Einzelantworten, IDs, Dokumente, Logos oder kommerzielle Nutzung. |
-| [BEA · CPATAX via FRED](https://fred.stlouisfed.org/series/CPATAX) · [ALFRED](https://alfred.stlouisfed.org/series?seid=CPATAX) | Quartalswerte, Mrd. USD als saisonbereinigte Jahresrate, ab 2006. Historische Gültigkeitsintervalle nach [FRED-API](https://fred.stlouisfed.org/docs/api/fred/series_observations.html). | Statistische Fakten der US-Bundesbehörde mit Quellenangabe. [FRED-Nutzungsbedingungen](https://fred.stlouisfed.org/legal/) und Rechte der jeweiligen Urheber gelten weiterhin. Das vorhandene Secret bleibt im Build. |
+| BEA via FRED und ALFRED | Historischer V0.8-Abruf von Quartalswerten und Datenständen | Beide Wege sind gesperrt. Die frühere Bewertung der Rechte wurde zurückgezogen. [Bereinigungsplan](cleanup-v081.md) |
 
 ## Methodik
 
@@ -37,7 +39,7 @@ Die Übersichtszeile trennt historische Bewertung, Gewinnentwicklung und den Ver
 | US-Forward-Abstand | 100 / NYU-Mittel der Forward-KGVs minus GS10 des letzten abgeschlossenen Monats vor dem Jahresstichtag. Näherung für den Gesamtmarkt. Der Kehrwert des Mittels ist keine aggregierte Indexgewinnrendite. |
 | Excess CAPE Yield | 100 / CAPE minus angenäherter Realzins. Realzins = GS10 minus geometrisch annualisierte CPI-Inflation der letzten 120 Monate. Keine inflationsindexierte Anleiherendite. |
 
-Nur die erste Zeile beruht auf einer modellbasierten Risikoprämie. Für die monatlichen Vergleiche wird die Zinsreihe im Shiller-Paket genutzt. Die übrigen Terminal-Ansichten verwenden weiterhin DGS10 auf Tagesbasis.
+Nur die erste Zeile beruht auf einer modellbasierten Risikoprämie. Für die monatlichen Vergleiche wird die Zinsreihe im Shiller-Paket genutzt. Die übrigen Terminal-Ansichten verwendeten in V0.8 DGS10 auf Tagesbasis.
 
 ### Sektoren
 
@@ -51,7 +53,7 @@ PEG = TTM-KGV / erwartete jährliche EPS-Wachstumsrate in Prozent für fünf Jah
 
 Als veraltet markiert werden CAPE und ECY nach 90 Tagen, EPS-basierte Werte und SPF nach 150, ERP nach 75 und Jahresdaten nach 400 Tagen. Die Übersicht unterdrückt aktuelle Aussagen bei veralteter Basis. Fehlerhafte Quellen erhalten keine synthetischen Ersatzdaten. Monats- und Quartalswerte sind zeitverzögert. Die Rechenfenster schließen den aktuellen Wert aus, trotzdem können Interpolation und nachträglich revidierte Quelldaten spätere Informationen enthalten. Der Datenbestand ist insgesamt nicht Point-in-Time.
 
-Für die Gewinnkomponente des Market Regime Score fehlen insbesondere zeitlich verlässliche Analystenrevisionen für ein konsistentes Aktienuniversum. Die 20 % bleiben offen. NFCI Credit, 91-Tage-Liquidität und Realzins decken weiterhin höchstens 60 % ab.
+Für die Gewinnkomponente des Market Regime Score fehlen insbesondere zeitlich verlässliche Analystenrevisionen für ein konsistentes Aktienuniversum. Die 20 % bleiben offen. NFCI Credit, 91-Tage-Liquidität und Realzins deckten in V0.8 höchstens 60 % ab. In V0.8.1 bleiben 0 oder 15 %.
 
 ## Weiterhin offen
 

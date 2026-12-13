@@ -1,3 +1,11 @@
 _site/
 __pycache__/
 test-results/
+.observations/
+audit.json
+
+_site_direct/
+docs/v081/*-creditStress.png
+docs/v081/*-momentum.png
+docs/v081/*-fear.png
+docs/v081/*-quality.png

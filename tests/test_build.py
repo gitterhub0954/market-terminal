@@ -4,7 +4,7 @@ import unittest
 from datetime import date, timedelta
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
-import build
+import build, legacy
 
 
 def sample(i, value):
@@ -22,17 +22,17 @@ class Calculations(unittest.TestCase):
             self.assertEqual(params['units'], ['pc1' if yoy else 'lin'])
             return json.dumps({'observations': [sample(i, '1000000') for i in range(31)]
                                + [sample(33, '.'), sample(32, 'NaN'), {'date': 'bad', 'value': '1'}]})
-        with patch.object(build, 'fetch', fake):
-            for name in build.FRED:
-                rows = build.fred(name, 'test')
+        with patch.object(legacy, 'fetch', fake):
+            for name in legacy.FRED:
+                rows = legacy.fred(name, 'test')
                 self.assertEqual(len(rows), 31)
                 self.assertEqual(rows[0]['value'], {'fedassets': 1, 'tga': 1000}.get(name, 1000000))
 
     def test_profit_growth(self):
         # FRED already returns growth rates for pc1, including negative values.
         response = json.dumps({'observations': [sample(i, '-3.25') for i in range(31)]})
-        with patch.object(build, 'fetch', return_value=response) as request:
-            rows = build.fred('profits', 'test')
+        with patch.object(legacy, 'fetch', return_value=response) as request:
+            rows = legacy.fred('profits', 'test')
         params = parse_qs(urlparse(request.call_args.args[0]).query)
         self.assertEqual(params['series_id'], ['CP'])
         self.assertEqual(params['units'], ['pc1'])
@@ -46,16 +46,16 @@ class Calculations(unittest.TestCase):
             value = amounts[params['series_id'][0]]
             return json.dumps({'observations': [sample(i * 7, str(value)) for i in range(31)]})
 
-        with patch.object(build, 'fetch', fake):
-            inputs = [build.fred(name, 'test') for name in ('fedassets', 'tga', 'rrp')]
+        with patch.object(legacy, 'fetch', fake):
+            inputs = [legacy.fred(name, 'test') for name in ('fedassets', 'tga', 'rrp')]
         self.assertEqual([a[-1]['value'] for a in inputs], [7, 600, 100])
         self.assertAlmostEqual(build.liquidity(*inputs)[-1]['value'], 6.3)
 
     def test_bad_api(self):
         for response in ['<html>', '{"observations":[]}', '{}']:
-            with patch.object(build, 'fetch', return_value=response):
+            with patch.object(legacy, 'fetch', return_value=response):
                 with self.assertRaises((KeyError, ValueError)):
-                    build.fred('real', 'test')
+                    legacy.fred('real', 'test')
 
     def test_backward_only(self):
         tga = [sample(2, 600), sample(4, 800)]

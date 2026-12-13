@@ -4,7 +4,7 @@ from functools import partial
 import threading
 from playwright.sync_api import sync_playwright
 
-server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), partial(http.server.SimpleHTTPRequestHandler, directory="_site"))
+server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), partial(http.server.SimpleHTTPRequestHandler, directory="_site_direct"))
 threading.Thread(target=server.serve_forever, daemon=True).start()
 with sync_playwright() as pw:
     browser = pw.chromium.launch()

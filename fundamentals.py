@@ -7,7 +7,6 @@ import time
 from collections import defaultdict
 from datetime import date, datetime, timezone
 from statistics import median
-from urllib.request import urlopen
 
 import openpyxl
 import xlrd
@@ -20,11 +19,7 @@ CALENDAR = SPF + 'spf-release-dates.txt'
 
 
 def download(url):
-    with urlopen(url, timeout=24) as response:
-        payload = response.read(12_000_001)
-    if len(payload) > 12_000_000:
-        raise ValueError('Oversized workbook')
-    return payload
+    raise PermissionError("Legacy workbooks disabled. Offline fixtures only.")
 
 
 def numeric(value):
@@ -291,14 +286,3 @@ def vintages(rows, today):
             continue
         result.append(dict(date=obs.isoformat(), validFrom=start.isoformat(), validTo=end.isoformat(), value=value))
     return sorted(result, key=lambda x:(x['date'],x['validFrom']))
-
-
-def vintage_history(key, today, fetch, sid='CPATAX'):
-    from urllib.parse import urlencode
-    params = urlencode(dict(series_id=sid, api_key=key, file_type='json', output_type=1,
-                            realtime_start='2006-01-01', realtime_end=today.isoformat(),
-                            observation_start='2006-01-01', limit=100000))
-    data = json.loads(fetch('https://api.stlouisfed.org/fred/series/observations?' + params))
-    if len(data['observations']) != data['count']:
-        raise ValueError('Truncated revision history')
-    return vintages(data['observations'], today)

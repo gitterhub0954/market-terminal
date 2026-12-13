@@ -15,8 +15,7 @@
     <script defer src="providers.js"></script>
     <script defer src="proxy.js"></script>
     <script defer src="composite.js"></script>
-    <script defer src="valuation.js"></script>
-    <script defer src="fundamentals.js"></script>
+    <script defer src="quality.js"></script>
     <script defer src="app.js"></script>
   </head>
   <body>
@@ -34,7 +33,7 @@
             />
           </svg>
           <div>
-            <div class="tag">RESEARCH TERMINAL &nbsp; / &nbsp; V0.8</div>
+            <div class="tag">RESEARCH TERMINAL &nbsp; / &nbsp; V0.8.1</div>
             <h1>Market Intelligence</h1>
           </div>
         </div>
@@ -56,12 +55,30 @@
       </header>
       <nav id="nav" aria-label="Bereiche"></nav>
       <div id="status" role="status">Daten werden geladen …</div>
+      <div id="quality-summary"></div>
       <section id="content"></section>
       <footer>
-        V0.8 · Persönliche, nicht kommerzielle Marktanalyse · Keine
+        US Treasury · Nominal- und Realzinskurven. U.S. Bureau of Economic
+        Analysis · NIPA. Eigene Berechnungen ohne Billigung durch die Behörden.
+        <br />© 2026 Federal Reserve Bank of New York. Content from the New
+        York Fed subject to the
+        <a href="https://www.newyorkfed.org/privacy/termsofuse"
+          >Terms of Use at newyorkfed.org</a
+        >.
+        <a href="https://markets.newyorkfed.org/static/docs/markets-api.html"
+          >Effective Federal Funds Rate · Reverse Repo Operations</a
+        >. Eigene Ableitungen ohne Billigung der New York Fed.<br />
+        <details>
+          <summary>Datenschutz und externe Anzeigen</summary>
+          GitHub Pages stellt die Seite bereit. TradingView und Alternative.me
+          erhalten bei eingebundenen Inhalten technische Verbindungsdaten wie
+          die IP-Adresse. Das Terminal erfasst keine persönlichen Finanzdaten
+          und setzt keine eigenen Tracking-Cookies.
+        </details>
+
+        V0.8.1 · Persönliche, nicht kommerzielle Marktanalyse · Keine
         Handelssignale<br />
-        FRED · Federal Reserve Board, Chicago Fed, St. Louis Fed, US Treasury,
-        BEA, BLS, US Department of Labor, EIA. Daten können revidiert werden.<br />
+        CFTC TFF Futures Only. Daten können revidiert werden.<br />
         BTC ·
         <a href="https://github.com/coinmetrics/data">Coin Metrics Community</a>
         ·

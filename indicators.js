@@ -39,7 +39,7 @@ spec.push(
     null,
     "Zinsen",
     "Nominale US-Treasury-Rendite mit konstanter Laufzeit von fünf Jahren.",
-    "DGS5",
+    "BC_5YEAR",
   ],
   [
     "cpaa",
@@ -184,12 +184,47 @@ spec.push(
   ]),
 );
 function newSource(id) {
+  if (["fed", "rrp"].includes(id))
+    return (
+      '<a href="https://markets.newyorkfed.org/static/docs/markets-api.html">New York Fed · ' +
+      (id === "fed"
+        ? "Effective Federal Funds Rate"
+        : "Reverse Repo Operations · Overnight") +
+      "</a>"
+    );
+  if (
+    [
+      "curve",
+      "be5",
+      "be10",
+      "ratevol",
+      "rateBasket",
+      "us2",
+      "us5",
+      "us10",
+      "us30",
+      "real",
+      "real5",
+    ].includes(id)
+  )
+    return (
+      '<a href="https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve">US Treasury · Par Yield Curves</a> · ' +
+      ({
+        curve: "BC_10YEAR − BC_2YEAR",
+        be5: "BC_5YEAR − TC_5YEAR",
+        be10: "BC_10YEAR − TC_10YEAR",
+        ratevol: "Volatilität BC_10YEAR",
+        rateBasket: "Volatilität 2/5/10/30 Jahre",
+      }[id] || find(id)[7])
+    );
+  if (["pce", "profits", "adjusted", "adjustedGrowth"].includes(id))
+    return (
+      '<a href="https://www.bea.gov/open-data">BEA · NIPA</a> · ' +
+      (find(id)[7] || "A551RC") +
+      " · revidierbar, eigene Aufbereitung"
+    );
   if (cotCodes[id])
     return `<a href="https://publicreporting.cftc.gov/d/gpe5-46if">CFTC · TFF Futures Only</a> · ${cotCodes[id]} · Positionsstichtag, Veröffentlichung später. Ausfälle bleiben Lücken.`;
-  if (id === "cpRisk")
-    return "Federal Reserve Board via FRED · RIFSPPNA2P2D30NB und DCPN30";
-  if (id === "rateBasket")
-    return "Federal Reserve Board via FRED · DGS2, DGS5, DGS10 und DGS30";
 }
 function sectorGrid() {
   const ids = Object.keys(sectors);
@@ -205,3 +240,83 @@ function sectorGrid() {
   ids.sort((a, b) => score(b) - score(a));
   return `<h2>Sektorrotation · CFTC-Proxy</h2><p class="muted">Veränderung der Positionierung über vier Wochen, keine Renditen. ${latest ? latest + " · " + recent.filter((r) => r.date === latest).length + "/7 Sektoren mit gleichem Stichtag. Abweichende Stände folgen am Ende." : "Keine Daten."}</p>${grid(ids.map(find))}`;
 }
+
+cotCodes.spFunds = "13874A";
+spec.push(
+  [
+    "spFunds",
+    "Leveraged Funds · S&P 500",
+    "Internals",
+    "%",
+    null,
+    "CFTC",
+    netText,
+  ],
+  [
+    "real5",
+    "US Realzins 5Y",
+    "Macro",
+    "%",
+    null,
+    "Zinsen",
+    "Inflationsindexierte US-Staatsanleihen, fünf Jahre konstante Laufzeit.",
+    "TC_5YEAR",
+  ],
+  [
+    "tight",
+    "Straffere Kreditstandards",
+    "Credit",
+    "%",
+    null,
+    "SLOOS",
+    "Nettoprozent der US-Banken mit strengeren Standards für Unternehmenskredite an mittlere und große Firmen. Negative Werte zeigen Lockerungen.",
+    "DRTSCILM",
+  ],
+  [
+    "late",
+    "Zahlungsverzug · Geschäftskredite",
+    "Credit",
+    "%",
+    null,
+    "Banken",
+    "Anteil überfälliger Geschäftskredite aller US-Geschäftsbanken. Saisonbereinigt.",
+    "DRBLACBS",
+  ],
+  [
+    "adjusted",
+    "Nachsteuergewinne mit IVA und CCAdj",
+    "Fundamentals",
+    "Mrd. USD",
+    null,
+    "BEA",
+    "US-Unternehmensgewinne nach Steuern mit Vorratsbewertungs- und Kapitalverzehranpassung. Saisonbereinigte Jahresrate.",
+    "A551RC",
+  ],
+  [
+    "adjustedGrowth",
+    "Gewinnwachstum mit Anpassungen",
+    "Fundamentals",
+    "%",
+    null,
+    "BEA",
+    "A551RC im Vergleich zum Vorjahresquartal, aktueller Datenstand.",
+  ],
+  [
+    "fear",
+    "Risk Appetite – Futures Positioning",
+    "Internals",
+    "Punkte",
+    null,
+    "Experiment",
+    "Risikobereitschaft aus zwei CFTC-Märkten.",
+  ],
+  [
+    "creditStress",
+    "Credit Stress Composite · Struktureller Kreditstress (quartalsweise)",
+    "Credit",
+    "Punkte",
+    null,
+    "Experiment",
+    "Quartalsindikator für strukturellen Kreditstress. Keine kurzfristige Marktstressmessung.",
+  ],
+);

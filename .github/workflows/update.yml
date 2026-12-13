@@ -16,31 +16,6 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  source-review:
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - run: python3 -m pip install -r requirements-fundamentals.txt
-      - run: python3 -m tests.sources_live
-      - run: python3 -m tests.fundamental_sources
-
-  fred-metadata:
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - name: Review FRED titles, units and frequencies
-        env:
-          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
-        run: python3 -m tests.fred_metadata
-
   test:
     runs-on: ubuntu-latest
     container: mcr.microsoft.com/playwright/python:v1.56.0-noble
@@ -61,7 +36,6 @@ jobs:
           retention-days: 5
 
   build:
-    needs: test
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     container: mcr.microsoft.com/playwright/python:v1.56.0-noble
@@ -71,11 +45,9 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -m pip install playwright==1.56.0 -r requirements-fundamentals.txt
-      - name: Fetch core series, CFTC and fundamentals
-        env:
-          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+      - name: Read registered direct sources and validate lineage
         run: python3 build.py
-      - name: Test generated snapshot and live Shiller package (widgets simulated)
+      - name: Test real snapshot in Chromium and WebKit with external embeds isolated
         run: |
           python3 tests/browser.py --built
       - name: Live diagnostics for optional external widgets
@@ -90,10 +62,10 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:
-          path: _site
+          path: _site_direct
 
   deploy:
-    needs: build
+    needs: [test, build]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     permissions:
       contents: read
