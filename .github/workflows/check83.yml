@@ -5,40 +5,24 @@ on:
 permissions:
   contents: read
 jobs:
-  rights:
+  macro:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - run: |
-          pip install xlrd==2.0.2
+          pip install -r requirements-fundamentals.txt
           python3 - <<'PY'
-          import urllib.request as u, re, html, time, urllib.error, json
-          class Strict(u.HTTPRedirectHandler):
-           def redirect_request(self,*a):return None
-          def get(host,path,head=False):
-           time.sleep(1.05)
-           try:
-            with u.build_opener(Strict).open(u.Request('https://'+host+path,method='HEAD' if head else 'GET'),timeout=15) as f:
-             pass
-             return f.read() if path.endswith('.xls') else f.read().decode(errors='replace')
-           except Exception as e:
-            return 'HTTP'+str(getattr(e,'code',type(e).__name__))
-            return ''
-          def terms(host,path,regex):
-           s=get(host,path)
-           t=' '.join(html.unescape(re.sub('<[^>]*>',' ',re.sub('(?is)<(script|style).*?</\\1>','',s))).split())
-           print('::notice::',path,t[:65],' / '.join(m.group() for m in re.finditer('(?i).{0,55}(?:'+regex+').{0,165}',t))[:2400])
-          import xlrd
-          def sheet(issue,n):
-           k='ECONI-'+issue
-           raw=get('www.govinfo.gov',f'/content/pkg/{k}/xls/{k}-Pg{n}.xls')
-           if type(raw)!=bytes or not raw.startswith(b'\xd0\xcf'):print('::notice::',issue,n,str(raw)[:46]);return
-           return xlrd.open_workbook(file_contents=raw).sheet_by_index(0)
-          for n in [11,14,15,26]:
-           s=sheet('2026-11',n)
-           if s:print('::notice::',n,[(i,str(s.cell_value(i,0))[:18],s.cell_type(i,1)) for i in range(13,29)],s.cell_value(s.nrows-1,0)[:120])
-          for issue in ['2025-12','2024-12','2023-12','2021-12','2020-12']:
-           s=sheet(issue,11)
-           if s:print('::notice::',issue,s.ncols,[(i,str(s.cell_value(i,0))[:18],s.cell_type(i,7)) for i in range(13,28)],s.cell_value(s.nrows-1,0)[:120])
-          print('::notice::',[(p,get('www.newyorkfed.org',p,True)) for p in ['/markets/standing-repo-facility','/markets/soma-holdings']])
+          import build, sources, economic_tables as et
+          print("::notice::" + sources.NY_NOTICE)
+          print("::notice::GPO Economic Indicators, CEA / JEC. BLS and Board of Governors. BEA NIPA. Own calculations.")
+          for j in [*sources.TABLES, "sofr", "monthly"]:
+              try:
+                  rows = (et.series(build.fetch, j, build.TODAY) if j in sources.TABLES else
+                          build.secured() if j == "sofr" else build.nipa(j))
+                  print("::notice::",j,[(k,len(v),v[0]['date'],v[-1]['date'],v[-1]['value']) for k,v in rows.items()])
+              except Exception as e:
+                  print("::warning::", j,type(e).__name__,str(e)[:80],str(e.__cause__)[:80])
           PY

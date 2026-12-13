@@ -163,3 +163,30 @@ def four_weeks(rows, today):
         for d, v in values.items()
         if d - timedelta(weeks=4) in values
     ]
+
+def macro(name, inputs, today):
+    first = inputs[0]
+    if name.startswith("u3"):
+        return labour(first, today)[name]
+    if name in ("funding", "dispersion"):
+        # Percent per annum to basis points, only dates on both calendars.
+        a, b = [{r["date"]: r["value"] for r in validate(x, today)} for x in inputs]
+        return [dict(date=d, value=round(100 * (v - b[d]), 8))
+                for d, v in a.items() if d in b]
+    if name in ("m2Real", "m2RealYoY"):
+        real = deflate(*inputs, today)
+        return real if name == "m2Real" or not real else trailing(real, 12, today)
+    if name == "payGain":
+        return monthly(first, today, lambda g: g(0) - g(1) if g(1) is not None else None)
+    if name == "payMomentum":
+        def momentum(g):
+            if None not in [g(i) for i in range(7)]:
+                return ((g(0) - g(3)) - (g(3) - g(6))) / 3
+        return monthly(first, today, momentum)
+    if name == "m2Accel":
+        yoy = trailing(first, 12, today)
+        return monthly(yoy, today, lambda g: g(0) - g(3) if g(3) is not None else None) if yoy else []
+    periods = {"pay1": 1, "pay3": 3, "pay12": 12, "wageYoY": 12,
+               "m2YoY": 12, "m2a3": 3, "m2a6": 6}
+    return trailing(first, periods[name], today, annualized=name in ("m2a3", "m2a6"))
+
