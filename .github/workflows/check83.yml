@@ -34,11 +34,11 @@ jobs:
            raw=get('www.govinfo.gov',f'/content/pkg/{k}/xls/{k}-Pg{n}.xls')
            if type(raw)!=bytes or not raw.startswith(b'\xd0\xcf'):print('::notice::',issue,n,str(raw)[:46]);return
            return xlrd.open_workbook(file_contents=raw).sheet_by_index(0)
-          for n in [11,14,15,26,29,30]:
-           s=sheet('2026-10',n)
-           if s:
-            print('::notice::',n,' / '.join(str(i)+' '+str([(j,' '.join(str(x).split())) for j,x in enumerate(s.row_values(i)) if x and type(x)==str]) for i in [*range(5),*range(s.nrows-4,s.nrows)])[:1330], 'periods',[(i,str(s.cell_value(i,0)).strip()[:18],s.cell_type(i,1)) for i in range(13,s.nrows-3)])
-          for issue in ['2026-12','2026-11','2020-12','2022-12']:
-           s=sheet(issue,26)
-           if s:print('::notice::',issue,s.nrows,s.ncols,[(j,str(x)[:67]) for i in range(5) for j,x in enumerate(s.row_values(i)) if x and type(x)==str],[(i,str(s.cell_value(i,0)).strip()[:18]) for i in range(12,s.nrows-3)])
+          for n in [11,14,15,26]:
+           s=sheet('2026-11',n)
+           if s:print('::notice::',n,[(i,str(s.cell_value(i,0))[:18],s.cell_type(i,1)) for i in range(13,29)],s.cell_value(s.nrows-1,0)[:120])
+          for issue in ['2025-12','2024-12','2023-12','2021-12','2020-12']:
+           s=sheet(issue,11)
+           if s:print('::notice::',issue,s.ncols,[(i,str(s.cell_value(i,0))[:18],s.cell_type(i,7)) for i in range(13,28)],s.cell_value(s.nrows-1,0)[:120])
+          print('::notice::',[(p,get('www.newyorkfed.org',p,True)) for p in ['/markets/standing-repo-facility','/markets/soma-holdings']])
           PY
