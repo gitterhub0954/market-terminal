@@ -424,8 +424,8 @@ cfd_X25/JPY,RESTRICTED,2024-09-16,2025-12-22,330,B,index points (JPY settlement)
 cfd_X26/JPY,RESTRICTED,2025-09-15,2026-12-11,324,B,index points (JPY settlement),3,2026-12-14,,"TFX-Handelstag JST, Folgetag, Reset",kein Erststand belegt,2025-01-01 2026-01-01
 cfd_X27/JPY,RESTRICTED,2026-09-14,2026-12-11,65,B,index points (JPY settlement),3,2026-12-14,,"TFX-Handelstag JST, Folgetag, Reset",kein Erststand belegt,2026-01-01
 cfd_XIN/JPY,RESTRICTED,2010-11-22,2015-11-27,1307,B,index points (JPY settlement),4035,2026-12-14,,"TFX-Handelstag JST, Folgetag, Reset",kein Erststand belegt,2010-01-01 2011-01-01 2012-01-01 2013-01-01 2014-01-01 2015-01-01 2016-01-01 2017-01-01 2018-01-01 2019-01-01 2020-01-01 2021-01-01
-claims,APPROVED,2000-01-01,2026-12-05,1406,W,Number,9,2026-12-14,2026-12-10,"Sa → Do, Folgeanträge weitere Woche, Saisonrevision",kein Erststand belegt,
-claims4,APPROVED,2000-01-22,2026-12-05,1403,W,claims,9,2026-12-14,,"Sa → Do, Folgeanträge weitere Woche, Saisonrevision",kein Erststand belegt,
+claims,RESTRICTED,2000-01-01,2026-12-05,1406,W,Number,9,2026-12-14,2026-12-10,"Sa → Do, Folgeanträge weitere Woche, Saisonrevision",kein Erststand belegt,
+claims4,RESTRICTED,2000-01-22,2026-12-05,1403,W,claims,9,2026-12-14,,"Sa → Do, Folgeanträge weitere Woche, Saisonrevision",kein Erststand belegt,
 cmapi_CapMVRVCur,RESTRICTED,2026-05-24,2026-12-13,204,D,x,1,2026-12-14,,UTC abgeschlossene Tage,kein Erststand belegt,
 cmapi_CapMrktCurUSD,RESTRICTED,2026-05-24,2026-12-13,204,D,USD,1,2026-12-14,,UTC abgeschlossene Tage,kein Erststand belegt,
 cmapi_PriceUSD,RESTRICTED,2026-05-24,2026-12-13,204,D,USD/BTC,1,2026-12-14,,UTC abgeschlossene Tage,kein Erststand belegt,
@@ -480,8 +480,8 @@ coinbase / BTC Funding,LEGALLY_UNCLEAR,,,,,,,,,offen,offen,
 coinbase / BTC OHLCV,LEGALLY_UNCLEAR,,,,,,,,,offen,offen,
 coinbase / BTC OI,LEGALLY_UNCLEAR,,,,,,,,,offen,offen,
 confidence / Smart Dumb Money,LEGALLY_UNCLEAR,,,,,,,,,offen,offen,
-continued,APPROVED,2000-01-01,2026-11-28,1405,W,Number,16,2026-12-14,2026-12-10,"Sa → Do, Folgeanträge weitere Woche, Saisonrevision",kein Erststand belegt,
-continued4,APPROVED,2000-01-22,2026-11-28,1402,W,claims,16,2026-12-14,,"Sa → Do, Folgeanträge weitere Woche, Saisonrevision",kein Erststand belegt,
+continued,RESTRICTED,2000-01-01,2026-11-28,1405,W,Number,16,2026-12-14,2026-12-10,"Sa → Do, Folgeanträge weitere Woche, Saisonrevision",kein Erststand belegt,
+continued4,RESTRICTED,2000-01-22,2026-11-28,1402,W,claims,16,2026-12-14,,"Sa → Do, Folgeanträge weitere Woche, Saisonrevision",kein Erststand belegt,
 cotGap,APPROVED,2020-03-31,2026-12-08,350,W,rank points,6,2026-12-14,,"i.d.R. Di → Fr, Verschiebungen und Klassifikation",kein Erststand belegt,
 cotManagers,APPROVED,2015-06-16,2026-12-08,600,W,%,6,2026-12-14,,"i.d.R. Di → Fr, Verschiebungen und Klassifikation",kein Erststand belegt,
 cotSmall,APPROVED,2015-06-16,2026-12-08,600,W,%,6,2026-12-14,,"i.d.R. Di → Fr, Verschiebungen und Klassifikation",kein Erststand belegt,

@@ -10,8 +10,8 @@
 
 | Status | Reihen und Felder | Alle Einträge | Entscheidung |
 |---|---:|---:|---|
-| APPROVED | 218 | 218 | Bezugsweg und technische Prüfung für den genannten Umfang bestätigt |
-| RESTRICTED | 316 | 324 | Unter Quellen-, Lizenz-, Historien- oder Qualitätsauflagen nutzbar |
+| APPROVED | 214 | 214 | Bezugsweg und technische Prüfung für den genannten Umfang bestätigt |
+| RESTRICTED | 320 | 328 | Unter Quellen-, Lizenz-, Historien- oder Qualitätsauflagen nutzbar |
 | TECHNICALLY_BLOCKED | 0 | 3 | Unvollständiger NY-Kalenderabruf ohne bestätigten Termin der jeweiligen Kategorie |
 | LEGALLY_UNCLEAR | 166 | 166 | Konkreter Nutzungsnachweis fehlt, kein Datenversuch |
 | UNAVAILABLE | 35 | 42 | Keine geeignete Route, ausdrückliche Sperre oder leeres Ergebnis im Prüffenster |
@@ -105,3 +105,9 @@ Im Repository-Stamm liest `python3 -B research/data-audit/read_run.py 4926477211
 - Einige Vorprüfungen beschränken sich auf den dokumentierten Nutzungsumfang und Hinweise auf Drittmaterial. Wo keine eindeutige Erlaubnis vorlag, endete die Prüfung vor dem Datenabruf. Insbesondere externe Börsen, Prognosearchive und Fondsveröffentlichungen sind damit nicht abschließend über sämtliche möglichen Anbieter bewertet.
 
 Mit `python3 -B research/data-audit/verify.py` lassen sich Vollständigkeit des Bestands, Schlüssel, Status, lokale Links und die Trennung gesperrter Wege prüfen. `--github` vergleicht zusätzlich Zeitgrenzen, Stichprobengrößen, Frequenzen, Einheiten und Qualitätsmerkmale mit den verlinkten GitHub-Checks. Es werden dabei keine Marktquellen kontaktiert.
+
+## Wiederholbarkeit
+
+Die [erste Wiederholung](https://github.com/gitterhub0954/market-terminal/actions/runs/49266220396/attempts/1) erfasste drei Bereiche erfolgreich. Bei der BIS trat beim EER-Download nach rund 32 Sekunden ein Timeout auf. Der [gezielt wiederholte BIS-Job](https://github.com/gitterhub0954/market-terminal/actions/runs/49266220396/attempts/2) lieferte alle 108 Befunde. Die Spalten `recheck` und `recheck_note` des Qualitätsberichts beziehen sich auf diese Wiederholung. Bei 569 von 573 Objekten stimmten die Reihenmetadaten überein. Das ist kein Vergleich einzelner Kurse oder Datenrevisionen.
+
+**Ausnahme DOL** · Der ETA-Abruf lieferte in der Basismessung 517.726 Bytes, in der Wiederholung trotz HTTP 200 nur 127 Bytes und keine verwendbare Historie. Die zugelassene PDF-Quelle lieferte unverändert 540.169 Bytes. Erst- und Folgeanträge fielen von 1.406 bzw. 1.405 auf jeweils drei Beobachtungen ab 21. bzw. 14.11.2026. Die Vierwochenmittel fielen von 1.403 bzw. 1.402 auf null. Die Basismessung bleibt in der Abdeckung erhalten. Der Status aller vier Reihen ist aufgrund der unzuverlässigen historischen Verfügbarkeit RESTRICTED. Keine Fortschreibung und keine Rekonstruktion aus älteren Veröffentlichungen. Auch bei grünen Jobstatus bleiben Einzelbefunde maßgebend.
