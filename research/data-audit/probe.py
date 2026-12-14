@@ -1,82 +1,61 @@
-"""Document discovery only. No market data downloads or captures."""
-import re, io, html, time, urllib.request as ur
-from urllib.parse import urljoin
-from pypdf import PdfReader
-
-import atexit
-items=[]
-@atexit.register
-def flush():
- for i in range(0,len(items),5):print("::notice::"+"@@@".join(items[i:i+5]),flush=True)
-def notice(*args):
- items.append(" ".join(map(str,args)).replace("%","%25").replace("\n"," "))
-def get(k,u,p="",links="",n=6,width=195):
- try:
-  time.sleep(1)
-  with ur.urlopen(u,timeout=12) as res:
-   body=res.read(10000000)
-   url=res.url
-   if body.startswith(b"%PDF"):
-    t=" ".join(page.extract_text() for page in PdfReader(io.BytesIO(body)).pages)
-   else:t=body.decode("utf8","ignore")
-  s=" ".join(html.unescape(re.sub("<[^>]+>"," ",re.sub(r"(?is)<(script|style).*?</\1>"," ",t))).split())
-  snippets=[]
-  if p:
-   end=0
-   for m in re.finditer(p,s,re.I):
-    if m.start()>=end:
-     end=m.start()+width
-     snippets.append(s[max(0,m.start()-65):end])
-     if len(snippets)>=n:break
-  refs=re.findall(r'''(?i)href=["']([^"']+)''',t)
-  notice(k,url,len(s),s[:56],snippets,list(dict.fromkeys(x for x in refs if links and re.search(links,x,re.I)))[:28])
- except Exception as exc: notice(k,type(exc).__name__,getattr(exc,"code",""))
-POL=r"distribut|automat|permission|reproduc|third.party|re-use|reuse|licens|commercial|data rights"
-def check(line):
- k,u=line.split()
- get(k,u,POL,r"legal|polic|licen|reuse|copyright|disclaim|terms|/api/",7,175)
+"""Check policy markers and known header labels. Never emit response text."""
+from urllib import request as ur
+from urllib.error import HTTPError
+import time, csv, io, re, html, json
 from concurrent.futures import ThreadPoolExecutor
-pool=ThreadPoolExecutor(4)
-fs=[pool.submit(check,line) for line in """BIS https://www.bis.org/terms_conditions.htm
-BISdata https://data.bis.org/terms
-BISdocs https://stats.bis.org/api-doc/v1/
-ECB https://data.ecb.europa.eu/help/disclaimer
-ECBL https://www.ecb.europa.eu/services/disclaimer/html/index.en.html
-EUB https://ec.europa.eu/eurostat/help/copyright-notice
-BOJ https://www.boj.or.jp/en/about/services_rel/poricies.htm
-BOJterms https://www.boj.or.jp/en/about/services_rel/index.htm
-WB https://www.worldbank.org/en/about/legal/terms-of-use-for-datasets
-IMF https://www.imf.org/en/about/copyright-and-terms
-EC https://commission.europa.eu/legal-notice_en
-Census https://www.census.gov/about/policies/citation.html
-OECD https://www.oecd.org/en/about/terms-conditions.html
-ATL https://www.atlantafed.org/policies
-NY https://www.newyorkfed.org/privacy/termsofuse
-CM https://raw.githubusercontent.com/coinmetrics/data/master/README.md
-DB https://www.bundesbank.de/en/service/legal-notice
-BoE https://www.bankofengland.co.uk/legal
-Boc https://www.bankofcanada.ca/terms/
-BocAPI https://www.bankofcanada.ca/valet/docs
-Binance https://github.com/binance/binance-public-data/blob/master/LICENSE
-Kraken https://www.kraken.com/legal
-Nasdaq https://indexes.nasdaqomx.com/Home/TermsOfUse
-CME https://www.cmegroup.com/market-data/distributor.html
-Nikkei https://indexes.nikkei.co.jp/en/nkave/terms-of-use""".splitlines()]
-
-POL=r"distribut|automat|permission|reproduc|third.party|re-use|reuse|licens|commercial|restrictions|copyright|scrap|robot|retriev|prohibit"
+from html.parser import HTMLParser
+import warnings
+warnings.filterwarnings("ignore")
+class Stop(ur.HTTPRedirectHandler):
+    def redirect_request(self,*args):raise PermissionError
+def fetch(url):
+    time.sleep(1.05)
+    with ur.build_opener(Stop).open(url, timeout=16) as r:
+        return r.read(6000000)
+def check(pair):
+    key,url=pair
+    try:
+        raw=fetch(url)
+        content=raw.decode("utf8","ignore")
+        text=" ".join(html.unescape(re.sub("<[^>]+>"," ",re.sub(r"(?is)<(script|style).*?</\1>"," ",content))).split()).lower()
+        if key.startswith("schema"):
+            lines=list(csv.reader(io.StringIO(raw.decode("cp932","ignore"))))
+            # Only column metadata. Non-header cells mapped to fixed type codes.
+            header="open|high|low|close|closing|open interest|volume|settle|date|trading|currency|index|price|rate|margin|contract|interest|month|strike|swap|dividend|product|symbol|day|bid|offer|last|change|futures|始値|高値|安値|終値|建玉|取引|売買|清算|金利|配当|銘柄|帳入|出来高|通貨|限月|スワップ"
+            def token(s):
+                if not s:return "_"
+                if re.fullmatch(r"[+0-9,.\s-]+",s):return "#"
+                return "+".join(dict.fromkeys(re.findall(header,s.lower()))) or "s"
+            rows=list(dict.fromkeys(" ".join(map(token,r[:40])) for r in lines))
+            return key,len(lines),rows[:6],[word for word in symbols if word in text.upper() or word in raw.decode("cp932","ignore").upper()]
+        tags=[x for x in phrases if x in text]
+        if key.startswith("TFX"):
+            tags+=list(dict.fromkeys(re.findall(r'(?:action|src|href)="([/\w.:-]+(?:\.js|\.cgi|\.php|\.zip|\.csv|\.xls))"',content,re.I)))[:42]
+            tags+=[x for x in symbols if x in text.upper()]
+        return key,200,tags
+    except Exception as e:return key,getattr(e,"code",type(e).__name__)
+symbols="NKY|NIKKEI|日経|NASDAQ|ナスダック|NDX|SPX|S&P|GOLD|SILVER|OIL|金ETF|銀ETF|原油|ETF|TONA|TIBOR|EUROYEN|JPY|USD|EUR|AUD|GBP|CAD|MXN|DOW|DAX|FTSE|RUSSELL|日経225|NYダウ|金利|プラチナ".split("|")
+phrases="""no restrictions|restrictions or fees|does not impose|held by the tokyo financial exchange|permission|copyright|not be reproduced|third party|third parties|third-party|commercial|free use|freely used|source is acknowledged|shall be cited|modifications|changed|reuse|re-use|public domain|license|licence|non-commercial|automated|systematic|rights reserved|without charge|derivative works|processing|aggregate|redistribute|distribute|disseminate|open data|open license|attribution|statistics|share price|csv|access to data|publicly available|intellectual property|prior written|fees|free of charge|personal use|cc by|creative commons|data portal|download|not apply|restrictions|users may|financial markets|data api|contracts|monthly|annual|2010|reset|dividend|financing|settlement|interest amount|expiry|rollover|trading hours|option|adjustment|margin|historical data|swap points|no warranty|no guarantee|prices|permissible use|open interest|paid services|data providers|written permission|commercial or non-commercial|next business day|trading volume|allow:/""".split("|")
+def batch(urls):
+    with ThreadPoolExecutor(4) as pool:
+        out=list(pool.map(check,urls.items()))
+    for i in range(0,len(out),4):print("::notice::DOC "+json.dumps(out[i:i+4]))
 base="https://www.tfx.co.jp"
-get("TFXnote",base+"/en/historical/","restrictions|research|free",r"guide|spec|manual|pdf",2,620)
-for slug in ("cfd","fx","futures"):
- get(slug,base+"/en/historical/"+slug+"/",r"interest rate|files|historical|data format|series|reset|settlement|download|Nikkei|NASDAQ|Tokyo|daily|2010|oil","csv|xls|download|pdf|data|spec|format|click|product",9,130)
-get("TFXsite",base+"/en/sitepolicy.html",POL,"terms|marketdata")
-get("TFXdisc",base+"/en/disclaimer/",POL,"terms|marketdata",9,280)
-get("TFXrobots",base+"/robots.txt",r"Disallow|User-agent","",2,420)
-get("TFXprod",base+"/en/",r"specification|equity index","product|click|trading|spec|rule")
-get("TFXmkt",base+"/en/wholesale/marketdata/",POL+"|historical","terms|historical",5)
-get("FRTIB","https://www.frtib.gov/","data plan|data inventory|disclaimer|copyright","terms|data|privacy|legal|copy")
-get("FRTIBpolicy","https://www.frtib.gov/privacy/",POL,"terms|data|privacy|legal|copy")
-get("TAIspec","https://openapi.taifex.com.tw/v1/swagger.json","termsOfService|license|使用條款","",2,180)
-get("TAIwebsite","https://www.taifex.com.tw/enl/eng1/engHome",r"disclaimer|copyright","terms|use|policy|eng[0-9]/(dis|copy|data|S.P|Nas)|legal|openData")
-get("NQpolicy","https://www.nasdaqtrader.com/Trader.aspx?id=marketdatapolicies",POL,"policy|licen")
+if __name__=="__main__":
+    batch(dict(TFXdb=base+"/en/historical/",TFXpolicy=base+"/en/disclaimer/",TFXbot=base+"/robots.txt",TFXmarket=base+"/en/wholesale/marketdata/",TFXcfd=base+"/en/historical/cfd/",TFXfx=base+"/en/historical/fx/",TFXf=base+"/en/historical/futures/",
+    TFXspec="https://www.clickkabu365.jp/en/market.html",TFXfxspec="https://www.click365.jp/en/market.html",TFXtona=base+"/en/wholesale/products/tona.html",
+    ECB="https://www.ecb.europa.eu/services/disclaimer/html/index.en.html",
+    ECBdata="https://data.ecb.europa.eu/help/data-portal-api",
+    EC="https://commission.europa.eu/legal-notice_en",
+    Eurostat="https://ec.europa.eu/eurostat/help/copyright-notice",
+    BIS="https://www.bis.org/about/terms-conditions",BISstats="https://www.bis.org/statistics/terms.htm",
+    Census="https://www.census.gov/about/policies/citation.html", ATL="https://www.atlantafed.org/policies",
+    BoJ="https://www.boj.or.jp/en/about/services_rel/terms.htm",BoJpolicy="https://www.boj.or.jp/en/about/copyright.htm",
+    FRTIB="https://www.frtib.gov/data/",NY="https://www.newyorkfed.org/privacy/termsofuse",
+    Canada="https://www.bankofcanada.ca/terms/",CM="https://raw.githubusercontent.com/coinmetrics/data/master/README.md",
+    IMF="https://www.imf.org/en/about/copyright-and-terms",
+    WB="https://datacatalog.worldbank.org/public-licenses",OGL="https://data.gov.tw/en/open-government-data-license"))
+    # Only the exchange's own daily reports covered by TFX DB. No tick feeds.
+    for name,file in [("cfd","/kawase/document/PRT-010-CSV-015-20261211.CSV"),("fx","/kawase/document/PRT-010-CSV-003-20261211.CSV"),("f","/publication/document/daily_statis_20261211.csv")]:
+        print("::notice::DOC "+json.dumps([check(("schema"+name,base+file))]))
 
-pool.shutdown()
