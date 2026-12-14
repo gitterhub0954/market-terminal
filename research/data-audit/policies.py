@@ -12,19 +12,21 @@ def check(item):
         time.sleep(1.3)
         with ur.urlopen(u,timeout=13) as r:
             h=r.read(3800000).decode('utf8','ignore')
-        s=" ".join(html.unescape(re.sub("<[^>]+>"," ",re.sub(r"(?is)<(script|style).*?</\1>"," ",h)))).lower().split()
+        s=(html.unescape(re.sub("<[^>]+>"," ",re.sub(r"(?is)<(script|style).*?</\1>"," ",h)))).lower().split()
         text=" ".join(s)
         marks=[x for x in ["creative commons","reproduce","reproduction","redistribute","redistribution","commercial","bulk","written permission","prior written","data providers","rights reserved","market data","third party","third-party","about bis statistics","authorisation","personal use","terms of use","license","licence","noncommercial","cc by","prohibited","attribution","copyright","api key"] if x in text]
         if k.startswith("bis"):
-            links=re.findall(r'href="([/a-zA-Z_.-]*(?:terms|about|copyright)[/a-zA-Z_.-]*)"',h)
+            links=re.findall(r'href="([/a-zA-Z_.-]*(?:terms|about_bis|copyright|about-stat)[/a-zA-Z_.-]*)"',h)
             marks+=sorted(set(links))[:12]
-            if "statistics" in text and k!="bis4":
+            if "statistics" in text :
                 for m in re.finditer("copyright|terms and conditions|reproduce|permission|commercial",text):
                     frag=re.sub("[^a-z .,-]"," ",text[max(m.start()-42,0):m.end()+185])
                     if "statistic" in frag:marks.append(frag)
                     if len(marks)>19:break
         return k,marks
     except Exception as e:return k,getattr(e,"code",type(e).__name__)
+policies={k:v for k,v in policies.items() if k in ["spdr","jpx","eia","binance","can","bis4"]}
+policies.update(bisstats="https://www.bis.org/statistics/index.htm",bisstats2="https://data.bis.org/terms",bisstats3="https://www.bis.org/statistics/about")
 with ThreadPoolExecutor(4) as pool:
     items=list(pool.map(check,policies.items()))
     for i in range(0,len(items),3):print("::notice::Rights",items[i:i+3])
