@@ -55,6 +55,8 @@ def parse(body,kind,available,start,end,series):
         if len(row)!=len(head):skipped+=1;continue
         if ir:
             key=next((k for k,s in rates.items() if row[0]==s),None)
+            if not key and "オプション" in row[0] and ("Euroyen" in row[1] or "TONA" in row[1]):
+                key=("Euroyen" if "Euroyen" in row[1] else "3m")+"_opt"+("_block" if "ブロック" in row[0] else "")
         elif kind=="fx":key=row[0]
         else:
             title=row[1].lower().replace(" ","")
@@ -89,7 +91,7 @@ def inspect(key,kind,panels,windows):
             if None not in (o,h,l,c):
                 count["bars"]+=1
                 if not l<=min(o,c)<=max(o,c)<=h:count["ohlc_bad"]+=1
-            values.append((stamp,vals[columns.index("day_settlement_price")]))
+            values.append((stamp,vals[columns.index("trading_volume" if key.endswith("_block") else "day_settlement_price")]))
         metric("temp",values,"B","",(-1000,1000) if ir else (0,1e8))
         r=results.pop("temp")
         for field in ("dup","gaps","invalid","flags","bad","n","null"):
@@ -99,7 +101,7 @@ def inspect(key,kind,panels,windows):
             count["last"]=max(count.get("last",r["last"]),r["last"])
             count["age"]=(today-date.fromisoformat(count["last"])).days
             count["maxgap"]=max(count["maxgap"],r.get("maxgap",0))
-    unit="price points" if ir else "quote/base" if kind=="fx" else "JPY ETF" if key[0] in "GVPC" else "index points (JPY settlement)"
+    unit="contracts" if key.endswith("_block") else "price points" if ir else "quote/base" if kind=="fx" else "JPY ETF" if key[0] in "GVPC" else "index points (JPY settlement)"
     results[kind+"_"+key]=dict(g=kind,f="B",u=unit,windows=windows,panels=len(panels),**count)
 def collect(kind):
     series=defaultdict(lambda:defaultdict(list))

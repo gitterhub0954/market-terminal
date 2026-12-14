@@ -16,6 +16,9 @@ def run(name):
         elif name in ("europe","recheck"):
             import europe
             europe.collect(name=="recheck")
+        elif name=="rates":
+            import exchange
+            exchange.collect("futures")
         else: raise ValueError
     report()
 
