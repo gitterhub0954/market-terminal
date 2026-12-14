@@ -81,9 +81,10 @@ def log_request(group, code, size, seconds):
 
 
 def report():
-    for name,obj in (("stats",results),("requests",requests)):
-        rows=list(obj.items())
-        for i in range(0,len(rows),40):
-            print("::notice::AUDIT "+name+" "+json.dumps(dict(rows[i:i+40]),separators=(",",":")))
-    print("::notice::AUDIT total "+json.dumps(dict(day=str(today),elapsed=round(time.monotonic()-started),count=len(results))))
+    import base64, zlib
+    payload=json.dumps(dict(day=str(today),elapsed=round(time.monotonic()-started),results=results,requests=requests),separators=(",",":"))
+    blob=base64.b64encode(zlib.compress(payload.encode(),9)).decode()
+    if len(blob)>38000: raise ValueError
+    for i in range(0,len(blob),3800):
+        print(f"::notice::AUDIT {i:06} "+blob[i:i+3800])
 
