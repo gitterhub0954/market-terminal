@@ -1,0 +1,89 @@
+"""Only quality metadata leaves memory. No prices, levels, text or provider errors."""
+from collections import Counter
+from datetime import datetime, date, UTC, timedelta
+from statistics import median
+import json
+import math
+import re
+import time
+
+today = datetime.now(UTC).date()
+results = {}
+requests = {}
+started = time.monotonic()
+
+
+def metric(key, pairs, freq, unit, bounds=None, group=None, **extra):
+    """Gap candidates relative to the observation grid, never fill gaps."""
+    dates = {}
+    invalid = missing = bad = duplicates = 0
+    for stamp, raw in pairs:
+        try:
+            d = date.fromisoformat(str(stamp))
+            if d > today:
+                raise ValueError
+        except ValueError:
+            invalid += 1
+            continue
+        if d in dates:
+            duplicates += 1
+            continue
+        dates[d] = None
+        if raw in (None, "", ".", "-", "NA", "---", "..."):
+            missing += 1
+            continue
+        try:
+            val = float(raw)
+            if not math.isfinite(val):
+                raise ValueError
+        except (ValueError,TypeError):
+            invalid += 1
+            continue
+        if bounds and not bounds[0] <= val <= bounds[1]:
+            bad += 1
+        dates[d] = val
+    days = sorted(d for d,v in dates.items() if v is not None)
+    row = dict(g=group or key, f=freq,u=unit,n=len(days),null=missing,dup=duplicates,
+               invalid=invalid,bad=bad,**extra)
+    results[key] = row
+    if not days:
+        return
+    a,b=days[0],days[-1]
+    row.update(first=str(a),last=str(b),age=(today-b).days)
+    lengths = [(q-p).days for p,q in zip(days,days[1:])]
+    if freq in ("D","B"):
+        work = {a+timedelta(days=i) for i in range((b-a).days+1)}
+        if freq=="B":
+            work={d for d in work if d.weekday()<5}
+        row["gaps"]=len(work.difference(days))
+    elif freq in ("W","M","Q","Y"):
+        if freq=="W":
+            idx=lambda d: d.toordinal()//7
+        else:
+            idx=lambda d: (12*d.year+d.month-1)//{"M":1,"Q":3,"Y":12}[freq]
+        row["gaps"]=idx(b)-idx(a)+1-len(set(map(idx,days)))
+    if lengths:
+        row["maxgap"]=max(lengths)
+    if len(days)>=10:
+        diffs=[dates[q]-dates[p] for p,q in zip(days,days[1:])]
+        center=median(diffs)
+        deviations=[abs(x-center) for x in diffs]
+        scale=median(deviations)
+        if scale:
+            row["flags"]=sum(x>8*1.4826*scale for x in deviations)
+
+
+def log_request(group, code, size, seconds):
+    r=requests.setdefault(group,dict(http=[],bytes=0,ms=0))
+    r["http"].append(code)
+    r["bytes"]+=size
+    r["ms"]+=round(1000*seconds)
+
+
+def report():
+    for name,obj in (("stats",results),("requests",requests)):
+        rows=list(obj.items())
+        for i in range(0,len(rows),40):
+            print("::notice::AUDIT "+name+" "+json.dumps(dict(rows[i:i+40]),separators=(",",":")))
+    print("::notice::AUDIT total "+json.dumps(dict(day=str(today),elapsed=round(time.monotonic()-started),count=len(results))))
+
