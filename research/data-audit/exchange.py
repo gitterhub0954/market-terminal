@@ -58,7 +58,7 @@ def parse(body,kind,available,start,end,series):
         elif kind=="fx":key=row[0]
         else:
             title=row[1].lower().replace(" ","")
-            c=next((k for k,s in [("M","Micro"),*family.items()] if s.lower().replace(" ","") in title),None)
+            c=next((k for k,s in [("M","Micro"),("C","WTI"),("D","Dow"),*family.items()] if s.lower().replace(" ","") in title),None)
             m=re.search(r"(\d{2})$",title) if "reset" in title else None
             key=(c+m[1] if m else legacy.get(c,"XIN" if "china" in title or "ftse/xinhua" in title else ""))+"/JPY" if c else ""
         if key not in available:skipped+=1;continue
@@ -66,7 +66,7 @@ def parse(body,kind,available,start,end,series):
         if not start<=stamp<=end:raise ValueError
         vals=list(map(number,row[4 if ir else 3:]))
         # Never combine settlements across expiries or option strikes.
-        contract=(row[2],row[12],row[1]) if ir else ()
+        contract=(start.year,row[2],row[12],row[1]) if ir else ()
         series[key][contract].append((stamp,vals))
     return skipped
 
@@ -83,7 +83,7 @@ def inspect(key,kind,panels,windows):
             count["rows"]+=1
             if vals[columns.index("trading_volume")]==0:count["zero_volume"]+=1
             for name,v in zip(columns,vals):
-                if v is not None:count[name]+=1
+                if v is not None:count["valid_"+name]+=1
                 if name in ("open_interest","open_interest_quantity","trading_volume") and v is not None and (v<0 or v%1):count["size_bad"]+=1
             o,h,l,c=vals[0:4] if ir else vals[1:5]
             if None not in (o,h,l,c):
@@ -113,7 +113,7 @@ def collect(kind):
             plans.append((date(y,1,1),date(y,12,31),fx))
     if kind=="futures":
         for y,m in [(2022,1),(2023,4),(2026,1),(2026,4),(2026,7),(2026,10)]:
-            plans.append((date(y,m,1),date(y,m+2,30),{i:[v for k,v in rates.items() if k.startswith("Euroyen")== (i==3)] for i in [1,3]}))
+            plans.append((date(y,m,1),date(y,m+2,30 if m in (4,7) else 31),{i:[v for k,v in rates.items() if k.startswith("Euroyen")== (i==3)] for i in [1,3]}))
     from metrics import requests
     for a,b,sel in plans:
         b=min(b,today)
