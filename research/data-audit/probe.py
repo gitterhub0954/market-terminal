@@ -37,3 +37,32 @@ get("TAIterms","https://www.taifex.com.tw/enl/eng1/index",r"copyright|disclaimer
 get("nikkei","https://indexes.nikkei.co.jp/en/nkave/terms",r"redistribut|licen|commercial|permission|reproduction","terms|licen")
 get("nasdaq","https://www.nasdaq.com/terms-of-use",r"distribut|automat|permission|reproduc|index data")
 
+POL=r"distribut|automat|permission|reproduc|third.party|re-use|reuse|licens|commercial|data rights"
+for line in """BIS https://www.bis.org/terms_conditions.htm
+BISdata https://data.bis.org/terms
+BISdocs https://stats.bis.org/api-doc/v1/
+ECB https://data.ecb.europa.eu/help/disclaimer
+ECBL https://www.ecb.europa.eu/services/disclaimer/html/index.en.html
+EUB https://ec.europa.eu/eurostat/help/copyright-notice
+BOJ https://www.boj.or.jp/en/about/services_rel/poricies.htm
+BOJterms https://www.boj.or.jp/en/about/services_rel/index.htm
+WB https://www.worldbank.org/en/about/legal/terms-of-use-for-datasets
+IMF https://www.imf.org/en/about/copyright-and-terms
+EC https://commission.europa.eu/legal-notice_en
+Census https://www.census.gov/about/policies/citation.html
+OECD https://www.oecd.org/en/about/terms-conditions.html
+ATL https://www.atlantafed.org/policies
+NY https://www.newyorkfed.org/privacy/termsofuse
+CM https://raw.githubusercontent.com/coinmetrics/data/master/README.md
+DB https://www.bundesbank.de/en/service/legal-notice
+BoE https://www.bankofengland.co.uk/legal
+Boc https://www.bankofcanada.ca/terms/
+BocAPI https://www.bankofcanada.ca/valet/docs
+Binance https://github.com/binance/binance-public-data/blob/master/LICENSE
+Kraken https://www.kraken.com/legal
+Nasdaq https://indexes.nasdaqomx.com/Home/TermsOfUse
+CME https://www.cmegroup.com/market-data/distributor.html
+Nikkei https://indexes.nikkei.co.jp/en/nkave/terms-of-use""".splitlines():
+ k,u=line.split()
+ get(k,u,POL,r"legal|polic|licen|reuse|copyright|disclaim|terms|/api/",7,175)
+
