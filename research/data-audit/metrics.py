@@ -88,3 +88,20 @@ def report():
     for i in range(0,len(blob),3800):
         print(f"::notice::AUDIT {i:06} "+blob[i:i+3800])
 
+
+def obtain(url,group):
+    import urllib.request as ur
+    class Stop(ur.HTTPRedirectHandler):
+        def redirect_request(self,*args):raise PermissionError
+    time.sleep(1.1)
+    start=time.monotonic()
+    try:
+        with ur.build_opener(Stop).open(url,timeout=24) as r:
+            body=r.read(24000001)
+            if len(body)>24000000:raise ValueError
+            log_request(group,r.status,len(body),time.monotonic()-start)
+            return body
+    except Exception as e:
+        log_request(group,getattr(e,"code",type(e).__name__),0,time.monotonic()-start)
+        raise
+
