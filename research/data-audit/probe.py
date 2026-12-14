@@ -66,3 +66,19 @@ Nikkei https://indexes.nikkei.co.jp/en/nkave/terms-of-use""".splitlines():
  k,u=line.split()
  get(k,u,POL,r"legal|polic|licen|reuse|copyright|disclaim|terms|/api/",7,175)
 
+POL=r"distribut|automat|permission|reproduc|third.party|re-use|reuse|licens|commercial|restrictions|copyright|scrap|robot|retriev|prohibit"
+base="https://www.tfx.co.jp"
+get("TFXnote",base+"/en/historical/","restrictions|research|free",r"guide|spec|manual|pdf",2,620)
+for slug in ("cfd","fx","futures"):
+ get(slug,base+"/en/historical/"+slug+"/",r"interest rate|files|historical|data format|series|reset|settlement|download|Nikkei|NASDAQ|Tokyo|daily|2010|oil","csv|xls|download|pdf|data|spec|format|click|product",9,130)
+get("TFXsite",base+"/en/sitepolicy.html",POL,"terms|marketdata")
+get("TFXdisc",base+"/en/disclaimer/",POL,"terms|marketdata",9,280)
+get("TFXrobots",base+"/robots.txt",r"Disallow|User-agent","",2,420)
+get("TFXprod",base+"/en/",r"specification|equity index","product|click|trading|spec|rule")
+get("TFXmkt",base+"/en/wholesale/marketdata/",POL+"|historical","terms|historical",5)
+get("FRTIB","https://www.frtib.gov/","data plan|data inventory|disclaimer|copyright","terms|data|privacy|legal|copy")
+get("FRTIBpolicy","https://www.frtib.gov/privacy/",POL,"terms|data|privacy|legal|copy")
+get("TAIspec","https://openapi.taifex.com.tw/v1/swagger.json","termsOfService|license|使用條款","",2,180)
+get("TAIwebsite","https://www.taifex.com.tw/enl/eng1/engHome",r"disclaimer|copyright","terms|use|policy|eng[0-9]/(dis|copy|data|S.P|Nas)|legal|openData")
+get("NQpolicy","https://www.nasdaqtrader.com/Trader.aspx?id=marketdatapolicies",POL,"policy|licen")
+
