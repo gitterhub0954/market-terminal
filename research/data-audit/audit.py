@@ -10,6 +10,9 @@ def run(name):
         if name=="domestic":
             import domestic
             domestic.collect()
+        elif name=="exchange":
+            import exchange
+            for k in ("cfd","fx","futures"): exchange.collect(k)
         else: raise ValueError
     report()
 
