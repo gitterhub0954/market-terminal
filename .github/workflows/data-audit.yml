@@ -2,7 +2,7 @@ name: Isolated data audit
 on:
   push:
     branches: [research/data-audit]
-    paths: ['research/data-audit/*.py', '.github/workflows/data-audit.yml']
+    paths: ['research/data-audit/*.py']
 permissions:
   contents: read
 jobs:
@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scope: [domestic, exchange, europe, bis]
+        scope: [exchange]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

@@ -106,6 +106,12 @@ def parse(body, kind, available, start, end, series):
     head = next(r for r in rows if "取引日" in r and "始値" in r)
     if len(head) != len(fields[kind].split()) + (4 if ir else 3):
         raise ValueError
+    if (
+        head[4:8] != ["始値", "高値", "安値", "終値"]
+        or head[8] != "当日清算価格"
+        and not ir
+    ):
+        raise ValueError
     skipped = 0
     for row in rows:
         if not row:
@@ -143,18 +149,12 @@ def parse(body, kind, available, start, end, series):
                 None,
             )
             m = re.search(r"(\d{2})$", title) if "reset" in title else None
-            key = (
-                (
-                    c + m[1]
-                    if m
-                    else legacy.get(
-                        c, "XIN" if "china" in title or "ftse/xinhua" in title else ""
-                    )
-                )
-                + "/JPY"
-                if c
-                else ""
-            )
+            # FTSE China and FTSE 100 share the same family token.
+            if not m and ("china" in title or "xinhua" in title):
+                key = "XIN/JPY"
+            else:
+                code = c + m[1] if c and m else legacy.get(c, "")
+                key = code + "/JPY"
         if key not in available:
             skipped += 1
             continue
