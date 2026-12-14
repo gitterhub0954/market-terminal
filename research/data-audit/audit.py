@@ -19,6 +19,9 @@ def run(name):
         elif name=="rates":
             import exchange
             exchange.collect("futures")
+        elif name=="bis":
+            import international
+            international.collect()
         else: raise ValueError
     report()
 
