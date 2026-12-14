@@ -3,8 +3,13 @@ import re, io, html, time, urllib.request as ur
 from urllib.parse import urljoin
 from pypdf import PdfReader
 
+import atexit
+items=[]
+@atexit.register
+def flush():
+ for i in range(0,len(items),5):print("::notice::"+"@@@".join(items[i:i+5]),flush=True)
 def notice(*args):
- print("::notice::"+" ".join(map(str,args)).replace("%","%25").replace("\n"," "),flush=True)
+ items.append(" ".join(map(str,args)).replace("%","%25").replace("\n"," "))
 def get(k,u,p="",links="",n=6,width=195):
  try:
   time.sleep(1)
@@ -26,19 +31,13 @@ def get(k,u,p="",links="",n=6,width=195):
   refs=re.findall(r'''(?i)href=["']([^"']+)''',t)
   notice(k,url,len(s),s[:56],snippets,list(dict.fromkeys(x for x in refs if links and re.search(links,x,re.I)))[:28])
  except Exception as exc: notice(k,type(exc).__name__,getattr(exc,"code",""))
-get("TFX","https://www.tfx.co.jp/en/historical/",r"redistribut|permission|prohibit|copyright|use of|licens|commercial|resale","historical|copyright|policy|terms|disclaim|legal|use|data")
-get("CFD","https://www.tfx.co.jp/en/historical/cfd/",r"redistribut|permission|prohibit|copyright|use of|licens|commercial|resale","spec|notice|historical|copyright|policy|terms|disclaim|legal")
-get("TSP","https://www.frtib.gov/pdf/data/Open_Data_Plan_v4.0.pdf",r"licens|fund price|share price|public domain|restriction|copyright|reuse|unrestricted|redistribution",n=10)
-get("TSPterms","https://www.tsp.gov/","",r"legal|polic|terms|copyright|open.data|disclaim")
-get("TAI","https://data.gov.tw/en/datasets/11319",r"Licens|provider|Taiwan Futures|permission|redistribut|restriction|open data","taifex|license")
-get("Tlic","https://data.gov.tw/en/license",r"licens|right|third party|exclude|redistribute|non.exclusive|attribution",n=9)
-get("API","https://openapi.taifex.com.tw/",r"terms|licens|版權|使用規範","use|license|legal|terms|policy")
-get("TAIterms","https://www.taifex.com.tw/enl/eng1/index",r"copyright|disclaimer","legal|disclaim|use|privac|copyright|policy|marketdata")
-get("nikkei","https://indexes.nikkei.co.jp/en/nkave/terms",r"redistribut|licen|commercial|permission|reproduction","terms|licen")
-get("nasdaq","https://www.nasdaq.com/terms-of-use",r"distribut|automat|permission|reproduc|index data")
-
 POL=r"distribut|automat|permission|reproduc|third.party|re-use|reuse|licens|commercial|data rights"
-for line in """BIS https://www.bis.org/terms_conditions.htm
+def check(line):
+ k,u=line.split()
+ get(k,u,POL,r"legal|polic|licen|reuse|copyright|disclaim|terms|/api/",7,175)
+from concurrent.futures import ThreadPoolExecutor
+pool=ThreadPoolExecutor(4)
+fs=[pool.submit(check,line) for line in """BIS https://www.bis.org/terms_conditions.htm
 BISdata https://data.bis.org/terms
 BISdocs https://stats.bis.org/api-doc/v1/
 ECB https://data.ecb.europa.eu/help/disclaimer
@@ -62,9 +61,7 @@ Binance https://github.com/binance/binance-public-data/blob/master/LICENSE
 Kraken https://www.kraken.com/legal
 Nasdaq https://indexes.nasdaqomx.com/Home/TermsOfUse
 CME https://www.cmegroup.com/market-data/distributor.html
-Nikkei https://indexes.nikkei.co.jp/en/nkave/terms-of-use""".splitlines():
- k,u=line.split()
- get(k,u,POL,r"legal|polic|licen|reuse|copyright|disclaim|terms|/api/",7,175)
+Nikkei https://indexes.nikkei.co.jp/en/nkave/terms-of-use""".splitlines()]
 
 POL=r"distribut|automat|permission|reproduc|third.party|re-use|reuse|licens|commercial|restrictions|copyright|scrap|robot|retriev|prohibit"
 base="https://www.tfx.co.jp"
@@ -82,3 +79,4 @@ get("TAIspec","https://openapi.taifex.com.tw/v1/swagger.json","termsOfService|li
 get("TAIwebsite","https://www.taifex.com.tw/enl/eng1/engHome",r"disclaimer|copyright","terms|use|policy|eng[0-9]/(dis|copy|data|S.P|Nas)|legal|openData")
 get("NQpolicy","https://www.nasdaqtrader.com/Trader.aspx?id=marketdatapolicies",POL,"policy|licen")
 
+pool.shutdown()
