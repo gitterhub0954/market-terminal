@@ -66,7 +66,7 @@ urls.update(
 
 def stamp(t):
     if re.fullmatch(r"\d{4}-Q[1-4]", t):
-        return t[:4] + "-%02d-01" % (int(t[-1]) * 3 - 2)
+        return f"{t[:4]}-{int(t[-1]) * 3 - 2:02d}-01"
     if "-W" in t:
         return str(date.fromisoformat(t + "-5"))
     return t + "-01" if len(t) == 7 else t
@@ -98,10 +98,10 @@ def collect():
                     scale = None
                 if k in ("fxJPY", "fxUSD"):
                     cross[k] = dict(pairs)
-                extra = dict(
-                    scale=scale,
-                    marked=sum(r.get("OBS_STATUS") not in ("A", None) for r in rows),
-                )
+                extra = {
+                    "scale": scale,
+                    "marked": sum(r.get("OBS_STATUS") not in ("A", None) for r in rows),
+                }
             else:
                 data = json.loads(body)
                 if (
@@ -115,10 +115,18 @@ def collect():
                     (stamp(t), values.get(str(i)))
                     for t, i in data["dimension"]["time"]["category"]["index"].items()
                 ]
-                extra = dict(marked=len(data.get("status", {})))
+                extra = {"marked": len(data.get("status", {}))}
             bounds = (-100, 100) if "%" in unit or "balance" in unit else (0, 1e12)
             metric(name, pairs, f, unit, bounds, **extra)
-        except Exception as e:
+        except (
+            ValueError,
+            KeyError,
+            TypeError,
+            IndexError,
+            OSError,
+            ArithmeticError,
+            csv.Error,
+        ) as e:
             metric(name, [], f, unit, error=type(e).__name__)
     a, b = cross.get("fxJPY", {}), cross.get("fxUSD", {})
     metric(

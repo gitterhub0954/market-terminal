@@ -36,33 +36,65 @@ def link(kind, start, end, products):
     )
 
 
+import functools
 import math
+import operator
 import re
 from collections import Counter, defaultdict
 
 from metrics import metric, results, today
 
 fx = {
-    1: "USD EUR GBP AUD CHF CAD NZD ZAR TRY NOK SEK HKD PLN MXN CNH HUF CZK".split(),
-    2: "EUR/USD GBP/USD AUD/USD NZD/USD USD/CAD GBP/CHF USD/CHF EUR/CHF EUR/AUD GBP/AUD EUR/GBP".split(),
-    3: "USL/JPY EUL/JPY GBL/JPY AUL/JPY EUL/USL".split(),
-    4: "CNY/JPY KRW/JPY INR/JPY".split(),
+    1: [
+        "USD",
+        "EUR",
+        "GBP",
+        "AUD",
+        "CHF",
+        "CAD",
+        "NZD",
+        "ZAR",
+        "TRY",
+        "NOK",
+        "SEK",
+        "HKD",
+        "PLN",
+        "MXN",
+        "CNH",
+        "HUF",
+        "CZK",
+    ],
+    2: [
+        "EUR/USD",
+        "GBP/USD",
+        "AUD/USD",
+        "NZD/USD",
+        "USD/CAD",
+        "GBP/CHF",
+        "USD/CHF",
+        "EUR/CHF",
+        "EUR/AUD",
+        "GBP/AUD",
+        "EUR/GBP",
+    ],
+    3: ["USL/JPY", "EUL/JPY", "GBL/JPY", "AUL/JPY", "EUL/USL"],
+    4: ["CNY/JPY", "KRW/JPY", "INR/JPY"],
 }
 fx[1] = [v + "/JPY" for v in fx[1]]
-family = dict(
-    N="Nikkei 225",
-    Q="NASDAQ",
-    D="DJIA",
-    F="FTSE",
-    X="DAX",
-    M="Micro",
-    V="Silver",
-    P="Platinum",
-    C="Crude",
-    R="Russell",
-    G="Gold",
-)
-legacy = dict(N="NKY", D="DJI", F="FTS", X="DAX")
+family = {
+    "N": "Nikkei 225",
+    "Q": "NASDAQ",
+    "D": "DJIA",
+    "F": "FTSE",
+    "X": "DAX",
+    "M": "Micro",
+    "V": "Silver",
+    "P": "Platinum",
+    "C": "Crude",
+    "R": "Russell",
+    "G": "Gold",
+}
+legacy = {"N": "NKY", "D": "DJI", "F": "FTS", "X": "DAX"}
 years = {
     21: "NDFX",
     22: "NDFXGCQ",
@@ -285,14 +317,27 @@ def collect(kind):
 
     for a, b, sel in plans:
         b = min(b, today, date(2026, 12, 14))
-        keys = set(rates if kind == "futures" else sum(sel.values(), []))
+        keys = set(
+            rates
+            if kind == "futures"
+            else functools.reduce(operator.iadd, sel.values(), [])
+        )
         for key in keys:
             windows[key].append(a.isoformat())
         try:
             raw = obtain(link(kind, a, b, sel), kind)
             ignored = parse(raw, kind, keys, a, b, series)
             requests[kind].setdefault("unmapped", []).append(ignored)
-        except Exception as e:
+        except (
+            ValueError,
+            KeyError,
+            TypeError,
+            IndexError,
+            OSError,
+            ArithmeticError,
+            csv.Error,
+            StopIteration,
+        ) as e:
             requests[kind].setdefault("failed", []).append((str(a), type(e).__name__))
             if (
                 getattr(e, "code", None) in (401, 403, 429)

@@ -49,7 +49,7 @@ def run(name):
 if __name__ == "__main__":
     try:
         run(sys.argv[1])
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - prevent response text in logs
         import traceback
 
         print(

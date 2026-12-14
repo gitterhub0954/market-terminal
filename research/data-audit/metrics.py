@@ -1,5 +1,6 @@
 """Only quality metadata leaves memory. No prices, levels, text or provider errors."""
 
+import itertools
 import json
 import math
 import time
@@ -58,7 +59,7 @@ def metric(key, pairs, freq, unit, bounds=None, group=None, **extra):
         return
     a, b = days[0], days[-1]
     row.update(first=str(a), last=str(b), age=(today - b).days)
-    lengths = [(q - p).days for p, q in zip(days, days[1:])]
+    lengths = [(q - p).days for p, q in itertools.pairwise(days)]
     if freq in ("D", "B"):
         work = {a + timedelta(days=i) for i in range((b - a).days + 1)}
         if freq == "B":
@@ -75,7 +76,7 @@ def metric(key, pairs, freq, unit, bounds=None, group=None, **extra):
     if lengths:
         row["maxgap"] = max(lengths)
     if len(days) >= 10:
-        diffs = [dates[q] - dates[p] for p, q in zip(days, days[1:])]
+        diffs = [dates[q] - dates[p] for p, q in itertools.pairwise(days)]
         center = median(diffs)
         deviations = [abs(x - center) for x in diffs]
         scale = median(deviations)
@@ -84,7 +85,7 @@ def metric(key, pairs, freq, unit, bounds=None, group=None, **extra):
 
 
 def log_request(group, code, size, seconds):
-    r = requests.setdefault(group, dict(http=[], bytes=0, ms=0))
+    r = requests.setdefault(group, {"http": [], "bytes": 0, "ms": 0})
     r["http"].append(code)
     r["bytes"] += size
     r["ms"] += round(1000 * seconds)
@@ -95,12 +96,12 @@ def report():
     import zlib
 
     payload = json.dumps(
-        dict(
-            day=str(today),
-            elapsed=round(time.monotonic() - started),
-            results=results,
-            requests=requests,
-        ),
+        {
+            "day": str(today),
+            "elapsed": round(time.monotonic() - started),
+            "results": results,
+            "requests": requests,
+        },
         separators=(",", ":"),
     )
     blob = base64.b64encode(zlib.compress(payload.encode(), 9)).decode()

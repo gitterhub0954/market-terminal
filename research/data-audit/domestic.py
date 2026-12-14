@@ -31,8 +31,18 @@ tff_fields = positioning.FIELDS[2:] + (
     "other_rept_positions_short",
 )
 curve_fields = {
-    "nominal": "BC_1MONTH BC_2MONTH BC_3MONTH BC_4MONTH BC_6MONTH BC_1YEAR BC_3YEAR BC_7YEAR BC_20YEAR".split(),
-    "real": "TC_7YEAR TC_20YEAR TC_30YEAR".split(),
+    "nominal": [
+        "BC_1MONTH",
+        "BC_2MONTH",
+        "BC_3MONTH",
+        "BC_4MONTH",
+        "BC_6MONTH",
+        "BC_1YEAR",
+        "BC_3YEAR",
+        "BC_7YEAR",
+        "BC_20YEAR",
+    ],
+    "real": ["TC_7YEAR", "TC_20YEAR", "TC_30YEAR"],
 }
 nipa_fields = {
     "monthly": {
@@ -75,7 +85,44 @@ ny_fields = {
         "totalCounterparties",
     ],
 }
-coin_fields = """PriceUSD CapMrktCurUSD CapMVRVCur CapRealUSD SplyCur IssTotNtv IssTotUSD FeeTotNtv FeeTotUSD RevUSD RevNtv HashRate DiffMean AdrActCnt TxCnt TxTfrValAdjUSD FlowInExUSD FlowOutExUSD SplyInProfitPct SOPR NUPL ReferenceRateUSD SplyAct1yr SplyAct30d SplyAct90d SplyAct180d FeeMeanNtv TxTfrValNtv TxTfrCnt BlkCnt BlkSizeByte HashRate30d PriceUSDOpen PriceUSDHigh PriceUSDLow VolumeUSD""".split()
+coin_fields = [
+    "PriceUSD",
+    "CapMrktCurUSD",
+    "CapMVRVCur",
+    "CapRealUSD",
+    "SplyCur",
+    "IssTotNtv",
+    "IssTotUSD",
+    "FeeTotNtv",
+    "FeeTotUSD",
+    "RevUSD",
+    "RevNtv",
+    "HashRate",
+    "DiffMean",
+    "AdrActCnt",
+    "TxCnt",
+    "TxTfrValAdjUSD",
+    "FlowInExUSD",
+    "FlowOutExUSD",
+    "SplyInProfitPct",
+    "SOPR",
+    "NUPL",
+    "ReferenceRateUSD",
+    "SplyAct1yr",
+    "SplyAct30d",
+    "SplyAct90d",
+    "SplyAct180d",
+    "FeeMeanNtv",
+    "TxTfrValNtv",
+    "TxTfrCnt",
+    "BlkCnt",
+    "BlkSizeByte",
+    "HashRate30d",
+    "PriceUSDOpen",
+    "PriceUSDHigh",
+    "PriceUSDLow",
+    "VolumeUSD",
+]
 units = {
     "unemp": "%",
     "wage": "USD/h",
@@ -188,7 +235,7 @@ def additional(group, samples):
             if row and row[0] in nipa_fields[group]:
                 code, p, val = row
                 month = (int(p[5:]) - 1) * (3 if group == "quarterly" else 1) + 1
-                data[code].append((p[:4] + "-%02d-01" % month, val.replace(",", "")))
+                data[code].append((f"{p[:4]}-{month:02d}-01", val.replace(",", "")))
         for f, u in nipa_fields[group].items():
             metric(f, data[f], "Q" if group == "quarterly" else "M", u, group=group)
     elif group in ny_fields:
@@ -358,14 +405,20 @@ def collect():
     for job, blocks in samples.items():
         try:
             additional(job, blocks)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - isolate heterogeneous parser failures
             from metrics import requests
 
             requests[job]["error"] = type(e).__name__
     for job, r in economic_calendar.collect(load, datetime.now(UTC)).items():
         for code in s.CALENDAR_TYPES[job]:
             stamps = sorted(v[:10] for c, v in r["events"] if c == code)
-            row = dict(g=job, n=len(stamps), f="E", u="release", state=r["state"])
+            row = {
+                "g": job,
+                "n": len(stamps),
+                "f": "E",
+                "u": "release",
+                "state": r["state"],
+            }
             if stamps:
                 row.update(
                     first=stamps[0], last=stamps[-1], dup=len(stamps) - len(set(stamps))

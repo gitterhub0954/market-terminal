@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scope: [exchange]
+        scope: [domestic, exchange, europe, bis]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

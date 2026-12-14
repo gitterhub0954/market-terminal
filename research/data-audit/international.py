@@ -6,7 +6,7 @@ import zipfile
 from europe import stamp
 from metrics import metric, obtain, requests, results
 
-flows = "DSR GLI TC CBTA EER CBPOL SPP".split()
+flows = ["DSR", "GLI", "TC", "CBTA", "EER", "CBPOL", "SPP"]
 
 
 def url(flow):
@@ -68,7 +68,7 @@ def collect():
                 row = dict(zip(head[:stop], line))
                 if not select(flow, row):
                     continue
-                if re.search(r"\b(?:AL)?FRED\b|stlouisfed", str(row), re.I):
+                if re.search(r"\b(?:AL)?FRED\b|stlouisfed", str(row), re.IGNORECASE):
                     requests[job]["excluded"] = requests[job].get("excluded", 0) + 1
                     continue
                 code = row["Series"]
@@ -119,7 +119,17 @@ def collect():
                         if prior and prior > 0:
                             rates.append((d, 100 * (v / prior - 1)))
                     metric(key + "_YoY", rates, freq, "% YoY", (-100, 10000), group=job)
-        except Exception as e:
+        except (
+            ValueError,
+            KeyError,
+            TypeError,
+            IndexError,
+            OSError,
+            ArithmeticError,
+            csv.Error,
+            zipfile.BadZipFile,
+            StopIteration,
+        ) as e:
             requests[job]["error"] = type(e).__name__
             if getattr(e, "code", None) in (401, 403, 429):
                 break
