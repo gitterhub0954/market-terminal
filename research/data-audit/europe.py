@@ -11,13 +11,14 @@ ecb={**{"fx"+c:("EXR/D."+c+".EUR.SP00.A",c+"/EUR") for c in ["USD","JPY","GBP","
 eu={
 "output":("sts_inpr_m","s_adj=SCA&unit=I21&nace_r2=B-D&indic_bt=PRD","2021=100"),
 "retail":("sts_trtu_m","s_adj=SCA&unit=I21&nace_r2=G47&indic_bt=VOL_SLS","2021=100"),
-"housing":("prc_hpi_q","purchase=TOTAL&unit=I15","2015=100"),
-"jobs":("une_rt_m","s_adj=SA&unit=PC_ACT&sex=T&age=Y15-74","%"),
+"housing":("prc_hpi_q","purchase=TOTAL&unit=I15_Q","2015=100"),
+"jobs":("une_rt_m","s_adj=SA&unit=PC_ACT&sex=T&age=TOTAL","%"),
 "gdp":("namq_10_gdp","s_adj=SCA&unit=CLV_PCH_PRE&na_item=B1GQ","% q/q"),
 "hicp":("prc_hicp_midx","coicop=CP00&unit=I15","2015=100"),
-"hicp26":("prc_hicp_minr","coicop18=CP00&unit=I25","2025=100"),
+"hicp26":("prc_hicp_minr","coicop18=TOTAL&unit=I25","2025=100"),
 "confidence":("ei_bsco_m","s_adj=SA&indic=BS-CSMCI&unit=BAL","balance pp"),
-"industry":("ei_bsin_m_r2","s_adj=SA&indic=BS-ICI&unit=BAL&nace_r2=C","balance pp"),
+"industry":("ei_bsin_m_r2","s_adj=SA&indic=BS-ICI&unit=BAL","balance pp"),
+**{name:("ei_bsin_m_r2",f"s_adj=SA&indic={code}&unit=BAL","balance pp") for name,code in [("orders","BS-IOB"),("employmentOutlook","BS-IEME"),("pricesOutlook","BS-ISPE")]},
 "construction":("sts_copr_m","s_adj=SCA&unit=I21&indic_bt=PRD&nace_r2=F","2021=100")}
 urls={k:"https://data-api.ecb.europa.eu/service/data/"+v[0]+"?format=csvdata" for k,v in ecb.items()}
 urls.update({k:"https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/"+v[0]+"?lang=EN&geo=EU27_2020&"+v[1] for k,v in eu.items()})
@@ -25,14 +26,16 @@ def stamp(t):
     if re.fullmatch(r"\d{4}-Q[1-4]",t):return t[:4]+"-%02d-01"%(int(t[-1])*3-2)
     if "-W" in t:return str(date.fromisoformat(t+"-5"))
     return t+"-01" if len(t)==7 else t
-def collect():
+def collect(recheck=False):
     cross={}
     for k,url in urls.items():
+        if recheck and k not in ("housing","jobs","hicp26","industry","orders","employmentOutlook","pricesOutlook"):continue
         name="ECB_"+k if k in ecb else "EU_"+k
         unit=(ecb.get(k) or eu[k])[-1]
         f="M"
         if k in ["housing","gdp"]:f="Q"
         if k in ecb:f={"D":"B","M":"M","W":"W"}[ecb[k][0].split("/")[1][0]]
+        if k in ("deposit","mro"):f="D"
         try:
             body=obtain(url,name)
             if k in ecb:
@@ -53,6 +56,7 @@ def collect():
             metric(name,pairs,f,unit,bounds,**extra)
         except Exception as e:
             metric(name,[],f,unit,error=type(e).__name__)
+    if recheck:return
     a,b=cross.get("fxJPY",{}),cross.get("fxUSD",{})
     metric("ECB_cross",[(d,float(a[d])/float(b[d])) for d in a.keys()&b.keys() if a[d] and b[d] and float(b[d])>0],"B","JPY/USD",(0,10000),group="derived")
 

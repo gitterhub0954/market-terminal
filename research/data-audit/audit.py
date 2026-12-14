@@ -13,9 +13,9 @@ def run(name):
         elif name=="exchange":
             import exchange
             for k in ("cfd","fx","futures"): exchange.collect(k)
-        elif name=="europe":
+        elif name in ("europe","recheck"):
             import europe
-            europe.collect()
+            europe.collect(name=="recheck")
         else: raise ValueError
     report()
 
